@@ -800,4 +800,52 @@ void main() {
     await tester.pump();
     expect(ctrl.playedExternalIds, ['ext-42']);
   });
+
+  testWidgets(
+      'MobileShell keeps MiniPlayer and bottom nav visible on detail pages',
+      (WidgetTester tester) async {
+    final ctrl = _FakePlayerController(
+      initialSnapshot: _playingSnapshot(
+        title: 'Airbag',
+        artist: 'Radiohead',
+      ),
+    );
+    addTearDown(ctrl.dispose);
+
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: MobileShell(controller: ctrl),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // MiniPlayer is visible on Home
+    expect(find.byType(MiniPlayer), findsOneWidget);
+    expect(find.text('Airbag'), findsOneWidget);
+
+    // Navigate into Search -> Rock genre detail page
+    final bottomNav = find.byKey(const ValueKey('mobile_bottom_nav'));
+    await tester.tap(find.descendant(of: bottomNav, matching: find.text('Search')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rock').first);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MobileGenrePage), findsOneWidget);
+    // MiniPlayer and bottom navigation remain visible above the detail page
+    expect(find.byType(MiniPlayer), findsOneWidget);
+    expect(find.text('Airbag'), findsOneWidget);
+    expect(find.byKey(const ValueKey('mobile_bottom_nav')), findsOneWidget);
+
+    // Tapping Home tab pops detail page back to root
+    await tester.tap(find.descendant(of: bottomNav, matching: find.text('Home')));
+    await tester.pumpAndSettle();
+    expect(find.byType(MobileGenrePage), findsNothing);
+    expect(find.byType(MiniPlayer), findsOneWidget);
+  });
 }

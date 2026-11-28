@@ -46,6 +46,9 @@ class MobileShell extends StatefulWidget {
 }
 
 class _MobileShellState extends State<MobileShell> {
+  final GlobalKey<NavigatorState> _contentNavKey = GlobalKey<NavigatorState>();
+  final ValueNotifier<int> _rootRev = ValueNotifier<int>(0);
+
   MobileNavTab _tab = MobileNavTab.home;
   String _searchInitialQuery = '';
 
@@ -60,11 +63,18 @@ class _MobileShellState extends State<MobileShell> {
     }
   }
 
+  @override
+  void dispose() {
+    _rootRev.dispose();
+    super.dispose();
+  }
+
   Future<void> _checkAudioPermission() async {
     try {
       final granted = await AndroidPlatformBridge.checkAudioPermission();
       if (mounted && granted != _hasAudioPermission) {
         setState(() => _hasAudioPermission = granted);
+        _rootRev.value++;
       }
     } catch (_) {}
   }
@@ -79,6 +89,7 @@ class _MobileShellState extends State<MobileShell> {
         _hasAudioPermission = granted;
         _requestingPermission = false;
       });
+      _rootRev.value++;
       if (!granted) return;
 
       String? musicDir;
@@ -195,123 +206,106 @@ class _MobileShellState extends State<MobileShell> {
     );
   }
 
+  void _pushDetail(WidgetBuilder builder) {
+    final nav = _contentNavKey.currentState;
+    if (nav != null) {
+      unawaited(nav.push<void>(MobileSheetRoute<void>(builder: builder)));
+    } else {
+      unawaited(pushMobileSheet<void>(context, builder: builder));
+    }
+  }
+
   void _openAlbum(PlatformInt64 albumId) {
-    unawaited(
-      pushMobileSheet<void>(
-        context,
-        builder: (_) => MobileAlbumPage(
-          controller: widget.controller,
-          albumId: albumId,
-          onOpenArtist: _openArtist,
-        ),
+    _pushDetail(
+      (_) => MobileAlbumPage(
+        controller: widget.controller,
+        albumId: albumId,
+        onOpenArtist: _openArtist,
       ),
     );
   }
 
   void _openArtist(String name) {
-    unawaited(
-      pushMobileSheet<void>(
-        context,
-        builder: (_) => MobileArtistPage(
-          controller: widget.controller,
-          artistName: name,
-          onOpenAlbum: _openAlbum,
-        ),
+    _pushDetail(
+      (_) => MobileArtistPage(
+        controller: widget.controller,
+        artistName: name,
+        onOpenAlbum: _openAlbum,
       ),
     );
   }
 
   void _openPlaylist(PlatformInt64 id) {
-    unawaited(
-      pushMobileSheet<void>(
-        context,
-        builder: (_) => MobilePlaylistPage(
-          controller: widget.controller,
-          playlistId: id,
-          onOpenArtist: _openArtist,
-          onOpenAlbum: _openAlbum,
-        ),
+    _pushDetail(
+      (_) => MobilePlaylistPage(
+        controller: widget.controller,
+        playlistId: id,
+        onOpenArtist: _openArtist,
+        onOpenAlbum: _openAlbum,
       ),
     );
   }
 
   void _openMix(String mixId) {
-    unawaited(
-      pushMobileSheet<void>(
-        context,
-        builder: (_) => MobileMixPage(
-          controller: widget.controller,
-          mixId: mixId,
-          onOpenArtist: _openArtist,
-          onOpenAlbum: _openAlbum,
-        ),
+    _pushDetail(
+      (_) => MobileMixPage(
+        controller: widget.controller,
+        mixId: mixId,
+        onOpenArtist: _openArtist,
+        onOpenAlbum: _openAlbum,
       ),
     );
   }
 
   void _openFavorites() {
-    unawaited(
-      pushMobileSheet<void>(
-        context,
-        builder: (_) => MobileFavoritesPage(
-          controller: widget.controller,
-          onOpenArtist: _openArtist,
-          onOpenAlbum: _openAlbum,
-        ),
+    _pushDetail(
+      (_) => MobileFavoritesPage(
+        controller: widget.controller,
+        onOpenArtist: _openArtist,
+        onOpenAlbum: _openAlbum,
       ),
     );
   }
 
   void _openSongs() {
-    unawaited(
-      pushMobileSheet<void>(
-        context,
-        builder: (_) => MobileSongsPage(
-          controller: widget.controller,
-          onOpenArtist: _openArtist,
-          onOpenAlbum: _openAlbum,
-        ),
+    _pushDetail(
+      (_) => MobileSongsPage(
+        controller: widget.controller,
+        onOpenArtist: _openArtist,
+        onOpenAlbum: _openAlbum,
       ),
     );
   }
 
   void _openRecap() {
-    unawaited(
-      pushMobileSheet<void>(
-        context,
-        builder: (_) => MobileRecapPage(
-          controller: widget.controller,
-          onOpenArtist: _openArtist,
-          onOpenAlbum: _openAlbum,
-        ),
+    _pushDetail(
+      (_) => MobileRecapPage(
+        controller: widget.controller,
+        onOpenArtist: _openArtist,
+        onOpenAlbum: _openAlbum,
       ),
     );
   }
 
   void _openSettings() {
-    unawaited(
-      pushMobileSheet<void>(
-        context,
-        builder: (_) => MobileSettingsPage(controller: widget.controller),
-      ),
+    _pushDetail(
+      (_) => MobileSettingsPage(controller: widget.controller),
     );
   }
 
   void _openGenre(String genre) {
-    unawaited(
-      pushMobileSheet<void>(
-        context,
-        builder: (_) => MobileGenrePage(
-          name: genre,
-          controller: widget.controller,
-          onOpenArtist: _openArtist,
-          onOpenAlbum: _openAlbum,
-        ),
+    _pushDetail(
+      (_) => MobileGenrePage(
+        name: genre,
+        controller: widget.controller,
+        onOpenArtist: _openArtist,
+        onOpenAlbum: _openAlbum,
       ),
     );
   }
 
   void _selectTab(MobileNavTab next) {
+    _contentNavKey.currentState?.popUntil((r) => r.isFirst);
     if (_tab == next) return;
     setState(() {
       if (next != MobileNavTab.search) {
@@ -319,6 +313,40 @@ class _MobileShellState extends State<MobileShell> {
       }
       _tab = next;
     });
+    _rootRev.value++;
+  }
+
+  Widget _buildActiveTab(PlayerController ctrl) {
+    return switch (_tab) {
+      MobileNavTab.home => _HomeTab(
+          controller: ctrl,
+          hasPermissionBanner: !_hasAudioPermission,
+          onOpenAlbum: _openAlbum,
+          onOpenPlaylist: _openPlaylist,
+          onOpenMix: _openMix,
+          onOpenFavorites: _openFavorites,
+          onOpenSongs: _openSongs,
+          onOpenRecap: _openRecap,
+          onOpenSettings: _openSettings,
+          onScanQr: AndroidPlatformBridge.isAndroid ? _scanQrCode : null,
+        ),
+      MobileNavTab.search => _SearchTab(
+          controller: ctrl,
+          initialQuery: _searchInitialQuery,
+          onOpenAlbum: _openAlbum,
+          onOpenArtist: _openArtist,
+          onOpenGenre: _openGenre,
+        ),
+      MobileNavTab.library => _LibraryTab(
+          controller: ctrl,
+          onOpenPlaylist: _openPlaylist,
+          onOpenAlbum: _openAlbum,
+          onOpenArtist: _openArtist,
+          onOpenFavorites: _openFavorites,
+          onOpenSongs: _openSongs,
+          onOpenSettings: _openSettings,
+        ),
+    };
   }
 
   @override
@@ -326,218 +354,221 @@ class _MobileShellState extends State<MobileShell> {
     final ctrl = widget.controller;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    return Scaffold(
-      backgroundColor: AppTheme.zinc950,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          Column(
-            children: [
-              if (!_hasAudioPermission)
-                SafeArea(
-                  bottom: false,
-                  child: Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppTheme.zinc900,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: AppTheme.accent500.withAlpha(110),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        final nav = _contentNavKey.currentState;
+        if (nav != null && nav.canPop()) {
+          nav.pop();
+        } else if (_tab != MobileNavTab.home) {
+          _selectTab(MobileNavTab.home);
+        } else {
+          unawaited(SystemNavigator.pop());
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppTheme.zinc950,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            Column(
+              children: [
+                if (!_hasAudioPermission)
+                  SafeArea(
+                    bottom: false,
+                    child: Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppTheme.zinc900,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppTheme.accent500.withAlpha(110),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            AppIcons.library,
+                            size: 20,
+                            color: AppTheme.accent500,
+                          ),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Allow access to your music files',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppTheme.zinc100,
+                                  ),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Grant audio permission to scan and play songs on your device.',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppTheme.zinc400,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          FilledButton(
+                            onPressed: _requestingPermission
+                                ? null
+                                : _requestAudioPermissionAndScan,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppTheme.accent500,
+                              foregroundColor: AppTheme.zinc950,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              minimumSize: const Size(0, 34),
+                            ),
+                            child: Text(
+                              _requestingPermission ? 'Waiting...' : 'Allow',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          AppIcons.library,
-                          size: 20,
-                          color: AppTheme.accent500,
-                        ),
-                        const SizedBox(width: 10),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Allow access to your music files',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppTheme.zinc100,
-                                ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'Grant audio permission to scan and play songs on your device.',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: AppTheme.zinc400,
-                                ),
-                              ),
-                            ],
+                  ),
+
+                if (ctrl.showUpdateBanner)
+                  SafeArea(
+                    bottom: false,
+                    top: _hasAudioPermission,
+                    child: UpdateBanner(controller: ctrl, compact: true),
+                  ),
+
+                if (ctrl.lastError != null)
+                  SafeArea(
+                    bottom: false,
+                    top: _hasAudioPermission,
+                    child: Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.danger.withValues(alpha: 0.22),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            AppIcons.warning,
+                            size: 16,
+                            color: AppTheme.danger,
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        FilledButton(
-                          onPressed: _requestingPermission
-                              ? null
-                              : _requestAudioPermissionAndScan,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppTheme.accent500,
-                            foregroundColor: AppTheme.zinc950,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            minimumSize: const Size(0, 34),
-                          ),
-                          child: Text(
-                            _requestingPermission ? 'Waiting...' : 'Allow',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              ctrl.lastError!,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppTheme.zinc100,
+                              ),
                             ),
                           ),
+                          IconButton(
+                            iconSize: 16,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            icon: const Icon(AppIcons.close),
+                            onPressed: ctrl.clearError,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                // Nested navigator keeps MiniPlayer + bottom nav persistent
+                // across Album, Artist, Playlist, Mix, Genre, and Settings.
+                Expanded(
+                  child: Navigator(
+                    key: _contentNavKey,
+                    onGenerateRoute: (_) => PageRouteBuilder<void>(
+                      transitionDuration: Duration.zero,
+                      reverseTransitionDuration: Duration.zero,
+                      pageBuilder: (context, _, _) => ValueListenableBuilder<int>(
+                        valueListenable: _rootRev,
+                        builder: (context, _, _) => ListenableBuilder(
+                          listenable: ctrl,
+                          builder: (context, _) => ViewFadeIn(
+                            key: ValueKey(_tab),
+                            child: _buildActiveTab(ctrl),
+                          ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
+              ],
+            ),
 
-              if (ctrl.showUpdateBanner)
-                SafeArea(
-                  bottom: false,
-                  top: _hasAudioPermission,
-                  child: UpdateBanner(controller: ctrl, compact: true),
-                ),
-
-              if (ctrl.lastError != null)
-                SafeArea(
-                  bottom: false,
-                  top: _hasAudioPermission,
-                  child: Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: AppTheme.danger.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.warning_amber_rounded,
-                          size: 16,
-                          color: AppTheme.danger,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            ctrl.lastError!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppTheme.zinc100,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          iconSize: 16,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          icon: const Icon(AppIcons.close),
-                          onPressed: ctrl.clearError,
-                        ),
-                      ],
-                    ),
+            // Floating bottom gradient scrim + MiniPlayer + 3-tab bottom bar
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.45, 1.0],
+                    colors: [
+                      Colors.transparent,
+                      AppTheme.zinc950.withValues(alpha: 0.80),
+                      AppTheme.zinc950.withValues(alpha: 0.96),
+                    ],
                   ),
                 ),
-
-              // Active tab view wrapped in ViewFadeIn
-              Expanded(
-                child: ViewFadeIn(
-                  key: ValueKey(_tab),
-                  child: switch (_tab) {
-                    MobileNavTab.home => _HomeTab(
-                        controller: ctrl,
-                        hasPermissionBanner: !_hasAudioPermission,
-                        onOpenAlbum: _openAlbum,
-                        onOpenPlaylist: _openPlaylist,
-                        onOpenMix: _openMix,
-                        onOpenFavorites: _openFavorites,
-                        onOpenSongs: _openSongs,
-                        onOpenRecap: _openRecap,
-                        onOpenSettings: _openSettings,
-                        onScanQr:
-                            AndroidPlatformBridge.isAndroid ? _scanQrCode : null,
+                child: Padding(
+                  padding: EdgeInsets.only(top: 32, bottom: bottomInset),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ListenableBuilder(
+                        listenable: ctrl,
+                        builder: (context, _) => MiniPlayer(
+                          controller: ctrl,
+                          onOpenArtist: _openArtist,
+                          onOpenAlbum: (id) =>
+                              _openAlbum(PlatformInt64Util.from(id)),
+                        ),
                       ),
-                    MobileNavTab.search => _SearchTab(
-                        controller: ctrl,
-                        initialQuery: _searchInitialQuery,
-                        onOpenAlbum: _openAlbum,
-                        onOpenArtist: _openArtist,
-                        onOpenGenre: _openGenre,
+                      _MobileBottomTabBar(
+                        key: const ValueKey('mobile_bottom_nav'),
+                        current: _tab,
+                        onSelect: _selectTab,
                       ),
-                    MobileNavTab.library => _LibraryTab(
-                        controller: ctrl,
-                        onOpenPlaylist: _openPlaylist,
-                        onOpenAlbum: _openAlbum,
-                        onOpenArtist: _openArtist,
-                        onOpenFavorites: _openFavorites,
-                        onOpenSongs: _openSongs,
-                        onOpenSettings: _openSettings,
-                      ),
-                  },
-                ),
-              ),
-            ],
-          ),
-
-          // Floating bottom gradient scrim + MiniPlayer + 3-tab bottom bar
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const [0.0, 0.45, 1.0],
-                  colors: [
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: 0.75),
-                    Colors.black.withValues(alpha: 0.95),
-                  ],
-                ),
-              ),
-              child: Padding(
-                padding: EdgeInsets.only(top: 40, bottom: bottomInset),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    MiniPlayer(
-                      controller: ctrl,
-                      onOpenArtist: _openArtist,
-                      onOpenAlbum: (id) =>
-                          _openAlbum(PlatformInt64Util.from(id)),
-                    ),
-                    _MobileBottomTabBar(
-                      key: const ValueKey('mobile_bottom_nav'),
-                      current: _tab,
-                      onSelect: _selectTab,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
 
-          if (ctrl.isProfileLocked) ProfileLockOverlay(controller: ctrl),
-        ],
+            if (ctrl.isProfileLocked) ProfileLockOverlay(controller: ctrl),
+          ],
+        ),
       ),
     );
   }
@@ -1324,35 +1355,41 @@ class _QuickGridButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppTheme.zinc900,
-      borderRadius: BorderRadius.circular(6),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.zinc900,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: AppTheme.hairline),
+      ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          height: 56,
-          child: Row(
-            children: [
-              leading,
-              const SizedBox(width: 10),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.15,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.zinc50,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 56,
+            child: Row(
+              children: [
+                leading,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        height: 1.15,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.zinc50,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1389,11 +1426,17 @@ class _AlbumShelf extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CoverArt(
-                    path: album.cover,
-                    size: cardWidth,
-                    borderRadius: 8,
-                    iconSize: 36,
+                  Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(2),
+                      border: Border.all(color: AppTheme.hairline),
+                    ),
+                    child: CoverArt(
+                      path: album.cover,
+                      size: cardWidth,
+                      borderRadius: 2,
+                      iconSize: 36,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -1720,11 +1763,11 @@ class _SearchTabState extends State<_SearchTab> {
           padding: EdgeInsets.fromLTRB(16, topInset + 14, 16, 12),
           child: Text(
             t('Search'),
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.zinc50,
-              letterSpacing: -0.4,
+            style: AppTheme.displayStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.w400,
+              color: AppTheme.editorialPaper,
+              letterSpacing: -0.2,
             ),
           ),
         ),
@@ -2741,16 +2784,16 @@ class _LibraryTabState extends State<_LibraryTab> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Your Library',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.zinc50,
-                        letterSpacing: -0.4,
+                      style: AppTheme.displayStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w400,
+                        color: AppTheme.editorialPaper,
+                        letterSpacing: -0.2,
                       ),
                     ),
                   ),

@@ -226,6 +226,8 @@ void main() {
       findsNothing,
     );
     expect(find.text('Library Folders'), findsOneWidget);
+    await tester.tap(find.text('Audio'));
+    await tester.pumpAndSettle();
     expect(find.text('Playback'), findsOneWidget);
     expect(find.text('ReplayGain'), findsOneWidget);
     expect(find.text('Gapless Playback'), findsOneWidget);
@@ -1218,12 +1220,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Modules & Extensions'), findsOneWidget);
-    expect(find.text('CORE MODULES'), findsOneWidget);
-    expect(find.text('EXTERNAL PROVIDERS'), findsOneWidget);
-    expect(find.text('Synced Lyrics (LRCLIB)'), findsOneWidget);
+    expect(find.text('Synced Lyrics'), findsOneWidget);
     expect(find.text('NetEase Lyrics Fallback'), findsOneWidget);
-    expect(find.text('Metadata & Artist Matching (MusicBrainz)'), findsOneWidget);
-    expect(find.text('Party Queue (LAN · Experimental)'), findsOneWidget);
+    expect(find.text('Metadata & Artist Info'), findsOneWidget);
+    expect(find.text('Party Queue (Jam)'), findsOneWidget);
     expect(find.byType(ExternalSourcesSettingsSection), findsOneWidget);
   });
 }

@@ -13,6 +13,7 @@ import 'package:neomodern/ui/modules_settings_section.dart';
 import 'package:neomodern/ui/move_folder_dialog.dart';
 import 'package:neomodern/ui/sync_settings_section.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
+import 'package:neomodern/ui/widgets/update_banner.dart';
 
 class SettingsView extends StatefulWidget {
   const SettingsView({super.key, required this.controller});
@@ -1234,6 +1235,11 @@ class _SettingsViewState extends State<SettingsView> {
   Widget _buildUpdatesSection(PlayerController ctrl) {
     final info = ctrl.updateInfo;
     final checking = ctrl.checkingUpdate;
+    final downloading = ctrl.downloadingUpdate;
+    final downloaded = ctrl.downloadedUpdatePath != null;
+    final updateError = ctrl.updateError;
+    final updateNotice = ctrl.updateNotice;
+    final fraction = ctrl.updateDownloadFraction;
 
     return _SettingsSection(
       title: t('Updates'),
@@ -1241,7 +1247,7 @@ class _SettingsViewState extends State<SettingsView> {
           ? t('Current version: {v}', {'v': info.currentVersion})
           : t('Check GitHub releases for a newer version of NeoModern'),
       trailing: OutlinedButton.icon(
-        onPressed: checking ? null : ctrl.checkForUpdate,
+        onPressed: (checking || downloading) ? null : ctrl.checkForUpdate,
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.textPrimary,
           side: const BorderSide(color: AppColors.border),
@@ -1294,8 +1300,94 @@ class _SettingsViewState extends State<SettingsView> {
                   ),
                 ),
               ),
+              if (info.updateAvailable && info.installable) ...[
+                const SizedBox(width: 10),
+                FilledButton(
+                  onPressed:
+                      downloading ? null : ctrl.downloadAndInstallUpdate,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.accent,
+                    foregroundColor: AppColors.canvas,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Text(
+                    downloading
+                        ? t('Downloading update...')
+                        : downloaded
+                            ? t('Install')
+                            : t('Download & Install'),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ] else if (info.updateAvailable &&
+                  info.url != null &&
+                  info.url!.isNotEmpty) ...[
+                const SizedBox(width: 10),
+                OutlinedButton(
+                  onPressed: ctrl.openUpdateReleasePage,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.textPrimary,
+                    side: const BorderSide(color: AppColors.border),
+                  ),
+                  child: Text(t('View Release')),
+                ),
+              ],
             ],
           ),
+          if (downloading) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: fraction,
+                minHeight: 4,
+                backgroundColor: AppColors.canvas,
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  AppColors.accent,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              t('Downloading {progress}', {
+                'progress': formatUpdateBytes(
+                  ctrl.updateDownloadReceived,
+                  ctrl.updateDownloadTotal,
+                ),
+              }),
+              style: AppTheme.monoStyle(
+                fontSize: 11.5,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+          if (updateNotice != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              t(updateNotice),
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+          if (updateError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              updateError,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppTheme.danger,
+              ),
+            ),
+          ],
           if (info.url != null && info.url!.isNotEmpty) ...[
             const SizedBox(height: 10),
             Container(

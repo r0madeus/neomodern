@@ -41,7 +41,7 @@ class _NeoModernAppState extends State<NeoModernApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'NeoModern',
+      title: 'Neomodern',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark(),
       scrollBehavior: const AppScrollBehavior(),

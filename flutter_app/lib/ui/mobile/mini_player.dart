@@ -266,17 +266,18 @@ class _MiniPlayerState extends State<MiniPlayer>
           margin: const EdgeInsets.fromLTRB(8, 0, 8, 4),
           height: 56,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: AppTheme.hairline),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.50),
+                color: Colors.black.withValues(alpha: 0.45),
                 blurRadius: 16,
                 offset: const Offset(0, 6),
               ),
             ],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(5),
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -379,7 +380,7 @@ class _MiniPlayerState extends State<MiniPlayer>
                             FractionallySizedBox(
                               alignment: Alignment.centerLeft,
                               widthFactor: progress,
-                              child: const ColoredBox(color: Colors.white),
+                              child: const ColoredBox(color: AppTheme.accent500),
                             ),
                           ],
                         ),
@@ -417,7 +418,7 @@ class _MiniTrackPanel extends StatelessWidget {
           CoverArt(
             path: coverPath,
             size: 40,
-            borderRadius: 4,
+            borderRadius: 2,
             iconSize: 18,
           ),
           const SizedBox(width: 12),

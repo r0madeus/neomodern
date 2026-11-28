@@ -68,10 +68,10 @@ class MobilePageHeader extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                  style: AppTheme.displayStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.editorialPaper,
                   ),
                 ),
               ),
@@ -123,10 +123,10 @@ class MobileSimplePage extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.zinc50,
+                      style: AppTheme.displayStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w400,
+                        color: AppTheme.editorialPaper,
                       ),
                     ),
                   ),
@@ -191,10 +191,9 @@ class MobileTrackTile extends StatelessWidget {
                     : Text(
                         '$indexNumber',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 13,
+                        style: AppTheme.monoStyle(
+                          fontSize: 12.5,
                           color: AppTheme.zinc400,
-                          fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
               )
@@ -205,7 +204,7 @@ class MobileTrackTile extends StatelessWidget {
                   CoverArt(
                     path: track.cover,
                     size: 48,
-                    borderRadius: 6,
+                    borderRadius: 2,
                     iconSize: 20,
                   ),
                   if (isCurrent)
@@ -214,7 +213,7 @@ class MobileTrackTile extends StatelessWidget {
                       height: 48,
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.55),
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(2),
                       ),
                       alignment: Alignment.center,
                       child: EqualizerIndicator(
@@ -397,7 +396,8 @@ class _MobileAlbumPageState extends State<MobileAlbumPage> {
                       width: 210,
                       height: 210,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(2),
+                        border: Border.all(color: AppTheme.hairline),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withValues(alpha: 0.45),
@@ -409,7 +409,7 @@ class _MobileAlbumPageState extends State<MobileAlbumPage> {
                       child: CoverArt(
                         path: detail.album.cover,
                         size: 210,
-                        borderRadius: 10,
+                        borderRadius: 2,
                         iconSize: 64,
                       ),
                     ),
@@ -419,10 +419,11 @@ class _MobileAlbumPageState extends State<MobileAlbumPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Text(
                       detail.album.title,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                      style: AppTheme.displayStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w400,
+                        color: AppTheme.editorialPaper,
+                        letterSpacing: -0.2,
                       ),
                     ),
                   ),
@@ -437,9 +438,8 @@ class _MobileAlbumPageState extends State<MobileAlbumPage> {
                         detail.album.year != null
                             ? '${detail.album.albumArtist} · ${detail.album.year}'
                             : detail.album.albumArtist,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w500,
+                        style: AppTheme.monoStyle(
+                          fontSize: 12.5,
                           color: AppTheme.zinc300,
                         ),
                       ),
@@ -745,10 +745,11 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(
                     detail.name,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                    style: AppTheme.displayStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w400,
+                      color: AppTheme.editorialPaper,
+                      letterSpacing: -0.2,
                     ),
                   ),
                 ),
@@ -759,8 +760,8 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
                       'albums': detail.albumCount,
                       'tracks': detail.trackCount,
                     }),
-                    style: const TextStyle(
-                      fontSize: 13,
+                    style: AppTheme.monoStyle(
+                      fontSize: 12,
                       color: AppTheme.zinc400,
                     ),
                   ),
@@ -1156,10 +1157,16 @@ class _MobilePlaylistPageState extends State<MobilePlaylistPage> {
               ),
               children: [
                 Center(
-                  child: PlaylistCoverWidget(
-                    playlist: pl,
-                    size: 200,
-                    borderRadius: 10,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(2),
+                      border: Border.all(color: AppTheme.hairline),
+                    ),
+                    child: PlaylistCoverWidget(
+                      playlist: pl,
+                      size: 200,
+                      borderRadius: 2,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -1167,10 +1174,11 @@ class _MobilePlaylistPageState extends State<MobilePlaylistPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(
                     pl.name,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                    style: AppTheme.displayStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w400,
+                      color: AppTheme.editorialPaper,
+                      letterSpacing: -0.2,
                     ),
                   ),
                 ),
@@ -1178,8 +1186,8 @@ class _MobilePlaylistPageState extends State<MobilePlaylistPage> {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
                   child: Text(
                     '${_tracks.length} tracks',
-                    style: const TextStyle(
-                      fontSize: 13,
+                    style: AppTheme.monoStyle(
+                      fontSize: 12,
                       color: AppTheme.zinc400,
                     ),
                   ),
@@ -1343,10 +1351,16 @@ class _MobileMixPageState extends State<MobileMixPage> {
               ),
               children: [
                 Center(
-                  child: MixCoverArt(
-                    mix: detail.mix,
-                    size: 200,
-                    borderRadius: 10,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(2),
+                      border: Border.all(color: AppTheme.hairline),
+                    ),
+                    child: MixCoverArt(
+                      mix: detail.mix,
+                      size: 200,
+                      borderRadius: 2,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -1354,10 +1368,11 @@ class _MobileMixPageState extends State<MobileMixPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(
                     detail.mix.title,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                    style: AppTheme.displayStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w400,
+                      color: AppTheme.editorialPaper,
+                      letterSpacing: -0.2,
                     ),
                   ),
                 ),
@@ -1385,7 +1400,7 @@ class _MobileMixPageState extends State<MobileMixPage> {
                           foregroundColor: AppTheme.zinc100,
                           side: const BorderSide(color: AppTheme.zinc700),
                         ),
-                        icon: const Icon(Icons.playlist_add_rounded, size: 18),
+                        icon: const Icon(AppIcons.plus, size: 16),
                         label: Text(t('Save as Playlist')),
                       ),
                       const Spacer(),
@@ -1504,10 +1519,11 @@ class _MobileFavoritesPageState extends State<MobileFavoritesPage> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                   child: Text(
                     t('Favorites'),
-                    style: const TextStyle(
+                    style: AppTheme.displayStyle(
                       fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                      fontWeight: FontWeight.w400,
+                      color: AppTheme.editorialPaper,
+                      letterSpacing: -0.2,
                     ),
                   ),
                 ),
@@ -1517,8 +1533,8 @@ class _MobileFavoritesPageState extends State<MobileFavoritesPage> {
                     children: [
                       Text(
                         '${tracks.length} tracks',
-                        style: const TextStyle(
-                          fontSize: 13.5,
+                        style: AppTheme.monoStyle(
+                          fontSize: 12.5,
                           color: AppTheme.zinc300,
                         ),
                       ),

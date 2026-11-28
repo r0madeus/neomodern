@@ -675,7 +675,7 @@ class _Sidebar extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'NeoModern',
+                      'Neomodern',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.displayStyle(

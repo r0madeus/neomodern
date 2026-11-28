@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -288,7 +289,58 @@ class AudioBridge(private val context: Context) :
                 result.success(true)
             }
 
+            "updateMetadata" -> {
+                val path = call.argument<String>("path")
+                if (path.isNullOrBlank() || path != currentPath) {
+                    result.success(null)
+                    return
+                }
+                val title = call.argument<String>("title")
+                val artist = call.argument<String>("artist")
+                val album = call.argument<String>("album")
+                val coverPath = call.argument<String>("coverPath")
+                Thread {
+                    val artwork = loadArtworkBytes(coverPath)
+                    handler.post {
+                        if (path != currentPath) return@post
+                        val idx = player.currentMediaItemIndex
+                        if (idx < 0 || idx >= player.mediaItemCount) return@post
+                        val currentItem = player.getMediaItemAt(idx)
+                        if (currentItem.mediaId != path) return@post
+                        val metaBuilder = MediaMetadata.Builder()
+                        if (!title.isNullOrBlank()) metaBuilder.setTitle(title)
+                        if (!artist.isNullOrBlank()) metaBuilder.setArtist(artist)
+                        if (!album.isNullOrBlank()) metaBuilder.setAlbumTitle(album)
+                        if (artwork != null) {
+                            metaBuilder.setArtworkData(
+                                artwork,
+                                MediaMetadata.PICTURE_TYPE_FRONT_COVER,
+                            )
+                        }
+                        val updated = currentItem.buildUpon()
+                            .setMediaMetadata(metaBuilder.build())
+                            .build()
+                        player.replaceMediaItem(idx, updated)
+                    }
+                }.start()
+                result.success(null)
+            }
+
             else -> result.notImplemented()
+        }
+    }
+
+    private fun loadArtworkBytes(coverPath: String?): ByteArray? {
+        if (coverPath.isNullOrBlank()) return null
+        return try {
+            val file = File(coverPath)
+            if (file.isFile && file.length() in 1..(2 * 1024 * 1024)) {
+                file.readBytes()
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -311,15 +363,18 @@ class AudioBridge(private val context: Context) :
     }
 
     private fun item(path: String): MediaItem {
-        val uri = if (path.startsWith("http://", ignoreCase = true) ||
+        val isUri = path.startsWith("http://", ignoreCase = true) ||
             path.startsWith("https://", ignoreCase = true) ||
             path.startsWith("content://", ignoreCase = true)
-        ) {
-            Uri.parse(path)
-        } else {
-            Uri.fromFile(File(path))
+        val uri = if (isUri) Uri.parse(path) else Uri.fromFile(File(path))
+        val fallbackTitle = if (isUri) null else File(path).nameWithoutExtension
+        val builder = MediaItem.Builder().setMediaId(path).setUri(uri)
+        if (!fallbackTitle.isNullOrBlank()) {
+            builder.setMediaMetadata(
+                MediaMetadata.Builder().setTitle(fallbackTitle).build(),
+            )
         }
-        return MediaItem.Builder().setMediaId(path).setUri(uri).build()
+        return builder.build()
     }
 
     private fun emitDurationIfKnown() {

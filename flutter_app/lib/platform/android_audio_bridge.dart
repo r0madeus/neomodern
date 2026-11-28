@@ -70,6 +70,27 @@ class AndroidAudioBridge {
     }
   }
 
+  Future<void> updateMetadata({
+    required String path,
+    required String title,
+    required String artist,
+    String? album,
+    String? coverPath,
+  }) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _methodChannel.invokeMethod<void>('updateMetadata', <String, Object?>{
+        'path': path,
+        'title': title,
+        'artist': artist,
+        'album': album,
+        'coverPath': coverPath,
+      });
+    } catch (_) {
+      // Best-effort metadata sync for lock screen & notification.
+    }
+  }
+
   Future<void> _reportSafely(UiAndroidAudioEvent event) async {
     try {
       await androidAudioReportEvent(event: event);

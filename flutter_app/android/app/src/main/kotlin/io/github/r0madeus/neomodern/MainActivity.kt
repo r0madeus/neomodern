@@ -58,10 +58,31 @@ class MainActivity : FlutterActivity() {
 
     private fun onPlatformMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "checkAudioPermission" -> result.success(hasAudioPermission())
+            "checkAudioPermission" -> {
+                val hasAudio = hasAudioPermission()
+                if (hasAudio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    !hasNotificationPermission()
+                ) {
+                    ActivityCompat.requestPermissions(
+                        this,
+                        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                        REQUEST_NOTIFICATION_PERMISSION,
+                    )
+                }
+                result.success(hasAudio)
+            }
 
             "requestAudioPermission" -> {
                 if (hasAudioPermission()) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !hasNotificationPermission()
+                    ) {
+                        ActivityCompat.requestPermissions(
+                            this,
+                            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                            REQUEST_NOTIFICATION_PERMISSION,
+                        )
+                    }
                     result.success(true)
                     return
                 }
@@ -74,9 +95,17 @@ class MainActivity : FlutterActivity() {
                     return
                 }
                 pendingPermissionResult = result
+                val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    arrayOf(
+                        Manifest.permission.READ_MEDIA_AUDIO,
+                        Manifest.permission.POST_NOTIFICATIONS,
+                    )
+                } else {
+                    arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+                }
                 ActivityCompat.requestPermissions(
                     this,
-                    arrayOf(audioPermissionName()),
+                    perms,
                     REQUEST_AUDIO_PERMISSION,
                 )
             }
@@ -195,6 +224,14 @@ class MainActivity : FlutterActivity() {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
+    private fun hasNotificationPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+        return ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -205,9 +242,7 @@ class MainActivity : FlutterActivity() {
             REQUEST_AUDIO_PERMISSION -> {
                 val pending = pendingPermissionResult
                 pendingPermissionResult = null
-                val granted = grantResults.isNotEmpty() &&
-                    grantResults[0] == PackageManager.PERMISSION_GRANTED
-                pending?.success(granted || hasAudioPermission())
+                pending?.success(hasAudioPermission())
             }
             REQUEST_CAMERA_PERMISSION -> {
                 val granted = grantResults.isNotEmpty() &&
@@ -244,5 +279,6 @@ class MainActivity : FlutterActivity() {
         private const val REQUEST_AUDIO_PERMISSION = 4101
         private const val REQUEST_CAMERA_PERMISSION = 4102
         private const val REQUEST_QR_SCAN = 4103
+        private const val REQUEST_NOTIFICATION_PERMISSION = 4104
     }
 }

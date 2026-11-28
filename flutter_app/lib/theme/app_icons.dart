@@ -56,4 +56,5 @@ class AppIcons {
   static const IconData download = LucideIcons.download;
   static const IconData cloud = LucideIcons.cloud;
   static const IconData attach = LucideIcons.paperclip;
+  static const IconData warning = LucideIcons.triangleAlert;
 }

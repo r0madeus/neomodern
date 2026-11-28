@@ -22,6 +22,7 @@ import 'package:neomodern/ui/sources_view.dart';
 import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
+import 'package:neomodern/ui/widgets/update_banner.dart';
 
 enum MobileNavTab {
   home,
@@ -402,6 +403,13 @@ class _MobileShellState extends State<MobileShell> {
                       ],
                     ),
                   ),
+                ),
+
+              if (ctrl.showUpdateBanner)
+                SafeArea(
+                  bottom: false,
+                  top: _hasAudioPermission,
+                  child: UpdateBanner(controller: ctrl, compact: true),
                 ),
 
               if (ctrl.lastError != null)

@@ -15,6 +15,16 @@ import 'package:neomodern/ui/sync_settings_section.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 import 'package:neomodern/ui/widgets/update_banner.dart';
 
+enum _SettingsCategory {
+  all,
+  general,
+  audio,
+  library,
+  modules,
+  sync,
+  system,
+}
+
 class SettingsView extends StatefulWidget {
   const SettingsView({super.key, required this.controller});
 
@@ -43,6 +53,10 @@ class _SettingsViewState extends State<SettingsView> {
   List<double>? _gainsDraft;
   bool _savingCachedLyrics = false;
   bool _sharingLyrics = false;
+  _SettingsCategory _category = _SettingsCategory.all;
+
+  bool _show(_SettingsCategory cat) =>
+      _category == _SettingsCategory.all || _category == cat;
 
   @override
   void initState() {
@@ -206,15 +220,71 @@ class _SettingsViewState extends State<SettingsView> {
     final preamp = _preampDraft ?? snap.eqPreampDb;
     final crossfade = _crossfadeDraft ?? snap.crossfadeSeconds;
 
+    final isAndroid = Platform.isAndroid;
     return SmoothScrollWrapper(
       builder: (context, scrollController) => ListView(
         controller: scrollController,
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 36),
+        padding: EdgeInsets.fromLTRB(
+          isAndroid ? 16 : 24,
+          16,
+          isAndroid ? 16 : 24,
+          isAndroid ? 136 : 36,
+        ),
         children: [
-          Text(t('Settings'), style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 24),
+          Text(
+            t('Settings'),
+            style: AppTheme.displayStyle(
+              fontSize: 26,
+              color: AppTheme.editorialPaper,
+            ),
+          ),
+          const SizedBox(height: 14),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final entry in const [
+                  (_SettingsCategory.all, 'All'),
+                  (_SettingsCategory.general, 'General'),
+                  (_SettingsCategory.audio, 'Audio'),
+                  (_SettingsCategory.library, 'Library'),
+                  (_SettingsCategory.modules, 'Modules'),
+                  (_SettingsCategory.sync, 'Sync'),
+                  (_SettingsCategory.system, 'System'),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(t(entry.$2)),
+                      selected: _category == entry.$1,
+                      showCheckmark: false,
+                      onSelected: (_) =>
+                          setState(() => _category = entry.$1),
+                      selectedColor: AppTheme.accent500,
+                      backgroundColor: AppTheme.zinc900,
+                      side: BorderSide(
+                        color: _category == entry.$1
+                            ? AppTheme.accent500
+                            : AppTheme.hairline,
+                      ),
+                      labelStyle: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: _category == entry.$1
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: _category == entry.$1
+                            ? AppTheme.zinc950
+                            : AppTheme.zinc200,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
 
         // Language Section
+        if (_show(_SettingsCategory.general)) ...[
         _SettingsSection(
           title: t('Language'),
           children: [
@@ -254,8 +324,10 @@ class _SettingsViewState extends State<SettingsView> {
         ),
 
         const SizedBox(height: 20),
+        ],
 
         // Library Folders Section
+        if (_show(_SettingsCategory.library)) ...[
         _SettingsSection(
           title: t('Library Folders'),
           subtitle: folders.length == 1
@@ -419,8 +491,10 @@ class _SettingsViewState extends State<SettingsView> {
         ),
 
         const SizedBox(height: 20),
+        ],
 
         // Playback Section
+        if (_show(_SettingsCategory.audio)) ...[
         _SettingsSection(
           title: t('Playback'),
           children: [
@@ -742,36 +816,40 @@ class _SettingsViewState extends State<SettingsView> {
         ),
 
         const SizedBox(height: 20),
+        ],
 
-        _buildNetworkAndPrivacySection(ctrl),
+        if (_show(_SettingsCategory.general)) ...[
+          _buildNetworkAndPrivacySection(ctrl),
+          const SizedBox(height: 20),
+        ],
 
-        const SizedBox(height: 20),
+        if (!isAndroid && _show(_SettingsCategory.library)) ...[
+          _buildOnlineAndDownloadsSection(ctrl),
+          const SizedBox(height: 20),
+        ],
 
-        _buildOnlineAndDownloadsSection(ctrl),
+        if (_show(_SettingsCategory.library)) ...[
+          _buildArtistInfoSection(ctrl),
+          const SizedBox(height: 20),
+          _buildLyricsSection(ctrl),
+          const SizedBox(height: 20),
+        ],
 
-        const SizedBox(height: 20),
+        if (_show(_SettingsCategory.system)) ...[
+          _buildUpdatesSection(ctrl),
+          const SizedBox(height: 20),
+          BackupSettingsSection(controller: widget.controller),
+          const SizedBox(height: 20),
+        ],
 
-        _buildArtistInfoSection(ctrl),
+        if (_show(_SettingsCategory.sync)) ...[
+          SyncSettingsSection(controller: ctrl),
+          const SizedBox(height: 20),
+        ],
 
-        const SizedBox(height: 20),
-
-        _buildLyricsSection(ctrl),
-
-        const SizedBox(height: 20),
-
-        _buildUpdatesSection(ctrl),
-
-        const SizedBox(height: 20),
-
-        BackupSettingsSection(controller: widget.controller),
-
-        const SizedBox(height: 20),
-
-        SyncSettingsSection(controller: ctrl),
-
-        const SizedBox(height: 20),
-
-        ModulesSettingsSection(controller: ctrl),
+        if (_show(_SettingsCategory.modules)) ...[
+          ModulesSettingsSection(controller: ctrl),
+        ],
       ],
       ),
     );

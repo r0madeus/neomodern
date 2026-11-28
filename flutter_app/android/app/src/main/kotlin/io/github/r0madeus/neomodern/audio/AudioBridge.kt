@@ -150,6 +150,10 @@ class AudioBridge(private val context: Context) :
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
         eventSink = events
         attach()
+        if (player.isPlaying) {
+            handler.removeCallbacks(positionTick)
+            handler.post(positionTick)
+        }
     }
 
     override fun onCancel(arguments: Any?) {
@@ -204,6 +208,9 @@ class AudioBridge(private val context: Context) :
             }
 
             "play" -> {
+                if (player.playbackState == Player.STATE_ENDED && player.mediaItemCount > 0) {
+                    player.seekTo(0)
+                }
                 if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) {
                     player.prepare()
                 }

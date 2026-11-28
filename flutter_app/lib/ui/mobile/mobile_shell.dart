@@ -2552,12 +2552,22 @@ class _LibraryTabState extends State<_LibraryTab> {
   _LibrarySort _sort = _LibrarySort.recents;
   bool _gridView = true;
   bool _searching = false;
+  bool _wasKeyboardOpen = false;
   final TextEditingController _filterCtrl = TextEditingController();
+  final FocusNode _filterFocus = FocusNode();
 
   @override
   void dispose() {
+    _filterFocus.dispose();
     _filterCtrl.dispose();
     super.dispose();
+  }
+
+  void _closeSearchIfEmpty() {
+    _filterFocus.unfocus();
+    if (_searching && _filterCtrl.text.trim().isEmpty) {
+      setState(() => _searching = false);
+    }
   }
 
   void _toggleFilter(_LibraryFilter next) {
@@ -2569,6 +2579,7 @@ class _LibraryTabState extends State<_LibraryTab> {
   Future<void> _openCreateSheet() async {
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: AppTheme.zinc900,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
@@ -2902,67 +2913,86 @@ class _LibraryTabState extends State<_LibraryTab> {
         ),
 
         if (_searching)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Container(
-              height: 40,
-              decoration: BoxDecoration(
-                color: AppTheme.zinc800.withValues(alpha: 0.90),
-                borderRadius: BorderRadius.circular(9999),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                children: [
-                  const Icon(
-                    AppIcons.search,
-                    size: 18,
-                    color: AppTheme.zinc400,
+          Builder(
+            builder: (context) {
+              final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+              if (_wasKeyboardOpen && !keyboardOpen) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _closeSearchIfEmpty();
+                });
+              }
+              _wasKeyboardOpen = keyboardOpen;
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Container(
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppTheme.zinc800.withValues(alpha: 0.90),
+                    borderRadius: BorderRadius.circular(9999),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _filterCtrl,
-                      autofocus: true,
-                      onChanged: (_) => setState(() {}),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: AppTheme.zinc100,
-                      ),
-                      decoration: const InputDecoration(
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        filled: false,
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                        hintText: 'Filter your library...',
-                        hintStyle: TextStyle(
-                          fontSize: 14,
-                          color: AppTheme.zinc400,
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (_filterCtrl.text.isNotEmpty)
-                    IconButton(
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 24,
-                        minHeight: 24,
-                      ),
-                      icon: const Icon(
-                        AppIcons.close,
-                        size: 16,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        AppIcons.search,
+                        size: 18,
                         color: AppTheme.zinc400,
                       ),
-                      onPressed: () {
-                        _filterCtrl.clear();
-                        setState(() {});
-                      },
-                    ),
-                ],
-              ),
-            ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _filterCtrl,
+                          focusNode: _filterFocus,
+                          autofocus: true,
+                          onChanged: (_) => setState(() {}),
+                          onSubmitted: (_) => _closeSearchIfEmpty(),
+                          onTapOutside: (_) => _closeSearchIfEmpty(),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: AppTheme.zinc100,
+                          ),
+                          decoration: const InputDecoration(
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            filled: false,
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
+                            hintText: 'Filter your library...',
+                            hintStyle: TextStyle(
+                              fontSize: 14,
+                              color: AppTheme.zinc400,
+                            ),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: t('Close'),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        icon: const Icon(
+                          AppIcons.close,
+                          size: 16,
+                          color: AppTheme.zinc400,
+                        ),
+                        onPressed: () {
+                          if (_filterCtrl.text.isNotEmpty) {
+                            _filterCtrl.clear();
+                            setState(() {});
+                          } else {
+                            _filterFocus.unfocus();
+                            setState(() => _searching = false);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
 
         if (_filter == _LibraryFilter.songs)

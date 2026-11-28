@@ -29,6 +29,7 @@ import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/welcome_dialog.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
+import 'package:neomodern/ui/widgets/update_banner.dart';
 
 enum NavTab {
   home,
@@ -442,6 +443,7 @@ class _AppShellState extends State<AppShell> {
                               ],
                             ),
                           ),
+                        UpdateBanner(controller: ctrl),
                         Expanded(
                           child: Row(
                             children: [

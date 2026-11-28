@@ -3,9 +3,12 @@ package io.github.r0madeus.neomodern
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.google.zxing.integration.android.IntentIntegrator
 import com.journeyapps.barcodescanner.CaptureActivity
 import io.flutter.embedding.android.FlutterActivity
@@ -14,6 +17,7 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.github.r0madeus.neomodern.audio.AudioBridge
+import java.io.File
 
 class MainActivity : FlutterActivity() {
     private var audioBridge: AudioBridge? = null
@@ -102,6 +106,55 @@ class MainActivity : FlutterActivity() {
                     result.error(
                         "SCAN_FAILED",
                         e.message ?: "Failed to launch QR scanner",
+                        null,
+                    )
+                }
+            }
+
+            "installApk" -> {
+                val path = call.argument<String>("path")
+                if (path.isNullOrBlank()) {
+                    result.error("INVALID_ARGS", "APK path is required", null)
+                    return
+                }
+                try {
+                    val file = File(path).canonicalFile
+                    val updatesRoot = File(cacheDir, "updates").canonicalFile
+                    if (!file.exists() || !file.path.startsWith(updatesRoot.path + File.separator)) {
+                        result.error("INVALID_APK", "APK file not found in updates cache", null)
+                        return
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                        !packageManager.canRequestPackageInstalls()
+                    ) {
+                        val settingsIntent = Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:$packageName"),
+                        ).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(settingsIntent)
+                        result.success("permission_required")
+                        return
+                    }
+                    val uri = FileProvider.getUriForFile(
+                        this,
+                        "$packageName.fileprovider",
+                        file,
+                    )
+                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "application/vnd.android.package-archive")
+                        addFlags(
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                Intent.FLAG_ACTIVITY_NEW_TASK,
+                        )
+                    }
+                    startActivity(intent)
+                    result.success("launched")
+                } catch (e: Exception) {
+                    result.error(
+                        "INSTALL_FAILED",
+                        e.message ?: "Failed to launch APK installer",
                         null,
                     )
                 }

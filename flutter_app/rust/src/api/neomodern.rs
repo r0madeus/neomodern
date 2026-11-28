@@ -61,6 +61,7 @@ impl EventSink for CoreEventSink {
 
 struct CoreState {
     data_dir: PathBuf,
+    cache_dir: PathBuf,
     player: Arc<Player>,
     library: Arc<Library>,
     session: Arc<SessionStore>,
@@ -1409,6 +1410,10 @@ pub enum UiEvent {
         received: u64,
         total: Option<u64>,
     },
+    UpdateProgress {
+        received: u64,
+        total: Option<u64>,
+    },
     Error(String),
 }
 
@@ -1867,6 +1872,7 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
 
         let state = Arc::new(CoreState {
             data_dir: data_path,
+            cache_dir: cache_path,
             player: Arc::clone(&player),
             library,
             session,
@@ -4252,6 +4258,25 @@ pub async fn app_check_update() -> Result<UiUpdateInfo, String> {
             installable: false,
         },
     })
+}
+
+/// Downloads and SHA-256-verifies the newer release's installer/artifact for
+/// the current platform into `<cache_dir>/updates`, emitting
+/// [`UiEvent::UpdateProgress`] events along the way, and returns its path.
+pub async fn app_download_update() -> Result<String, String> {
+    let state = core()?;
+    let current = neomodern_core::VERSION.to_string();
+    let policy = state.session.net_policy();
+    let updates_dir = state.cache_dir.join("updates");
+    let tx = state.event_tx.clone();
+    let path = update::download_update(&current, &policy, &updates_dir, &|p| {
+        let _ = tx.send(UiEvent::UpdateProgress {
+            received: p.received,
+            total: p.total,
+        });
+    })
+    .await?;
+    Ok(path.to_string_lossy().into_owned())
 }
 
 // ---------------------------------------------------------------------

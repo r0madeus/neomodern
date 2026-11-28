@@ -1,6 +1,7 @@
 package io.github.r0madeus.neomodern
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -9,8 +10,6 @@ import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import com.google.zxing.integration.android.IntentIntegrator
-import com.journeyapps.barcodescanner.CaptureActivity
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -59,10 +58,31 @@ class MainActivity : FlutterActivity() {
 
     private fun onPlatformMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "checkAudioPermission" -> result.success(hasAudioPermission())
+            "checkAudioPermission" -> {
+                val hasAudio = hasAudioPermission()
+                if (hasAudio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    !hasNotificationPermission()
+                ) {
+                    ActivityCompat.requestPermissions(
+                        this,
+                        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                        REQUEST_NOTIFICATION_PERMISSION,
+                    )
+                }
+                result.success(hasAudio)
+            }
 
             "requestAudioPermission" -> {
                 if (hasAudioPermission()) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !hasNotificationPermission()
+                    ) {
+                        ActivityCompat.requestPermissions(
+                            this,
+                            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                            REQUEST_NOTIFICATION_PERMISSION,
+                        )
+                    }
                     result.success(true)
                     return
                 }
@@ -75,9 +95,17 @@ class MainActivity : FlutterActivity() {
                     return
                 }
                 pendingPermissionResult = result
+                val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    arrayOf(
+                        Manifest.permission.READ_MEDIA_AUDIO,
+                        Manifest.permission.POST_NOTIFICATIONS,
+                    )
+                } else {
+                    arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+                }
                 ActivityCompat.requestPermissions(
                     this,
-                    arrayOf(audioPermissionName()),
+                    perms,
                     REQUEST_AUDIO_PERMISSION,
                 )
             }
@@ -92,21 +120,13 @@ class MainActivity : FlutterActivity() {
                     return
                 }
                 pendingQrResult = result
-                try {
-                    @Suppress("DEPRECATION")
-                    IntentIntegrator(this).apply {
-                        setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-                        setPrompt("Scan pairing or party QR code")
-                        setBeepEnabled(false)
-                        setOrientationLocked(false)
-                        setCaptureActivity(CaptureActivity::class.java)
-                    }.initiateScan()
-                } catch (e: Exception) {
-                    pendingQrResult = null
-                    result.error(
-                        "SCAN_FAILED",
-                        e.message ?: "Failed to launch QR scanner",
-                        null,
+                if (hasCameraPermission()) {
+                    launchQrScanner()
+                } else {
+                    ActivityCompat.requestPermissions(
+                        this,
+                        arrayOf(Manifest.permission.CAMERA),
+                        REQUEST_CAMERA_PERMISSION,
                     )
                 }
             }
@@ -164,6 +184,31 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun launchQrScanner() {
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(
+                Intent(this, QrScanActivity::class.java),
+                REQUEST_QR_SCAN,
+            )
+        } catch (e: Exception) {
+            val pending = pendingQrResult
+            pendingQrResult = null
+            pending?.error(
+                "SCAN_FAILED",
+                e.message ?: "Failed to launch QR scanner",
+                null,
+            )
+        }
+    }
+
+    private fun hasCameraPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.CAMERA,
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
     private fun audioPermissionName(): String {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Manifest.permission.READ_MEDIA_AUDIO
@@ -179,28 +224,51 @@ class MainActivity : FlutterActivity() {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
+    private fun hasNotificationPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+        return ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_AUDIO_PERMISSION) {
-            val pending = pendingPermissionResult
-            pendingPermissionResult = null
-            val granted = grantResults.isNotEmpty() &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED
-            pending?.success(granted || hasAudioPermission())
+        when (requestCode) {
+            REQUEST_AUDIO_PERMISSION -> {
+                val pending = pendingPermissionResult
+                pendingPermissionResult = null
+                pending?.success(hasAudioPermission())
+            }
+            REQUEST_CAMERA_PERMISSION -> {
+                val granted = grantResults.isNotEmpty() &&
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED
+                if (granted || hasCameraPermission()) {
+                    launchQrScanner()
+                } else {
+                    val pending = pendingQrResult
+                    pendingQrResult = null
+                    pending?.success(null)
+                }
+            }
         }
     }
 
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        val scanResult = IntentIntegrator.parseActivityResult(requestCode, resultCode, data)
-        if (scanResult != null) {
+        if (requestCode == REQUEST_QR_SCAN) {
             val pending = pendingQrResult
             pendingQrResult = null
-            pending?.success(scanResult.contents)
+            val scanned = if (resultCode == Activity.RESULT_OK) {
+                data?.getStringExtra(QrScanActivity.EXTRA_QR_TEXT)
+            } else {
+                null
+            }
+            pending?.success(scanned)
             return
         }
         super.onActivityResult(requestCode, resultCode, data)
@@ -209,5 +277,8 @@ class MainActivity : FlutterActivity() {
     companion object {
         const val PLATFORM_CHANNEL = "io.github.r0madeus.neomodern/platform"
         private const val REQUEST_AUDIO_PERMISSION = 4101
+        private const val REQUEST_CAMERA_PERMISSION = 4102
+        private const val REQUEST_QR_SCAN = 4103
+        private const val REQUEST_NOTIFICATION_PERMISSION = 4104
     }
 }

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:neomodern/i18n/strings.dart';
+import 'package:neomodern/platform/android_audio_bridge.dart';
 import 'package:neomodern/platform/update_installer.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart' as rust_api;
@@ -502,13 +503,30 @@ class PlayerController extends ChangeNotifier {
     if (!force && path == _coverLookupPath) return;
     _coverLookupPath = path;
     _resolveCurrentTrackRow(path);
+    _publishAndroidMetadata(path);
     unawaited(
       libraryTrackCover(path: path).then((cover) {
         if (_coverLookupPath == path && cover != _currentCoverPath) {
           _currentCoverPath = cover;
+          _publishAndroidMetadata(path);
           notifyListeners();
         }
       }).catchError((_) {}),
+    );
+  }
+
+  void _publishAndroidMetadata(String path) {
+    if (!Platform.isAndroid) return;
+    final cur = _snapshot.current;
+    if (cur == null || cur.path != path) return;
+    unawaited(
+      AndroidAudioBridge.instance.updateMetadata(
+        path: path,
+        title: cur.title,
+        artist: cur.artist,
+        album: _currentTrackRow?.album,
+        coverPath: _currentCoverPath,
+      ),
     );
   }
 

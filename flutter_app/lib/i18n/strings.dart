@@ -538,11 +538,33 @@ class AppStrings {
     // About & Updates
     'About': 'Hakkında',
     'Version': 'Sürüm',
+    'Updates': 'Güncellemeler',
     'Check for updates': 'Güncellemeleri denetle',
     'Check for Updates': 'Güncellemeleri Denetle',
+    'Checking...': 'Denetleniyor...',
     'Checking for updates...': 'Güncellemeler denetleniyor...',
     'You are up to date': 'Uygulama güncel',
+    'You are up to date ({v}).': 'Uygulama güncel ({v}).',
+    'Current version: {v}': 'Mevcut sürüm: {v}',
+    'Check GitHub releases for a newer version of NeoModern':
+        'NeoModern\'in yeni sürümü için GitHub sürümlerini denetle',
+    'Click "Check for updates" to verify whether a new version is available.':
+        'Yeni bir sürüm olup olmadığını kontrol etmek için "Güncellemeleri denetle"ye tıkla.',
     'Update available: {version}': 'Güncelleme mevcut: {version}',
+    'Update available: {latest} (current {current})':
+        'Güncelleme mevcut: {latest} (mevcut {current})',
+    'NeoModern {version} is available': 'NeoModern {version} hazır',
+    'Download & Install': 'İndir ve Kur',
+    'Update': 'Güncelle',
+    'Install': 'Kur',
+    'Downloading update...': 'Güncelleme indiriliyor...',
+    'Downloading {progress}': 'İndiriliyor {progress}',
+    'Installing update and restarting...':
+        'Güncelleme kuruluyor ve yeniden başlatılıyor...',
+    'Installer opened. Follow the prompt to finish updating.':
+        'Kurulum açıldı. Güncellemeyi tamamlamak için adımları izle.',
+    'Allow "Install unknown apps" for NeoModern, then tap Install again.':
+        'Ayarlar\'da NeoModern için "Bilinmeyen uygulamaları yükle" iznini verip tekrar Kur\'a dokun.',
     'View Release': 'Sürümü Görüntüle',
 
     // Backup, Restore & Move Folder

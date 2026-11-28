@@ -263,7 +263,7 @@ jobs:
           cat > "$desktop_file" <<'EOF'
           [Desktop Entry]
           Type=Application
-          Name=NeoModern
+          Name=Neomodern
           Comment=Modern music player
           Exec=neomodern
           Icon=neomodern

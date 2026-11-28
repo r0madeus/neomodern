@@ -1,7 +1,13 @@
-//! "A new version is available" check against the project's GitHub
-//! releases. On Android (arm64) the release APK can also be downloaded,
-//! checked against the release's SHA-256 list and handed to the system
-//! installer; on desktop the user downloads the installer from the page.
+//! "A new version is available" check and verified in-app downloader against
+//! the project's GitHub releases.
+//!
+//! Supported in-app update targets:
+//! - Windows x64: `NeoModern_*_x64-setup.exe` (NSIS installer)
+//! - Linux x86_64 AppImage (when `$APPIMAGE` is set): `NeoModern-*-linux-x86_64.AppImage`
+//! - Android arm64: `NeoModern-*-android-arm64.apk` (release-signed; skips `-testkey`)
+//!
+//! Every downloaded artifact is verified against the release's `SHA256SUMS.txt`
+//! before being exposed to the platform installer.
 
 use crate::net::{Feature, NetPolicy};
 use serde::{Deserialize, Serialize};
@@ -14,8 +20,12 @@ const LATEST_URL: &str = "https://api.github.com/repos/r0madeus/neomodern/releas
 pub const RELEASES_PREFIX: &str = "https://github.com/r0madeus/neomodern/releases/";
 /// Release files are only downloaded from here.
 const DOWNLOAD_PREFIX: &str = "https://github.com/r0madeus/neomodern/releases/download/";
-/// The checksum list the release workflow uploads next to the APK.
+/// Unified checksum list uploaded by the release workflow.
+const UNIFIED_SUMS: &str = "SHA256SUMS.txt";
+/// Legacy/per-platform checksum lists accepted as fallback.
 const APK_SUMS: &str = "SHA256SUMS-android.txt";
+const WINDOWS_SUMS: &str = "SHA256SUMS-windows.txt";
+const LINUX_SUMS: &str = "SHA256SUMS-linux.txt";
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -24,7 +34,7 @@ pub struct UpdateInfo {
     pub version: String,
     /// Release page.
     pub url: String,
-    /// This copy can install it from inside the app (see `can_install`).
+    /// This copy can download and install it from inside the app (see `can_install`).
     pub installable: bool,
 }
 
@@ -34,6 +44,59 @@ pub struct UpdateInfo {
 pub struct DownloadProgress {
     pub received: u64,
     pub total: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PlatformTarget {
+    WindowsX64,
+    LinuxAppImage,
+    AndroidArm64,
+}
+
+impl PlatformTarget {
+    fn current() -> Option<Self> {
+        if cfg!(target_os = "android") && std::env::consts::ARCH == "aarch64" {
+            return Some(Self::AndroidArm64);
+        }
+        if cfg!(target_os = "windows") && std::env::consts::ARCH == "x86_64" {
+            return Some(Self::WindowsX64);
+        }
+        if cfg!(target_os = "linux")
+            && std::env::consts::ARCH == "x86_64"
+            && std::env::var_os("APPIMAGE").is_some_and(|v| !v.is_empty())
+        {
+            return Some(Self::LinuxAppImage);
+        }
+        None
+    }
+
+    fn matches_asset(self, name: &str) -> bool {
+        match self {
+            Self::WindowsX64 => name.starts_with("NeoModern") && name.ends_with("-setup.exe"),
+            Self::LinuxAppImage => name.starts_with("NeoModern") && name.ends_with(".AppImage"),
+            // A `-testkey.apk` is skipped: it is signed with a throwaway key
+            // and cannot be installed over the release-signed app.
+            Self::AndroidArm64 => {
+                name.starts_with("NeoModern-") && name.ends_with("-android-arm64.apk")
+            }
+        }
+    }
+
+    fn fallback_sums_name(self) -> &'static str {
+        match self {
+            Self::WindowsX64 => WINDOWS_SUMS,
+            Self::LinuxAppImage => LINUX_SUMS,
+            Self::AndroidArm64 => APK_SUMS,
+        }
+    }
+
+    fn missing_asset_message(self) -> &'static str {
+        match self {
+            Self::WindowsX64 => "This release has no Windows installer.",
+            Self::LinuxAppImage => "This release has no Linux AppImage.",
+            Self::AndroidArm64 => "This release has no APK for this phone.",
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -54,17 +117,30 @@ struct Asset {
     browser_download_url: String,
 }
 
-/// The release APK for arm64 phones and its checksum list. A `-testkey`
-/// APK is skipped: it is signed with a throwaway key and cannot be
-/// installed over the installed app.
-fn pick_apk(assets: &[Asset]) -> Option<(Asset, Asset)> {
-    let ok = |a: &&Asset| a.browser_download_url.starts_with(DOWNLOAD_PREFIX);
-    let apk = assets
+/// Picks the release artifact and its checksum list for `target`.
+fn pick_asset_for(assets: &[Asset], target: PlatformTarget) -> Option<(Asset, Asset)> {
+    pick_asset_for_prefix(assets, target, DOWNLOAD_PREFIX)
+}
+
+fn pick_asset_for_prefix(
+    assets: &[Asset],
+    target: PlatformTarget,
+    allowed_prefix: &str,
+) -> Option<(Asset, Asset)> {
+    let ok = |a: &&Asset| a.browser_download_url.starts_with(allowed_prefix);
+    let artifact = assets
         .iter()
         .filter(ok)
-        .find(|a| a.name.starts_with("NeoModern-") && a.name.ends_with("-android-arm64.apk"))?;
-    let sums = assets.iter().filter(ok).find(|a| a.name == APK_SUMS)?;
-    Some((apk.clone(), sums.clone()))
+        .find(|a| target.matches_asset(&a.name))?;
+    let sums = assets
+        .iter()
+        .filter(ok)
+        .find(|a| a.name == UNIFIED_SUMS)
+        .or_else(|| {
+            let fallback = target.fallback_sums_name();
+            assets.iter().filter(ok).find(|a| a.name == fallback)
+        })?;
+    Some((artifact.clone(), sums.clone()))
 }
 
 /// The SHA-256 listed for `name` in a `sha256sum` list.
@@ -78,71 +154,21 @@ fn checksum_for(list: &str, name: &str) -> Option<String> {
     })
 }
 
-/// Whether this copy can update itself from `release`: Android arm64 with
-/// a signed APK; the Windows installer and a Linux AppImage when the
-/// release has the signed updater manifest (`latest.json`).
+/// Whether this copy can download and install `release` from inside the app.
 fn can_install(release: &Release) -> bool {
-    if cfg!(target_os = "android") {
-        return std::env::consts::ARCH == "aarch64" && pick_apk(&release.assets).is_some();
-    }
-    let self_updating = cfg!(target_os = "windows")
-        || (cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_some());
-    self_updating
-        && release.assets.iter().any(|a| {
-            a.name == UPDATER_MANIFEST && a.browser_download_url.starts_with(DOWNLOAD_PREFIX)
-        })
+    PlatformTarget::current()
+        .is_some_and(|target| pick_asset_for(&release.assets, target).is_some())
 }
-
-/// Signed manifest the in-app updater reads (see `tauri.conf.json`).
-const UPDATER_MANIFEST: &str = "latest.json";
 
 /// Whether `release` has finished uploading the files needed for this
 /// platform. A release created manually on GitHub before CI finishes has no
-/// assets at first, or has a signed installer (`.sig`) before `latest.json`
-/// is attached; waiting prevents caching `installable: false` mid-build.
+/// assets at first; waiting prevents caching `installable: false` mid-build.
 fn is_release_complete(release: &Release) -> bool {
     if release.assets.is_empty() {
         return false;
     }
-    let ok = |a: &&Asset| a.browser_download_url.starts_with(DOWNLOAD_PREFIX);
-    if cfg!(target_os = "android") && std::env::consts::ARCH == "aarch64" {
-        return pick_apk(&release.assets).is_some();
-    }
-    if cfg!(target_os = "windows") {
-        let has_exe = release
-            .assets
-            .iter()
-            .filter(ok)
-            .any(|a| a.name.ends_with(".exe"));
-        let has_sig = release
-            .assets
-            .iter()
-            .filter(ok)
-            .any(|a| a.name.ends_with(".exe.sig"));
-        let has_manifest = release
-            .assets
-            .iter()
-            .filter(ok)
-            .any(|a| a.name == UPDATER_MANIFEST);
-        return has_exe && (!has_sig || has_manifest);
-    }
-    if cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_some() {
-        let has_appimage = release
-            .assets
-            .iter()
-            .filter(ok)
-            .any(|a| a.name.ends_with(".AppImage"));
-        let has_sig = release
-            .assets
-            .iter()
-            .filter(ok)
-            .any(|a| a.name.ends_with(".AppImage.sig"));
-        let has_manifest = release
-            .assets
-            .iter()
-            .filter(ok)
-            .any(|a| a.name == UPDATER_MANIFEST);
-        return has_appimage && (!has_sig || has_manifest);
+    if let Some(target) = PlatformTarget::current() {
+        return pick_asset_for(&release.assets, target).is_some();
     }
     true
 }
@@ -227,20 +253,55 @@ async fn newer_release(url: &str, current: &str) -> Result<Option<Release>, reqw
     Ok(Some(release))
 }
 
+/// Downloads the newer release's installer/artifact for the current platform
+/// into `dir`, verifies it against the release's SHA-256 list, and returns
+/// its path. Needs the updates switch; turning it off stops the download.
+pub async fn download_update(
+    current: &str,
+    policy: &NetPolicy,
+    dir: &Path,
+    progress: &(dyn Fn(DownloadProgress) + Sync),
+) -> Result<PathBuf, String> {
+    let target = PlatformTarget::current().ok_or_else(|| {
+        "In-app updates are not supported for this installation; download from the release page."
+            .to_owned()
+    })?;
+    download_for_target_at(
+        LATEST_URL,
+        DOWNLOAD_PREFIX,
+        target,
+        current,
+        policy,
+        dir,
+        progress,
+    )
+    .await
+}
+
 /// Downloads the APK of the newer release into `dir`, checks it against the
-/// release's SHA-256 list and returns its path. Needs the updates switch;
-/// turning it off stops the download.
+/// release's SHA-256 list and returns its path.
 pub async fn download_apk(
     current: &str,
     policy: &NetPolicy,
     dir: &Path,
     progress: &(dyn Fn(DownloadProgress) + Sync),
 ) -> Result<PathBuf, String> {
-    download_apk_at(LATEST_URL, current, policy, dir, progress).await
+    download_for_target_at(
+        LATEST_URL,
+        DOWNLOAD_PREFIX,
+        PlatformTarget::AndroidArm64,
+        current,
+        policy,
+        dir,
+        progress,
+    )
+    .await
 }
 
-async fn download_apk_at(
+async fn download_for_target_at(
     url: &str,
+    allowed_download_prefix: &str,
+    target: PlatformTarget,
     current: &str,
     policy: &NetPolicy,
     dir: &Path,
@@ -252,7 +313,8 @@ async fn download_apk_at(
         .await
         .map_err(|e| e.to_string())?
         .ok_or("NeoModern is up to date.")?;
-    let (apk, sums) = pick_apk(&release.assets).ok_or("This release has no APK for this phone.")?;
+    let (artifact, sums) = pick_asset_for_prefix(&release.assets, target, allowed_download_prefix)
+        .ok_or_else(|| target.missing_asset_message().to_owned())?;
     let http = client(Duration::from_secs(15 * 60)).map_err(|e| e.to_string())?;
 
     gate()?;
@@ -265,22 +327,26 @@ async fn download_apk_at(
         .text()
         .await
         .map_err(|e| e.to_string())?;
-    let expected = checksum_for(&list, &apk.name)
-        .ok_or_else(|| format!("{} is not in {APK_SUMS}", apk.name))?;
+    let expected = checksum_for(&list, &artifact.name)
+        .ok_or_else(|| format!("{} is not in {}", artifact.name, sums.name))?;
 
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let target = dir.join("NeoModern-update.apk");
-    let partial = dir.join("NeoModern-update.apk.part");
+    let safe_name = Path::new(&artifact.name)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or("Invalid release asset filename.")?;
+    let target_path = dir.join(safe_name);
+    let partial_path = dir.join(format!("{safe_name}.part"));
     let result = async {
         gate()?;
         let mut resp = http
-            .get(&apk.browser_download_url)
+            .get(&artifact.browser_download_url)
             .send()
             .await
             .and_then(reqwest::Response::error_for_status)
             .map_err(|e| e.to_string())?;
         let total = resp.content_length();
-        let mut file = std::fs::File::create(&partial).map_err(|e| e.to_string())?;
+        let mut file = std::fs::File::create(&partial_path).map_err(|e| e.to_string())?;
         let mut hasher = Sha256::new();
         let mut received = 0u64;
         let mut last = std::time::Instant::now();
@@ -304,12 +370,18 @@ async fn download_apk_at(
         if actual != expected {
             return Err("The download is damaged (checksum mismatch). Try again.".to_owned());
         }
-        std::fs::rename(&partial, &target).map_err(|e| e.to_string())?;
-        Ok(target.clone())
+        #[cfg(unix)]
+        if target == PlatformTarget::LinuxAppImage {
+            use std::os::unix::fs::PermissionsExt;
+            let perms = std::fs::Permissions::from_mode(0o755);
+            std::fs::set_permissions(&partial_path, perms).map_err(|e| e.to_string())?;
+        }
+        std::fs::rename(&partial_path, &target_path).map_err(|e| e.to_string())?;
+        Ok(target_path.clone())
     }
     .await;
     if result.is_err() {
-        let _ = std::fs::remove_file(&partial);
+        let _ = std::fs::remove_file(&partial_path);
     }
     result
 }
@@ -403,7 +475,7 @@ mod tests {
     }
 
     #[test]
-    fn skips_incomplete_releases_without_assets_or_manifest() {
+    fn skips_incomplete_releases_without_assets_or_checksums() {
         let base = "https://github.com/r0madeus/neomodern/releases/download/v1.0.0/";
         let empty = Release {
             tag_name: "v1.0.0".into(),
@@ -415,20 +487,18 @@ mod tests {
         assert!(!is_release_complete(&empty));
 
         if cfg!(target_os = "windows") {
-            let signed_without_manifest = Release {
+            let without_sums = Release {
                 tag_name: "v1.0.0".into(),
                 html_url: "https://github.com/r0madeus/neomodern/releases/tag/v1.0.0".into(),
                 draft: false,
                 prerelease: false,
-                assets: vec![
-                    asset("NeoModern_1.0.0_x64-setup.exe", &format!("{base}a.exe")),
-                    asset(
-                        "NeoModern_1.0.0_x64-setup.exe.sig",
-                        &format!("{base}a.exe.sig"),
-                    ),
-                ],
+                assets: vec![asset(
+                    "NeoModern_1.0.0_x64-setup.exe",
+                    &format!("{base}a.exe"),
+                )],
             };
-            assert!(!is_release_complete(&signed_without_manifest));
+            assert!(!is_release_complete(&without_sums));
+            assert!(!can_install(&without_sums));
 
             let complete = Release {
                 tag_name: "v1.0.0".into(),
@@ -437,11 +507,7 @@ mod tests {
                 prerelease: false,
                 assets: vec![
                     asset("NeoModern_1.0.0_x64-setup.exe", &format!("{base}a.exe")),
-                    asset(
-                        "NeoModern_1.0.0_x64-setup.exe.sig",
-                        &format!("{base}a.exe.sig"),
-                    ),
-                    asset("latest.json", &format!("{base}latest.json")),
+                    asset("SHA256SUMS.txt", &format!("{base}SHA256SUMS.txt")),
                 ],
             };
             assert!(is_release_complete(&complete));
@@ -450,36 +516,58 @@ mod tests {
     }
 
     #[test]
-    fn picks_the_signed_arm64_apk() {
+    fn picks_platform_assets_with_unified_or_fallback_sums() {
         let base = "https://github.com/r0madeus/neomodern/releases/download/v1.0.0/";
         let assets = vec![
-            asset("NeoModern_1.0.0_x64-setup.exe", &format!("{base}a.exe")),
             asset(
-                "NeoModern-v1.0.0-android-arm64-testkey.apk",
+                "NeoModern_1.0.0_windows-x64-portable.zip",
+                &format!("{base}portable.zip"),
+            ),
+            asset("NeoModern_1.0.0_x64-setup.exe", &format!("{base}setup.exe")),
+            asset(
+                "NeoModern-1.0.0-linux-x86_64.AppImage",
+                &format!("{base}linux.AppImage"),
+            ),
+            asset(
+                "NeoModern-1.0.0-android-arm64-testkey.apk",
                 &format!("{base}t.apk"),
             ),
-            asset(
-                "NeoModern-v1.0.0-android-arm64.apk",
-                &format!("{base}r.apk"),
-            ),
+            asset("NeoModern-1.0.0-android-arm64.apk", &format!("{base}r.apk")),
+            asset("SHA256SUMS.txt", &format!("{base}SHA256SUMS.txt")),
+        ];
+
+        let (win, sums) = pick_asset_for(&assets, PlatformTarget::WindowsX64).unwrap();
+        assert_eq!(win.name, "NeoModern_1.0.0_x64-setup.exe");
+        assert_eq!(sums.name, "SHA256SUMS.txt");
+
+        let (lin, sums) = pick_asset_for(&assets, PlatformTarget::LinuxAppImage).unwrap();
+        assert_eq!(lin.name, "NeoModern-1.0.0-linux-x86_64.AppImage");
+        assert_eq!(sums.name, "SHA256SUMS.txt");
+
+        let (apk, sums) = pick_asset_for(&assets, PlatformTarget::AndroidArm64).unwrap();
+        assert_eq!(apk.name, "NeoModern-1.0.0-android-arm64.apk");
+        assert_eq!(sums.name, "SHA256SUMS.txt");
+
+        // Legacy per-platform checksum fallback still works.
+        let legacy_android = vec![
+            asset("NeoModern-1.0.0-android-arm64.apk", &format!("{base}r.apk")),
             asset("SHA256SUMS-android.txt", &format!("{base}sums")),
         ];
-        let (apk, sums) = pick_apk(&assets).unwrap();
-        assert_eq!(apk.name, "NeoModern-v1.0.0-android-arm64.apk");
-        assert_eq!(sums.name, "SHA256SUMS-android.txt");
+        let (_, fallback_sums) =
+            pick_asset_for(&legacy_android, PlatformTarget::AndroidArm64).unwrap();
+        assert_eq!(fallback_sums.name, "SHA256SUMS-android.txt");
 
-        // Only a test-key APK, no checksum list, or a file from elsewhere:
-        // nothing to install.
-        assert!(pick_apk(&assets[..2]).is_none());
-        assert!(pick_apk(&assets[..3]).is_none());
+        // Only a test-key APK, missing sums, or foreign URL: rejected.
+        assert!(pick_asset_for(&assets[..4], PlatformTarget::AndroidArm64).is_none());
+        assert!(pick_asset_for(&assets[..5], PlatformTarget::AndroidArm64).is_none());
         let foreign = vec![
             asset(
-                "NeoModern-v1.0.0-android-arm64.apk",
+                "NeoModern-1.0.0-android-arm64.apk",
                 "https://example.com/r.apk",
             ),
-            assets[3].clone(),
+            assets[5].clone(),
         ];
-        assert!(pick_apk(&foreign).is_none());
+        assert!(pick_asset_for(&foreign, PlatformTarget::AndroidArm64).is_none());
     }
 
     #[test]
@@ -493,7 +581,7 @@ mod tests {
     }
 
     #[test]
-    fn apk_download_is_refused_without_a_request_when_off() {
+    fn download_is_refused_without_a_request_when_off() {
         use std::sync::atomic::Ordering;
         let (url, count) = serve(r#"{"tag_name":"v99.0.0","html_url":"x"}"#);
         let rt = tokio::runtime::Builder::new_current_thread()
@@ -504,10 +592,128 @@ mod tests {
         policy.set_feature(Feature::Updates, false);
         let dir = tempfile::tempdir().unwrap();
         let err = rt
-            .block_on(download_apk_at(&url, "0.1.0", &policy, dir.path(), &|_| {}))
+            .block_on(download_for_target_at(
+                &url,
+                DOWNLOAD_PREFIX,
+                PlatformTarget::AndroidArm64,
+                "0.1.0",
+                &policy,
+                dir.path(),
+                &|_| {},
+            ))
             .unwrap_err();
         assert_eq!(err, "disabled in Settings");
         assert_eq!(count.load(Ordering::SeqCst), 0);
+    }
+
+    /// Multi-route local HTTP server for testing verified update downloads.
+    fn serve_routes(routes: Vec<(&'static str, String)>) -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { break };
+                let mut buf = [0u8; 2048];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]);
+                let path = req
+                    .lines()
+                    .next()
+                    .and_then(|l| l.split_whitespace().nth(1))
+                    .unwrap_or("/");
+                if let Some((_, body)) = routes.iter().find(|(p, _)| *p == path) {
+                    let reply = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    );
+                    let _ = stream.write_all(reply.as_bytes());
+                } else {
+                    let _ = stream.write_all(
+                        b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                    );
+                }
+            }
+        });
+        base
+    }
+
+    #[test]
+    fn downloads_and_verifies_checksum_and_rejects_corruption() {
+        let payload = "fake-installer-binary-payload-for-neomodern";
+        let digest: String = Sha256::digest(payload.as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let asset_name = "NeoModern_99.0.0_x64-setup.exe";
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        drop(listener);
+        let _ = addr;
+
+        // Happy path: valid SHA-256.
+        let base_ok = serve_routes(vec![
+            ("/SHA256SUMS.txt", format!("{digest}  {asset_name}\n")),
+            ("/setup.exe", payload.to_owned()),
+        ]);
+        let release_ok = format!(
+            r#"{{"tag_name":"v99.0.0","html_url":"https://github.com/r0madeus/neomodern/releases/tag/v99.0.0","assets":[{{"name":"{asset_name}","browser_download_url":"{base_ok}/setup.exe"}},{{"name":"SHA256SUMS.txt","browser_download_url":"{base_ok}/SHA256SUMS.txt"}}]}}"#
+        );
+        let latest_ok = serve_routes(vec![("/latest", release_ok)]);
+
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let policy = NetPolicy::default();
+        let dir = tempfile::tempdir().unwrap();
+        let last_progress = std::sync::Mutex::new(None::<DownloadProgress>);
+        let path = rt
+            .block_on(download_for_target_at(
+                &format!("{latest_ok}/latest"),
+                &base_ok,
+                PlatformTarget::WindowsX64,
+                "0.12.0",
+                &policy,
+                dir.path(),
+                &|p| {
+                    *last_progress.lock().unwrap() = Some(p);
+                },
+            ))
+            .unwrap();
+        assert_eq!(path, dir.path().join(asset_name));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), payload);
+        let prog = last_progress.lock().unwrap().clone().unwrap();
+        assert_eq!(prog.received, payload.len() as u64);
+        assert_eq!(prog.total, Some(payload.len() as u64));
+
+        // Corrupted payload: rejected and partial file cleaned up.
+        let bad_digest = "0".repeat(64);
+        let base_bad = serve_routes(vec![
+            ("/SHA256SUMS.txt", format!("{bad_digest}  {asset_name}\n")),
+            ("/setup.exe", payload.to_owned()),
+        ]);
+        let release_bad = format!(
+            r#"{{"tag_name":"v99.0.0","html_url":"https://github.com/r0madeus/neomodern/releases/tag/v99.0.0","assets":[{{"name":"{asset_name}","browser_download_url":"{base_bad}/setup.exe"}},{{"name":"SHA256SUMS.txt","browser_download_url":"{base_bad}/SHA256SUMS.txt"}}]}}"#
+        );
+        let latest_bad = serve_routes(vec![("/latest", release_bad)]);
+        let dir_bad = tempfile::tempdir().unwrap();
+        let err = rt
+            .block_on(download_for_target_at(
+                &format!("{latest_bad}/latest"),
+                &base_bad,
+                PlatformTarget::WindowsX64,
+                "0.12.0",
+                &policy,
+                dir_bad.path(),
+                &|_| {},
+            ))
+            .unwrap_err();
+        assert!(err.contains("checksum mismatch"), "unexpected error: {err}");
+        assert!(!dir_bad.path().join(format!("{asset_name}.part")).exists());
+        assert!(!dir_bad.path().join(asset_name).exists());
     }
 
     /// Hits the real GitHub API: `cargo test -- --ignored live_latest_release`.

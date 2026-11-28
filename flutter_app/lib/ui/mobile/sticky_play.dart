@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 
 /// Spotify-style floating circular Play/Pause button matching `StickyPlay.svelte`.
@@ -92,10 +93,8 @@ class _StickyPlayButtonState extends State<StickyPlayButton> {
                 ),
                 alignment: Alignment.center,
                 child: Icon(
-                  widget.playing
-                      ? Icons.pause_rounded
-                      : Icons.play_arrow_rounded,
-                  size: 28,
+                  widget.playing ? AppIcons.pause : AppIcons.play,
+                  size: 26,
                   color: AppTheme.zinc950,
                 ),
               ),

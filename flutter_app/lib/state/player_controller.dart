@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:neomodern/i18n/strings.dart';
+import 'package:neomodern/platform/update_installer.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart' as rust_api;
 import 'package:neomodern/state/system_tools.dart';
@@ -110,6 +111,13 @@ class PlayerController extends ChangeNotifier {
   UiArtistScanProgress? _artistScanProgress;
   UiUpdateInfo? _updateInfo;
   bool _checkingUpdate = false;
+  bool _downloadingUpdate = false;
+  int _updateDownloadReceived = 0;
+  int? _updateDownloadTotal;
+  String? _downloadedUpdatePath;
+  String? _updateError;
+  String? _updateNotice;
+  bool _updateBannerDismissed = false;
   DetectedSystemTools _detectedSystemTools = const DetectedSystemTools();
   bool _systemToolsChecked = false;
   bool _systemToolsDismissed = false;
@@ -180,6 +188,19 @@ class PlayerController extends ChangeNotifier {
   UiArtistScanProgress? get artistScanProgress => _artistScanProgress;
   UiUpdateInfo? get updateInfo => _updateInfo;
   bool get checkingUpdate => _checkingUpdate;
+  bool get downloadingUpdate => _downloadingUpdate;
+  int get updateDownloadReceived => _updateDownloadReceived;
+  int? get updateDownloadTotal => _updateDownloadTotal;
+  double? get updateDownloadFraction {
+    final total = _updateDownloadTotal;
+    if (total == null || total <= 0) return null;
+    return (_updateDownloadReceived / total).clamp(0.0, 1.0);
+  }
+  String? get downloadedUpdatePath => _downloadedUpdatePath;
+  String? get updateError => _updateError;
+  String? get updateNotice => _updateNotice;
+  bool get showUpdateBanner =>
+      !_updateBannerDismissed && (_updateInfo?.updateAvailable ?? false);
   DetectedSystemTools get detectedSystemTools => _detectedSystemTools;
   bool get systemToolsChecked => _systemToolsChecked;
   bool get systemToolsPromptDismissed => _systemToolsDismissed;
@@ -269,6 +290,7 @@ class PlayerController extends ChangeNotifier {
       unawaited(refreshNetSettings());
       unawaited(refreshArtistEnrichStatus());
       unawaited(_refreshAutoBackupQuietly());
+      unawaited(_checkForUpdateQuietly());
     } catch (e) {
       _initError = e.toString();
       notifyListeners();
@@ -343,6 +365,10 @@ class PlayerController extends ChangeNotifier {
         }
       case UiEvent_ToolInstallProgress():
         break;
+      case UiEvent_UpdateProgress(:final received, :final total):
+        _updateDownloadReceived = received.toInt();
+        _updateDownloadTotal = total?.toInt();
+        notifyListeners();
       case UiEvent_Error(:final field0):
         _lastError = field0;
         notifyListeners();
@@ -2148,21 +2174,116 @@ class PlayerController extends ChangeNotifier {
       _runNetSettingsCmd(() => appSetLyricsNetease(enabled: enabled));
 
   // Updates
+  Future<void> _checkForUpdateQuietly() async {
+    if (!_initialized || _offlineMode) return;
+    try {
+      final info = await appCheckUpdate();
+      _updateInfo = info;
+      if (info.updateAvailable) {
+        _updateBannerDismissed = false;
+      }
+      notifyListeners();
+    } catch (_) {
+      // Quiet startup check: ignore offline/disabled/network errors.
+    }
+  }
+
   Future<UiUpdateInfo?> checkForUpdate() async {
     if (!_initialized) return null;
     _checkingUpdate = true;
+    _updateError = null;
+    _updateNotice = null;
     notifyListeners();
     try {
       final info = await appCheckUpdate();
       _updateInfo = info;
+      if (info.updateAvailable) {
+        _updateBannerDismissed = false;
+      }
       return info;
     } catch (e) {
+      _updateError = e.toString();
       _lastError = e.toString();
       return null;
     } finally {
       _checkingUpdate = false;
       notifyListeners();
     }
+  }
+
+  Future<void> downloadAndInstallUpdate() async {
+    if (!_initialized || _downloadingUpdate) return;
+    _downloadingUpdate = true;
+    _updateError = null;
+    _updateNotice = null;
+    notifyListeners();
+    try {
+      String path;
+      final cached = _downloadedUpdatePath;
+      if (cached != null && await File(cached).exists()) {
+        path = cached;
+      } else {
+        _updateDownloadReceived = 0;
+        _updateDownloadTotal = null;
+        notifyListeners();
+        path = await appDownloadUpdate();
+        _downloadedUpdatePath = path;
+      }
+
+      final outcome = await UpdateInstaller.install(path);
+      switch (outcome) {
+        case UpdateInstallOutcome.restarting:
+          _updateNotice = 'Installing update and restarting...';
+        case UpdateInstallOutcome.launched:
+          _updateNotice =
+              'Installer opened. Follow the prompt to finish updating.';
+        case UpdateInstallOutcome.permissionRequired:
+          _updateNotice =
+              'Allow "Install unknown apps" for NeoModern, then tap Install again.';
+        case UpdateInstallOutcome.unsupported:
+          _updateError =
+              'In-app installation is not available on this platform.';
+      }
+    } catch (e) {
+      _updateError = e.toString();
+    } finally {
+      _downloadingUpdate = false;
+      notifyListeners();
+    }
+  }
+
+  void dismissUpdateBanner() {
+    if (_updateBannerDismissed) return;
+    _updateBannerDismissed = true;
+    notifyListeners();
+  }
+
+  Future<void> openUpdateReleasePage() async {
+    final url = _updateInfo?.url;
+    if (url == null || url.isEmpty) return;
+    await UpdateInstaller.openReleaseUrl(url);
+  }
+
+  @visibleForTesting
+  void setUpdateStateForTest({
+    UiUpdateInfo? info,
+    bool downloading = false,
+    int received = 0,
+    int? total,
+    String? downloadedPath,
+    String? error,
+    String? notice,
+    bool dismissed = false,
+  }) {
+    _updateInfo = info;
+    _downloadingUpdate = downloading;
+    _updateDownloadReceived = received;
+    _updateDownloadTotal = total;
+    _downloadedUpdatePath = downloadedPath;
+    _updateError = error;
+    _updateNotice = notice;
+    _updateBannerDismissed = dismissed;
+    notifyListeners();
   }
 
   // Backup, Restore & Folder Relocation

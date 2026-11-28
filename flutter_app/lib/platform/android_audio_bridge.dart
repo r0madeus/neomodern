@@ -117,6 +117,17 @@ class AndroidPlatformBridge {
     if (!isAndroid) return null;
     return channel.invokeMethod<String>('scanQrCode');
   }
+
+  /// Hands a verified update APK in `<cacheDir>/updates` to Android's package
+  /// installer. Returns `'launched'` when the installer activity started,
+  /// `'permission_required'` if the user was sent to enable unknown-sources
+  /// installation for NeoModern, or `null` on non-Android platforms.
+  static Future<String?> installApk(String path) async {
+    if (!isAndroid) return null;
+    return channel.invokeMethod<String>('installApk', <String, Object?>{
+      'path': path,
+    });
+  }
 }
 
 @visibleForTesting

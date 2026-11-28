@@ -349,8 +349,12 @@ fn with_the_switch_off_jam_joins_and_sessions_are_refused() {
             .await
             .unwrap_err();
         assert!(err.contains("turn on Jam"), "{err}");
-        // A phone does not host, a computer does not join.
-        assert!(phone.svc.jam_set_enabled(true).await.is_err());
+        // A phone with a local player can also host a Jam; a computer does not join.
+        let phone_host = phone.svc.jam_set_enabled(true).await.unwrap();
+        assert!(phone_host.enabled);
+        let phone_jam = phone.svc.jam_start().await.unwrap();
+        assert!(phone_jam.running && phone_jam.code.is_some());
+        phone.svc.jam_set_enabled(false).await.unwrap();
         pc.svc.jam_guest_set_enabled(true);
         assert!(pc.svc.jam_join(Some("127.0.0.1"), &code).await.is_err());
         phone.svc.shutdown().await;

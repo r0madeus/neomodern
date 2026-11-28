@@ -688,8 +688,8 @@ impl SyncService {
     /// Settings › Experimental › Jam (host). Off ends a running Jam and
     /// refuses every Jam join and guest session.
     pub async fn jam_set_enabled(&self, on: bool) -> Result<JamStatus, String> {
-        if on && !self.sh.server_capable {
-            return Err("only a computer hosts a Jam".into());
+        if on && self.sh.player.is_none() {
+            return Err("no player available to host a Jam".into());
         }
         // Off first, so no guest is admitted while the Jam ends.
         self.sh.jam.state().enabled = on;
@@ -703,8 +703,8 @@ impl SyncService {
     /// Starts a Jam with a fresh code. The listener starts if "Allow phone
     /// connections" is off, for the Jam's lifetime only.
     pub async fn jam_start(&self) -> Result<JamStatus, String> {
-        if !self.sh.server_capable || self.sh.player.is_none() {
-            return Err("only a computer hosts a Jam".into());
+        if self.sh.player.is_none() {
+            return Err("no player available to host a Jam".into());
         }
         let (enabled, running) = {
             let st = self.sh.jam.state();

@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
+import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/tag_editor_dialog.dart';
 import 'package:neomodern/ui/track_metadata_match_dialog.dart';
 
@@ -107,98 +111,104 @@ class TrackMenu {
     ValueChanged<PlatformInt64>? onOpenAlbum,
     VoidCallback? onRemoveFromPlaylist,
   }) async {
-    final overlay =
-        Overlay.of(context).context.findRenderObject() as RenderBox?;
-    if (overlay == null) return;
-    final position = RelativeRect.fromRect(
-      Rect.fromLTWH(globalPosition.dx, globalPosition.dy, 1, 1),
-      Offset.zero & overlay.size,
-    );
     final isFav = controller.isFavorite(track.id);
+    final useBottomSheet =
+        Platform.isAndroid || MediaQuery.sizeOf(context).width < 700;
 
-    final action = await showMenu<String>(
-      context: context,
-      position: position,
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: const BorderSide(color: AppColors.border),
-      ),
-      items: [
-        PopupMenuItem<String>(
-          value: 'play',
-          child: _MenuRow(icon: Icons.play_arrow_rounded, label: t('Play')),
+    final String? action;
+    if (useBottomSheet) {
+      action = await _showMobileSheet(
+        context: context,
+        track: track,
+        isFav: isFav,
+        hasRemoveFromPlaylist: onRemoveFromPlaylist != null,
+        hasArtist: track.artist.isNotEmpty && onOpenArtist != null,
+        hasAlbum: track.albumId != null && onOpenAlbum != null,
+      );
+    } else {
+      final overlay =
+          Overlay.of(context, rootOverlay: true).context.findRenderObject()
+              as RenderBox?;
+      if (overlay == null) return;
+      final position = RelativeRect.fromRect(
+        Rect.fromLTWH(globalPosition.dx, globalPosition.dy, 1, 1),
+        Offset.zero & overlay.size,
+      );
+      action = await showMenu<String>(
+        context: context,
+        useRootNavigator: true,
+        position: position,
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: const BorderSide(color: AppColors.border),
         ),
-        PopupMenuItem<String>(
-          value: 'play_next',
-          child: _MenuRow(
-              icon: Icons.playlist_play_rounded, label: t('Play Next')),
-        ),
-        PopupMenuItem<String>(
-          value: 'enqueue',
-          child: _MenuRow(
-              icon: Icons.add_to_queue_rounded, label: t('Add to Queue')),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem<String>(
-          value: 'favorite',
-          child: _MenuRow(
-            icon: isFav ? Icons.star_rounded : Icons.star_outline_rounded,
-            label: isFav
-                ? t('Remove from Favorites')
-                : t('Add to Favorites'),
-            accent: isFav,
-          ),
-        ),
-        PopupMenuItem<String>(
-          value: 'playlist',
-          child: _MenuRow(
-            icon: Icons.playlist_add_rounded,
-            label: t('Add to Playlist...'),
-          ),
-        ),
-        if (onRemoveFromPlaylist != null)
+        items: [
           PopupMenuItem<String>(
-            value: 'remove_playlist',
+            value: 'play',
+            child: _MenuRow(icon: AppIcons.play, label: t('Play')),
+          ),
+          PopupMenuItem<String>(
+            value: 'play_next',
             child: _MenuRow(
-              icon: Icons.remove_circle_outline_rounded,
-              label: t('Remove from Playlist'),
-            ),
+                icon: Icons.playlist_play_rounded, label: t('Play Next')),
           ),
-        PopupMenuItem<String>(
-          value: 'edit_tags',
-          child: _MenuRow(
-            icon: Icons.sell_outlined,
-            label: t('Edit Tags...'),
+          PopupMenuItem<String>(
+            value: 'enqueue',
+            child: _MenuRow(icon: AppIcons.queue, label: t('Add to Queue')),
           ),
-        ),
-        PopupMenuItem<String>(
-          value: 'match_metadata',
-          child: _MenuRow(
-            icon: Icons.manage_search_rounded,
-            label: t('Match track metadata'),
-          ),
-        ),
-        if (track.artist.isNotEmpty && onOpenArtist != null) ...[
           const PopupMenuDivider(),
           PopupMenuItem<String>(
-            value: 'artist',
+            value: 'favorite',
             child: _MenuRow(
-              icon: Icons.person_rounded,
-              label: t('Go to Artist'),
+              icon: AppIcons.star,
+              label: isFav
+                  ? t('Remove from Favorites')
+                  : t('Add to Favorites'),
+              accent: isFav,
             ),
           ),
-        ],
-        if (track.albumId != null && onOpenAlbum != null)
           PopupMenuItem<String>(
-            value: 'album',
+            value: 'playlist',
+            child: _MenuRow(icon: AppIcons.plus, label: t('Add to Playlist...')),
+          ),
+          if (onRemoveFromPlaylist != null)
+            PopupMenuItem<String>(
+              value: 'remove_playlist',
+              child: _MenuRow(
+                icon: AppIcons.close,
+                label: t('Remove from Playlist'),
+              ),
+            ),
+          PopupMenuItem<String>(
+            value: 'edit_tags',
             child: _MenuRow(
-              icon: Icons.album_rounded,
-              label: t('Go to Album'),
+              icon: Icons.sell_outlined,
+              label: t('Edit Tags...'),
             ),
           ),
-      ],
-    );
+          PopupMenuItem<String>(
+            value: 'match_metadata',
+            child: _MenuRow(
+              icon: AppIcons.search,
+              label: t('Match track metadata'),
+            ),
+          ),
+          if (track.artist.isNotEmpty && onOpenArtist != null) ...[
+            const PopupMenuDivider(),
+            PopupMenuItem<String>(
+              value: 'artist',
+              child: _MenuRow(icon: AppIcons.artists, label: t('Go to Artist')),
+            ),
+          ],
+          if (track.albumId != null && onOpenAlbum != null)
+            PopupMenuItem<String>(
+              value: 'album',
+              child: _MenuRow(icon: AppIcons.albums, label: t('Go to Album')),
+            ),
+        ],
+      );
+    }
 
     if (action == null) return;
     switch (action) {
@@ -245,6 +255,197 @@ class TrackMenu {
           onOpenAlbum?.call(track.albumId!);
         }
     }
+  }
+
+  static Future<String?> _showMobileSheet({
+    required BuildContext context,
+    required UiTrackRow track,
+    required bool isFav,
+    required bool hasRemoveFromPlaylist,
+    required bool hasArtist,
+    required bool hasAlbum,
+  }) {
+    final subtitle = [
+      if (track.artist.isNotEmpty) track.artist,
+      if (track.album.isNotEmpty) track.album,
+    ].join(' · ');
+
+    Widget item({
+      required BuildContext sheetCtx,
+      required String value,
+      required IconData icon,
+      required String label,
+      bool accent = false,
+    }) {
+      return ListTile(
+        dense: true,
+        visualDensity: const VisualDensity(vertical: -0.5),
+        leading: Icon(
+          icon,
+          size: 19,
+          color: accent ? AppTheme.accent400 : AppTheme.zinc300,
+        ),
+        title: Text(
+          label,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: accent ? AppTheme.accent400 : AppTheme.zinc100,
+          ),
+        ),
+        onTap: () => Navigator.of(sheetCtx).pop(value),
+      );
+    }
+
+    return showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.zinc900,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+        side: BorderSide(color: AppTheme.hairline),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.78,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(top: 10, bottom: 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.zinc700,
+                    borderRadius: BorderRadius.circular(9999),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Row(
+                    children: [
+                      CoverArt(
+                        path: track.cover,
+                        size: 44,
+                        borderRadius: 2,
+                        iconSize: 20,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              track.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.editorialPaper,
+                              ),
+                            ),
+                            if (subtitle.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppTheme.zinc400,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: AppTheme.hairline),
+                const SizedBox(height: 4),
+                item(
+                  sheetCtx: sheetCtx,
+                  value: 'play',
+                  icon: AppIcons.play,
+                  label: t('Play'),
+                ),
+                item(
+                  sheetCtx: sheetCtx,
+                  value: 'play_next',
+                  icon: Icons.playlist_play_rounded,
+                  label: t('Play Next'),
+                ),
+                item(
+                  sheetCtx: sheetCtx,
+                  value: 'enqueue',
+                  icon: AppIcons.queue,
+                  label: t('Add to Queue'),
+                ),
+                const Divider(height: 12, color: AppTheme.hairline),
+                item(
+                  sheetCtx: sheetCtx,
+                  value: 'favorite',
+                  icon: AppIcons.star,
+                  label: isFav
+                      ? t('Remove from Favorites')
+                      : t('Add to Favorites'),
+                  accent: isFav,
+                ),
+                item(
+                  sheetCtx: sheetCtx,
+                  value: 'playlist',
+                  icon: AppIcons.plus,
+                  label: t('Add to Playlist...'),
+                ),
+                if (hasRemoveFromPlaylist)
+                  item(
+                    sheetCtx: sheetCtx,
+                    value: 'remove_playlist',
+                    icon: AppIcons.close,
+                    label: t('Remove from Playlist'),
+                  ),
+                item(
+                  sheetCtx: sheetCtx,
+                  value: 'edit_tags',
+                  icon: Icons.sell_outlined,
+                  label: t('Edit Tags...'),
+                ),
+                item(
+                  sheetCtx: sheetCtx,
+                  value: 'match_metadata',
+                  icon: AppIcons.search,
+                  label: t('Match track metadata'),
+                ),
+                if (hasArtist || hasAlbum)
+                  const Divider(height: 12, color: AppTheme.hairline),
+                if (hasArtist)
+                  item(
+                    sheetCtx: sheetCtx,
+                    value: 'artist',
+                    icon: AppIcons.artists,
+                    label: t('Go to Artist'),
+                  ),
+                if (hasAlbum)
+                  item(
+                    sheetCtx: sheetCtx,
+                    value: 'album',
+                    icon: AppIcons.albums,
+                    label: t('Go to Album'),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

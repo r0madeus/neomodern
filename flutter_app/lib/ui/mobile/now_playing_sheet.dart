@@ -458,35 +458,71 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                         if (panelTrack == null) {
                                           return const SizedBox.shrink();
                                         }
+                                        final isCenterPanel = index == 1;
+                                        final coverPlaying =
+                                            isCenterPanel && ctrl.isPlaying && hasTrack;
+                                        final disableAnim =
+                                            MediaQuery.maybeDisableAnimationsOf(
+                                                  context,
+                                                ) ??
+                                                false;
                                         return Padding(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 24,
                                           ),
                                           child: Center(
-                                            child: AspectRatio(
-                                              aspectRatio: 1,
-                                              child: Container(
-                                                decoration: BoxDecoration(
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                    8,
-                                                  ),
-                                                  boxShadow: [
-                                                    BoxShadow(
-                                                      color: Colors.black
-                                                          .withValues(
-                                                        alpha: 0.50,
-                                                      ),
-                                                      blurRadius: 28,
-                                                      offset:
-                                                          const Offset(0, 12),
+                                            child: AnimatedScale(
+                                              scale: (isCenterPanel &&
+                                                      !ctrl.isPlaying &&
+                                                      hasTrack)
+                                                  ? 0.93
+                                                  : 1.0,
+                                              duration: disableAnim
+                                                  ? Duration.zero
+                                                  : const Duration(
+                                                      milliseconds: 280,
                                                     ),
-                                                  ],
-                                                ),
-                                                child: CoverArt(
-                                                  path: panelCover,
-                                                  borderRadius: 8,
-                                                  iconSize: 64,
+                                              curve: ctrl.isPlaying
+                                                  ? Curves.easeOutBack
+                                                  : Curves.easeOutCubic,
+                                              child: AspectRatio(
+                                                aspectRatio: 1,
+                                                child: AnimatedContainer(
+                                                  duration: disableAnim
+                                                      ? Duration.zero
+                                                      : const Duration(
+                                                          milliseconds: 280,
+                                                        ),
+                                                  curve: Curves.easeOutCubic,
+                                                  decoration: BoxDecoration(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                      8,
+                                                    ),
+                                                    boxShadow: [
+                                                      BoxShadow(
+                                                        color: Colors.black
+                                                            .withValues(
+                                                          alpha: coverPlaying
+                                                              ? 0.50
+                                                              : 0.28,
+                                                        ),
+                                                        blurRadius:
+                                                            coverPlaying
+                                                                ? 28
+                                                                : 14,
+                                                        offset: Offset(
+                                                          0,
+                                                          coverPlaying ? 12 : 6,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  child: CoverArt(
+                                                    path: panelCover,
+                                                    borderRadius: 8,
+                                                    iconSize: 64,
+                                                  ),
                                                 ),
                                               ),
                                             ),
@@ -515,56 +551,101 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                   Row(
                                     children: [
                                       Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              current?.title ??
-                                                  t('Nothing playing'),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: AppTheme.displayStyle(
-                                                fontSize: 26,
-                                                fontWeight: FontWeight.w400,
-                                                height: 1.15,
-                                                color: hasTrack
-                                                    ? AppTheme.editorialPaper
-                                                    : AppTheme.zinc400,
+                                        child: AnimatedSwitcher(
+                                          duration: (MediaQuery
+                                                      .maybeDisableAnimationsOf(
+                                                    context,
+                                                  ) ??
+                                                  false)
+                                              ? Duration.zero
+                                              : const Duration(
+                                                  milliseconds: 180,
+                                                ),
+                                          switchInCurve: Curves.easeOutCubic,
+                                          switchOutCurve: Curves.easeIn,
+                                          layoutBuilder:
+                                              (currentChild, previousChildren) {
+                                            return Stack(
+                                              alignment: Alignment.centerLeft,
+                                              children: [
+                                                ...previousChildren,
+                                                ?currentChild,
+                                              ],
+                                            );
+                                          },
+                                          transitionBuilder:
+                                              (child, animation) {
+                                            final slide = Tween<Offset>(
+                                              begin: const Offset(0, 0.14),
+                                              end: Offset.zero,
+                                            ).animate(animation);
+                                            return FadeTransition(
+                                              opacity: animation,
+                                              child: SlideTransition(
+                                                position: slide,
+                                                child: child,
                                               ),
+                                            );
+                                          },
+                                          child: Column(
+                                            key: ValueKey<String>(
+                                              current?.path ?? '__empty__',
                                             ),
-                                            const SizedBox(height: 2),
-                                            GestureDetector(
-                                              onTap: current != null &&
-                                                      current.artist.isNotEmpty
-                                                  ? () {
-                                                      Navigator.of(context)
-                                                          .pop();
-                                                      widget.onOpenArtist?.call(
-                                                        current.artist,
-                                                      );
-                                                    }
-                                                  : null,
-                                              child: Text(
-                                                current != null &&
-                                                        current
-                                                            .artist.isNotEmpty
-                                                    ? current.artist
-                                                    : (hasTrack
-                                                        ? t('Unknown Artist')
-                                                        : t(
-                                                            'Pick a track to play',
-                                                          )),
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                current?.title ??
+                                                    t('Nothing playing'),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: 16,
-                                                  color: Colors.white
-                                                      .withValues(alpha: 0.70),
+                                                style: AppTheme.displayStyle(
+                                                  fontSize: 26,
+                                                  fontWeight: FontWeight.w400,
+                                                  height: 1.15,
+                                                  color: hasTrack
+                                                      ? AppTheme.editorialPaper
+                                                      : AppTheme.zinc400,
                                                 ),
                                               ),
-                                            ),
-                                          ],
+                                              const SizedBox(height: 2),
+                                              GestureDetector(
+                                                onTap: current != null &&
+                                                        current
+                                                            .artist.isNotEmpty
+                                                    ? () {
+                                                        Navigator.of(context)
+                                                            .pop();
+                                                        widget.onOpenArtist
+                                                            ?.call(
+                                                          current.artist,
+                                                        );
+                                                      }
+                                                    : null,
+                                                child: Text(
+                                                  current != null &&
+                                                          current.artist
+                                                              .isNotEmpty
+                                                      ? current.artist
+                                                      : (hasTrack
+                                                          ? t('Unknown Artist')
+                                                          : t(
+                                                              'Pick a track to play',
+                                                            )),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 16,
+                                                    color: Colors.white
+                                                        .withValues(
+                                                      alpha: 0.70,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                       if (isLocal) ...[
@@ -671,14 +752,12 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                         ),
                                         onPressed: ctrl.toggleShuffle,
                                       ),
-                                      IconButton(
+                                      AnimatedSkipButton(
+                                        icon: AppIcons.previous,
+                                        size: 40,
+                                        color: Colors.white,
                                         tooltip: t('Previous'),
-                                        padding: const EdgeInsets.all(8),
-                                        icon: const Icon(
-                                          AppIcons.previous,
-                                          size: 40,
-                                          color: Colors.white,
-                                        ),
+                                        nudgeDx: -6,
                                         onPressed:
                                             hasTrack ? ctrl.previous : null,
                                       ),
@@ -691,14 +770,12 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                         ),
                                         onPressed: ctrl.togglePause,
                                       ),
-                                      IconButton(
+                                      AnimatedSkipButton(
+                                        icon: AppIcons.next,
+                                        size: 40,
+                                        color: Colors.white,
                                         tooltip: t('Next'),
-                                        padding: const EdgeInsets.all(8),
-                                        icon: const Icon(
-                                          AppIcons.next,
-                                          size: 40,
-                                          color: Colors.white,
-                                        ),
+                                        nudgeDx: 6,
                                         onPressed: hasTrack ? ctrl.next : null,
                                       ),
                                       _ActiveDotIconButton(
@@ -832,8 +909,8 @@ class _WhiteCirclePlayButtonState extends State<_WhiteCirclePlayButton> {
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
-            child: Icon(
-              widget.playing ? AppIcons.pause : AppIcons.play,
+            child: AnimatedPlayPauseIcon(
+              playing: widget.playing,
               size: widget.iconSize,
               color: AppTheme.zinc950,
             ),
@@ -861,31 +938,62 @@ class _ActiveDotIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final disableAnim =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final iconWidget = Icon(
+      icon,
+      key: ValueKey<(IconData, bool)>((icon, active)),
+      size: size,
+      color: active ? AppTheme.accent400 : Colors.white,
+    );
     return Stack(
       alignment: Alignment.center,
       children: [
         IconButton(
           tooltip: tooltip,
           padding: const EdgeInsets.all(12),
-          icon: Icon(
-            icon,
-            size: size,
-            color: active ? AppTheme.accent400 : Colors.white,
-          ),
+          icon: disableAnim
+              ? iconWidget
+              : AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  switchInCurve: Curves.easeOutBack,
+                  switchOutCurve: Curves.easeIn,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: ScaleTransition(
+                      scale: Tween<double>(begin: 0.78, end: 1.0)
+                          .animate(animation),
+                      child: child,
+                    ),
+                  ),
+                  child: iconWidget,
+                ),
           onPressed: onPressed,
         ),
-        if (active)
-          Positioned(
-            bottom: 4,
-            child: Container(
-              width: 4,
-              height: 4,
-              decoration: const BoxDecoration(
-                color: AppTheme.accent400,
-                shape: BoxShape.circle,
+        Positioned(
+          bottom: 4,
+          child: AnimatedOpacity(
+            opacity: active ? 1.0 : 0.0,
+            duration: disableAnim
+                ? Duration.zero
+                : const Duration(milliseconds: 160),
+            child: AnimatedScale(
+              scale: active ? 1.0 : 0.0,
+              duration: disableAnim
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              curve: active ? Curves.easeOutBack : Curves.easeIn,
+              child: Container(
+                width: 4,
+                height: 4,
+                decoration: const BoxDecoration(
+                  color: AppTheme.accent400,
+                  shape: BoxShape.circle,
+                ),
               ),
             ),
           ),
+        ),
       ],
     );
   }

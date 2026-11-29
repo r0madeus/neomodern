@@ -577,10 +577,8 @@ class _HoverPlayButtonState extends State<HoverPlayButton> {
                     ],
                   ),
                   alignment: Alignment.center,
-                  child: Icon(
-                    widget.isPlaying
-                        ? AppIcons.pause
-                        : AppIcons.play,
+                  child: AnimatedPlayPauseIcon(
+                    playing: widget.isPlaying,
                     size: effectiveIconSize,
                     color: AppTheme.editorialInk,
                   ),
@@ -601,6 +599,199 @@ class _HoverPlayButtonState extends State<HoverPlayButton> {
       button: true,
       label: tip ?? (widget.isPlaying ? t('Pause') : t('Play')),
       child: button,
+    );
+  }
+}
+
+/// Smooth play ↔ pause icon morph with scale, fade, and subtle rotation.
+class AnimatedPlayPauseIcon extends StatelessWidget {
+  const AnimatedPlayPauseIcon({
+    super.key,
+    required this.playing,
+    required this.size,
+    required this.color,
+  });
+
+  final bool playing;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final icon = Icon(
+      playing ? AppIcons.pause : AppIcons.play,
+      key: ValueKey<bool>(playing),
+      size: size,
+      color: color,
+    );
+    if (disableAnimations) return icon;
+
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 190),
+      reverseDuration: const Duration(milliseconds: 150),
+      switchInCurve: Curves.easeOutBack,
+      switchOutCurve: Curves.easeIn,
+      transitionBuilder: (child, animation) {
+        final scale = Tween<double>(begin: 0.72, end: 1.0).animate(animation);
+        final turns = Tween<double>(begin: -0.07, end: 0.0).animate(animation);
+        return FadeTransition(
+          opacity: animation,
+          child: RotationTransition(
+            turns: turns,
+            child: ScaleTransition(
+              scale: scale,
+              child: child,
+            ),
+          ),
+        );
+      },
+      child: icon,
+    );
+  }
+}
+
+/// Animated pin icon that transitions smoothly between outline unpinned and
+/// filled pinned states with a subtle pop and tilt-in motion.
+class AnimatedPinIcon extends StatelessWidget {
+  const AnimatedPinIcon({
+    super.key,
+    required this.pinned,
+    this.size = 22,
+    this.pinnedColor = AppTheme.accent400,
+    this.unpinnedColor = AppTheme.zinc300,
+  });
+
+  final bool pinned;
+  final double size;
+  final Color pinnedColor;
+  final Color unpinnedColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final icon = Icon(
+      pinned ? Icons.push_pin_rounded : AppIcons.pin,
+      key: ValueKey<bool>(pinned),
+      size: size,
+      color: pinned ? pinnedColor : unpinnedColor,
+    );
+    if (disableAnimations) return icon;
+
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 200),
+      switchInCurve: Curves.easeOutBack,
+      switchOutCurve: Curves.easeIn,
+      transitionBuilder: (child, animation) {
+        final isPinnedChild = child.key == const ValueKey<bool>(true);
+        final turns = Tween<double>(
+          begin: isPinnedChild ? -0.06 : 0.04,
+          end: 0.0,
+        ).animate(animation);
+        final scale = Tween<double>(begin: 0.72, end: 1.0).animate(animation);
+        return FadeTransition(
+          opacity: animation,
+          child: RotationTransition(
+            turns: turns,
+            child: ScaleTransition(
+              scale: scale,
+              child: child,
+            ),
+          ),
+        );
+      },
+      child: icon,
+    );
+  }
+}
+
+/// Previous / Next transport button with a directional micro-nudge and
+/// spring scale bounce when tapped.
+class AnimatedSkipButton extends StatefulWidget {
+  const AnimatedSkipButton({
+    super.key,
+    required this.icon,
+    required this.size,
+    required this.color,
+    required this.tooltip,
+    required this.nudgeDx,
+    required this.onPressed,
+    this.padding = const EdgeInsets.all(8),
+  });
+
+  final IconData icon;
+  final double size;
+  final Color color;
+  final String tooltip;
+
+  /// Horizontal nudge in logical pixels (`-6` for Previous, `+6` for Next).
+  final double nudgeDx;
+  final VoidCallback? onPressed;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  State<AnimatedSkipButton> createState() => _AnimatedSkipButtonState();
+}
+
+class _AnimatedSkipButtonState extends State<AnimatedSkipButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 240),
+  );
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _handleTap() {
+    final onPressed = widget.onPressed;
+    if (onPressed == null) return;
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (!disableAnimations) {
+      _ctrl.forward(from: 0.0);
+    }
+    onPressed();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onPressed != null;
+    return IconButton(
+      tooltip: widget.tooltip,
+      padding: widget.padding,
+      onPressed: enabled ? _handleTap : null,
+      icon: AnimatedBuilder(
+        animation: _ctrl,
+        builder: (context, child) {
+          final t = _ctrl.value;
+          // Fast directional push (0..0.38) followed by smooth ease-out return.
+          final wave = t < 0.38
+              ? Curves.easeOut.transform(t / 0.38)
+              : (1.0 - Curves.easeOutCubic.transform((t - 0.38) / 0.62));
+          final dx = widget.nudgeDx * wave;
+          final scale = 1.0 - 0.14 * wave;
+          return Transform.translate(
+            offset: Offset(dx, 0),
+            child: Transform.scale(
+              scale: scale,
+              child: child,
+            ),
+          );
+        },
+        child: Icon(
+          widget.icon,
+          size: widget.size,
+          color: enabled
+              ? widget.color
+              : widget.color.withValues(alpha: 0.35),
+        ),
+      ),
     );
   }
 }

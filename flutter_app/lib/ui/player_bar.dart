@@ -171,36 +171,72 @@ class _PlayerBarState extends State<PlayerBar> {
                               ),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    HoverLinkText(
-                                      text: current.title,
-                                      onTap: currentRow?.albumId != null &&
-                                              widget.onOpenAlbum != null
-                                          ? () => widget.onOpenAlbum!(
-                                                currentRow!.albumId!,
-                                              )
-                                          : null,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppTheme.zinc100,
+                                child: AnimatedSwitcher(
+                                  duration: (MediaQuery
+                                              .maybeDisableAnimationsOf(
+                                            context,
+                                          ) ??
+                                          false)
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 180),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeIn,
+                                  layoutBuilder:
+                                      (currentChild, previousChildren) {
+                                    return Stack(
+                                      alignment: Alignment.centerLeft,
+                                      children: [
+                                        ...previousChildren,
+                                        ?currentChild,
+                                      ],
+                                    );
+                                  },
+                                  transitionBuilder: (child, animation) {
+                                    final slide = Tween<Offset>(
+                                      begin: const Offset(0, 0.14),
+                                      end: Offset.zero,
+                                    ).animate(animation);
+                                    return FadeTransition(
+                                      opacity: animation,
+                                      child: SlideTransition(
+                                        position: slide,
+                                        child: child,
                                       ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    _SubtitleLine(
-                                      artist: current.artist,
-                                      album: currentRow?.album ?? '',
-                                      albumId: currentRow?.albumId,
-                                      trackNumber:
-                                          (snap.currentIndex ?? 0) + 1,
-                                      queueLength: snap.queueLength,
-                                      onOpenArtist: widget.onOpenArtist,
-                                      onOpenAlbum: widget.onOpenAlbum,
-                                    ),
-                                  ],
+                                    );
+                                  },
+                                  child: Column(
+                                    key: ValueKey<String>(current.path),
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      HoverLinkText(
+                                        text: current.title,
+                                        onTap: currentRow?.albumId != null &&
+                                                widget.onOpenAlbum != null
+                                            ? () => widget.onOpenAlbum!(
+                                                  currentRow!.albumId!,
+                                                )
+                                            : null,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                          color: AppTheme.zinc100,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      _SubtitleLine(
+                                        artist: current.artist,
+                                        album: currentRow?.album ?? '',
+                                        albumId: currentRow?.albumId,
+                                        trackNumber:
+                                            (snap.currentIndex ?? 0) + 1,
+                                        queueLength: snap.queueLength,
+                                        onOpenArtist: widget.onOpenArtist,
+                                        onOpenAlbum: widget.onOpenAlbum,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                               if (isLocalTrack) ...[
@@ -244,10 +280,13 @@ class _PlayerBarState extends State<PlayerBar> {
                             onPressed: ctrl.toggleShuffle,
                           ),
                           const SizedBox(width: 8),
-                          _TransportIconButton(
+                          AnimatedSkipButton(
                             icon: AppIcons.previous,
                             size: 24,
+                            color: AppTheme.zinc200,
                             tooltip: t('Previous'),
+                            nudgeDx: -5,
+                            padding: const EdgeInsets.all(6),
                             onPressed: hasTrack ? ctrl.previous : null,
                           ),
                           const SizedBox(width: 8),
@@ -258,10 +297,13 @@ class _PlayerBarState extends State<PlayerBar> {
                             onPressed: hasTrack ? ctrl.togglePause : null,
                           ),
                           const SizedBox(width: 8),
-                          _TransportIconButton(
+                          AnimatedSkipButton(
                             icon: AppIcons.next,
                             size: 24,
+                            color: AppTheme.zinc200,
                             tooltip: t('Next'),
+                            nudgeDx: 5,
+                            padding: const EdgeInsets.all(6),
                             onPressed: hasTrack ? ctrl.next : null,
                           ),
                           const SizedBox(width: 8),
@@ -515,23 +557,65 @@ class _DotToggleButtonState extends State<_DotToggleButton> {
               color: bg,
               shape: BoxShape.circle,
             ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Icon(widget.icon, size: widget.size, color: fg),
-                if (widget.active)
-                  Positioned(
-                    bottom: 3,
-                    child: Container(
-                      width: 4,
-                      height: 4,
-                      decoration: const BoxDecoration(
-                        color: AppTheme.accent400,
-                        shape: BoxShape.circle,
+            child: Builder(
+              builder: (context) {
+                final disableAnim =
+                    MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+                final iconWidget = Icon(
+                  widget.icon,
+                  key: ValueKey<(IconData, bool)>((widget.icon, widget.active)),
+                  size: widget.size,
+                  color: fg,
+                );
+                return Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (disableAnim)
+                      iconWidget
+                    else
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 180),
+                        switchInCurve: Curves.easeOutBack,
+                        switchOutCurve: Curves.easeIn,
+                        transitionBuilder: (child, animation) => FadeTransition(
+                          opacity: animation,
+                          child: ScaleTransition(
+                            scale: Tween<double>(begin: 0.78, end: 1.0)
+                                .animate(animation),
+                            child: child,
+                          ),
+                        ),
+                        child: iconWidget,
+                      ),
+                    Positioned(
+                      bottom: 3,
+                      child: AnimatedOpacity(
+                        opacity: widget.active ? 1.0 : 0.0,
+                        duration: disableAnim
+                            ? Duration.zero
+                            : const Duration(milliseconds: 160),
+                        child: AnimatedScale(
+                          scale: widget.active ? 1.0 : 0.0,
+                          duration: disableAnim
+                              ? Duration.zero
+                              : const Duration(milliseconds: 200),
+                          curve: widget.active
+                              ? Curves.easeOutBack
+                              : Curves.easeIn,
+                          child: Container(
+                            width: 4,
+                            height: 4,
+                            decoration: const BoxDecoration(
+                              color: AppTheme.accent400,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                  ],
+                );
+              },
             ),
           ),
         ),

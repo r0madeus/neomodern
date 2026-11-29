@@ -386,13 +386,15 @@ class _MobileAlbumPageState extends State<MobileAlbumPage> {
                 stops: const [0.0, 0.55],
                 colors: [tint.top, AppTheme.zinc950],
               ),
-              child: ListView(
+              child: CustomScrollView(
                 controller: _scrollCtrl,
-                padding: EdgeInsets.only(
-                  top: topInset + 56,
-                  bottom: mobileBottomClearance(context, ctrl),
-                ),
-                children: [
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.only(top: topInset + 56),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                   Center(
                     child: Container(
                       width: 210,
@@ -522,8 +524,13 @@ class _MobileAlbumPageState extends State<MobileAlbumPage> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  for (var i = 0; i < detail.tracks.length; i++)
-                    MobileTrackTile(
+                        ],
+                      ),
+                    ),
+                  ),
+                  SliverList.builder(
+                    itemCount: detail.tracks.length,
+                    itemBuilder: (context, i) => MobileTrackTile(
                       controller: ctrl,
                       track: detail.tracks[i],
                       indexNumber: detail.tracks[i].trackNo ?? (i + 1),
@@ -532,6 +539,10 @@ class _MobileAlbumPageState extends State<MobileAlbumPage> {
                       onTap: () => ctrl.playAlbum(detail.album.id, i),
                       onOpenArtist: widget.onOpenArtist,
                     ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: SizedBox(height: mobileBottomClearance(context, ctrl)),
+                  ),
                 ],
               ),
             ),
@@ -650,6 +661,7 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
         p,
         width: 164,
         height: 164,
+        cacheWidth: 328,
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => const CoverArt(
           path: null,
@@ -1087,6 +1099,7 @@ class _MobileOnlineAlbumCover extends StatelessWidget {
           url,
           width: size,
           height: size,
+          cacheWidth: (size * 2).round(),
           fit: BoxFit.cover,
           errorBuilder: (_, _, _) => _placeholder(),
         ),
@@ -1186,13 +1199,15 @@ class _MobilePlaylistPageState extends State<MobilePlaylistPage> {
               ),
             )
           else
-            ListView(
+            CustomScrollView(
               controller: _scrollCtrl,
-              padding: EdgeInsets.only(
-                top: topInset + 56,
-                bottom: mobileBottomClearance(context, ctrl),
-              ),
-              children: [
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: topInset + 56),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                 Center(
                   child: Container(
                     decoration: BoxDecoration(
@@ -1300,8 +1315,13 @@ class _MobilePlaylistPageState extends State<MobilePlaylistPage> {
                     ],
                   ),
                 ),
-                for (var i = 0; i < _tracks.length; i++)
-                  MobileTrackTile(
+                      ],
+                    ),
+                  ),
+                ),
+                SliverList.builder(
+                  itemCount: _tracks.length,
+                  itemBuilder: (context, i) => MobileTrackTile(
                     controller: ctrl,
                     track: _tracks[i],
                     showAlbumInSubtitle: false,
@@ -1309,6 +1329,10 @@ class _MobilePlaylistPageState extends State<MobilePlaylistPage> {
                     onOpenArtist: widget.onOpenArtist,
                     onOpenAlbum: widget.onOpenAlbum,
                   ),
+                ),
+                SliverToBoxAdapter(
+                  child: SizedBox(height: mobileBottomClearance(context, ctrl)),
+                ),
               ],
             ),
           Positioned(
@@ -1576,75 +1600,110 @@ class _MobileFavoritesPageState extends State<MobileFavoritesPage> {
                 AppTheme.zinc950,
               ],
             ),
-            child: ListView(
+            child: CustomScrollView(
               controller: _scrollCtrl,
-              padding: EdgeInsets.only(
-                top: topInset + 56,
-                bottom: mobileBottomClearance(context, ctrl),
-              ),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: Text(
-                    t('Favorites'),
-                    style: AppTheme.displayStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w400,
-                      color: AppTheme.editorialPaper,
-                      letterSpacing: -0.2,
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: topInset + 56),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                          child: Text(
+                            t('Favorites'),
+                            style: AppTheme.displayStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w400,
+                              color: AppTheme.editorialPaper,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Row(
+                            children: [
+                              Text(
+                                '${tracks.length} tracks',
+                                style: AppTheme.monoStyle(
+                                  fontSize: 12.5,
+                                  color: AppTheme.zinc300,
+                                ),
+                              ),
+                              const Spacer(),
+                              Builder(
+                                builder: (context) {
+                                  final shuffleOn = ctrl.snapshot.shuffle;
+                                  return IconButton(
+                                    tooltip: t('Shuffle'),
+                                    style: shuffleOn
+                                        ? IconButton.styleFrom(
+                                            backgroundColor: AppTheme.accent500
+                                                .withValues(alpha: 0.16),
+                                          )
+                                        : null,
+                                    icon: Icon(
+                                      AppIcons.shuffle,
+                                      color: shuffleOn
+                                          ? AppTheme.accent400
+                                          : AppTheme.zinc200,
+                                    ),
+                                    onPressed: tracks.isEmpty
+                                        ? null
+                                        : () {
+                                            if (ctrl.snapshot.current != null) {
+                                              ctrl.toggleShuffle();
+                                            } else {
+                                              ctrl.playFavorites(
+                                                0,
+                                                shuffle: true,
+                                              );
+                                            }
+                                          },
+                                  );
+                                },
+                              ),
+                              if (!_docked)
+                                StickyPlayButton(
+                                  playing: ctrl.isPlaying,
+                                  disabled: tracks.isEmpty,
+                                  onPressed: () => ctrl.playFavorites(0),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      Text(
-                        '${tracks.length} tracks',
-                        style: AppTheme.monoStyle(
-                          fontSize: 12.5,
-                          color: AppTheme.zinc300,
-                        ),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        tooltip: t('Shuffle'),
-                        icon: const Icon(
-                          AppIcons.shuffle,
-                          color: AppTheme.zinc200,
-                        ),
-                        onPressed: tracks.isEmpty
-                            ? null
-                            : () => ctrl.playFavorites(0, shuffle: true),
-                      ),
-                      if (!_docked)
-                        StickyPlayButton(
-                          playing: ctrl.isPlaying,
-                          disabled: tracks.isEmpty,
-                          onPressed: () => ctrl.playFavorites(0),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
                 if (tracks.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      t('No favorite songs yet.'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppTheme.zinc400),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        t('No favorite songs yet.'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppTheme.zinc400),
+                      ),
                     ),
                   )
                 else
-                  for (var i = 0; i < tracks.length; i++)
-                    MobileTrackTile(
+                  SliverList.builder(
+                    itemCount: tracks.length,
+                    itemBuilder: (context, i) => MobileTrackTile(
                       controller: ctrl,
                       track: tracks[i],
                       onTap: () => ctrl.playFavorites(i),
                       onOpenArtist: widget.onOpenArtist,
                       onOpenAlbum: widget.onOpenAlbum,
                     ),
+                  ),
+                SliverToBoxAdapter(
+                  child: SizedBox(height: mobileBottomClearance(context, ctrl)),
+                ),
               ],
             ),
           ),

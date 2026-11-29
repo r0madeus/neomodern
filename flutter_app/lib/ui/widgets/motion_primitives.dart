@@ -32,7 +32,7 @@ class EqualizerIndicator extends StatefulWidget {
 }
 
 class _EqualizerIndicatorState extends State<EqualizerIndicator>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   static const Duration _cycle = Duration(milliseconds: 900);
   static const List<double> _phaseOffsets = [
     0.0,
@@ -40,16 +40,38 @@ class _EqualizerIndicatorState extends State<EqualizerIndicator>
     620.0 / 900.0,
   ];
 
+  bool _appResumed = true;
+
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: _cycle,
   );
 
+  void _syncTicker() {
+    if (widget.playing && _appResumed) {
+      if (!_controller.isAnimating) {
+        _controller.repeat();
+      }
+    } else {
+      if (_controller.isAnimating) {
+        _controller.stop();
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
-    if (widget.playing) {
-      _controller.repeat();
+    WidgetsBinding.instance.addObserver(this);
+    _syncTicker();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final resumed = state == AppLifecycleState.resumed;
+    if (_appResumed != resumed) {
+      _appResumed = resumed;
+      _syncTicker();
     }
   }
 
@@ -57,16 +79,13 @@ class _EqualizerIndicatorState extends State<EqualizerIndicator>
   void didUpdateWidget(covariant EqualizerIndicator oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.playing != oldWidget.playing) {
-      if (widget.playing) {
-        _controller.repeat();
-      } else {
-        _controller.stop();
-      }
+      _syncTicker();
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
   }
@@ -83,12 +102,13 @@ class _EqualizerIndicatorState extends State<EqualizerIndicator>
     final effectiveColor = widget.color ?? IconTheme.of(context).color ?? AppTheme.accent500;
     final disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
-    return Semantics(
-      image: true,
-      label: widget.label ?? t('Playing'),
-      child: SizedBox(
-        height: widget.height,
-        child: AnimatedBuilder(
+    return RepaintBoundary(
+      child: Semantics(
+        image: true,
+        label: widget.label ?? t('Playing'),
+        child: SizedBox(
+          height: widget.height,
+          child: AnimatedBuilder(
           animation: _controller,
           builder: (context, _) {
             return Row(
@@ -117,6 +137,7 @@ class _EqualizerIndicatorState extends State<EqualizerIndicator>
           },
         ),
       ),
+    ),
     );
   }
 }

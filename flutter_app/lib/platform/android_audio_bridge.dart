@@ -91,6 +91,19 @@ class AndroidAudioBridge {
     }
   }
 
+  /// Tells the Android audio bridge whether the Flutter UI is in the foreground
+  /// so background playback can throttle position ticks and save battery.
+  Future<void> setForeground(bool inForeground) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _methodChannel.invokeMethod<void>('setForeground', <String, Object?>{
+        'inForeground': inForeground,
+      });
+    } catch (_) {
+      // Best-effort battery optimization signal.
+    }
+  }
+
   Future<void> _reportSafely(UiAndroidAudioEvent event) async {
     try {
       await androidAudioReportEvent(event: event);

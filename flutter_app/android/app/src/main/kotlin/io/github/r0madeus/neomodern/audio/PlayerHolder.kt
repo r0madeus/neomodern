@@ -3,6 +3,7 @@ package io.github.r0madeus.neomodern.audio
 import android.content.Context
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.exoplayer.ExoPlayer
 
 /**
@@ -29,6 +30,35 @@ object PlayerHolder {
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
         player = created
+        setAudioOffloadEnabled(true)
         return created
+    }
+
+    /**
+     * Enables hardware DSP audio offload when EQ is off so the CPU can enter
+     * deep sleep during screen-off playback, while keeping gapless intact.
+     */
+    fun setAudioOffloadEnabled(enabled: Boolean) {
+        val p = player ?: return
+        val offloadPrefs = TrackSelectionParameters.AudioOffloadPreferences.Builder()
+            .setAudioOffloadMode(
+                if (enabled) {
+                    TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+                } else {
+                    TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
+                }
+            )
+            .setIsGaplessSupportRequired(true)
+            .build()
+        p.trackSelectionParameters = p.trackSelectionParameters
+            .buildUpon()
+            .setAudioOffloadPreferences(offloadPrefs)
+            .build()
+    }
+
+    /** Releases the shared ExoPlayer instance when completely idle. */
+    fun release() {
+        player?.release()
+        player = null
     }
 }

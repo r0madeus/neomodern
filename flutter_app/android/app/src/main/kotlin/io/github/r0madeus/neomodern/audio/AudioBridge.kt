@@ -52,11 +52,15 @@ class AudioBridge(private val context: Context) :
     /** Fade-in length for the next `loadTrack`, armed by `beginCrossfade`. */
     private var pendingFadeIn: Double? = null
 
+    /** Whether the Flutter UI is currently in the foreground. */
+    private var inForeground = true
+
     private val positionTick = object : Runnable {
         override fun run() {
             if (player.isPlaying) {
                 emitPosition(force = false)
-                handler.postDelayed(this, POSITION_INTERVAL_MS)
+                val interval = if (inForeground) POSITION_INTERVAL_MS else BACKGROUND_POSITION_INTERVAL_MS
+                handler.postDelayed(this, interval)
             }
         }
     }
@@ -273,7 +277,24 @@ class AudioBridge(private val context: Context) :
                 val enabled = call.argument<Boolean>("enabled") ?: false
                 val preampDb = call.argument<Number>("preampDb")?.toDouble() ?: 0.0
                 val gainsDb = parseGainsDb(call.argument<Any>("gainsDb"))
+                PlayerHolder.setAudioOffloadEnabled(!enabled)
                 fx.setEqualizer(player.audioSessionId, enabled, preampDb, gainsDb)
+                result.success(null)
+            }
+
+            "setForeground" -> {
+                val next = call.argument<Boolean>("inForeground") ?: true
+                if (inForeground != next) {
+                    inForeground = next
+                    if (player.isPlaying) {
+                        handler.removeCallbacks(positionTick)
+                        if (inForeground) {
+                            handler.post(positionTick)
+                        } else {
+                            handler.postDelayed(positionTick, BACKGROUND_POSITION_INTERVAL_MS)
+                        }
+                    }
+                }
                 result.success(null)
             }
 
@@ -425,7 +446,9 @@ class AudioBridge(private val context: Context) :
     companion object {
         const val METHOD_CHANNEL = "io.github.r0madeus.neomodern/audio"
         const val EVENT_CHANNEL = "io.github.r0madeus.neomodern/audio_events"
-        /** At most ~4 position updates per second. */
+        /** At most ~4 position updates per second while UI is visible. */
         private const val POSITION_INTERVAL_MS = 250L
+        /** Coarser position updates while backgrounded to save battery. */
+        private const val BACKGROUND_POSITION_INTERVAL_MS = 2000L
     }
 }

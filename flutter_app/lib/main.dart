@@ -22,18 +22,26 @@ class NeoModernApp extends StatefulWidget {
   State<NeoModernApp> createState() => _NeoModernAppState();
 }
 
-class _NeoModernAppState extends State<NeoModernApp> {
+class _NeoModernAppState extends State<NeoModernApp>
+    with WidgetsBindingObserver {
   late final PlayerController _controller;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controller = PlayerController();
     unawaited(_controller.init());
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _controller.setAppInForeground(state == AppLifecycleState.resumed);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
   }

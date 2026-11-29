@@ -516,6 +516,7 @@ pub fn apply_delta(base_path: &Path, patch_path: &Path, out_path: &Path) -> Resu
     const OP_EOF: u8 = 0x00;
     const OP_COPY: u8 = 0x01;
     const OP_INSERT: u8 = 0x02;
+    const MAX_DELTA_OUTPUT_BYTES: u64 = 512 * 1024 * 1024;
 
     let mut patch_file = std::fs::File::open(patch_path).map_err(|e| e.to_string())?;
     let mut header = [0u8; 76];
@@ -528,6 +529,11 @@ pub fn apply_delta(base_path: &Path, patch_path: &Path, out_path: &Path) -> Resu
     let old_expected = &header[4..36];
     let new_expected = &header[36..68];
     let new_size = u64::from_le_bytes(header[68..76].try_into().unwrap());
+    if new_size > MAX_DELTA_OUTPUT_BYTES {
+        return Err(format!(
+            "Delta output size {new_size} exceeds safety limit ({MAX_DELTA_OUTPUT_BYTES} bytes)."
+        ));
+    }
 
     // Verify base file SHA-256 before copying slices from it.
     let mut base_file = std::fs::File::open(base_path).map_err(|e| e.to_string())?;
@@ -562,6 +568,9 @@ pub fn apply_delta(base_path: &Path, patch_path: &Path, out_path: &Path) -> Resu
                     .map_err(|e| format!("Truncated COPY op: {e}"))?;
                 let offset = u64::from_le_bytes(args[0..8].try_into().unwrap());
                 let mut rem = u32::from_le_bytes(args[8..12].try_into().unwrap()) as usize;
+                if written.saturating_add(rem as u64) > new_size {
+                    return Err("Delta stream exceeds declared output size.".to_owned());
+                }
                 base_file
                     .seek(SeekFrom::Start(offset))
                     .map_err(|e| e.to_string())?;
@@ -583,6 +592,9 @@ pub fn apply_delta(base_path: &Path, patch_path: &Path, out_path: &Path) -> Resu
                 gz.read_exact(&mut len_bytes)
                     .map_err(|e| format!("Truncated INSERT op: {e}"))?;
                 let mut rem = u32::from_le_bytes(len_bytes) as usize;
+                if written.saturating_add(rem as u64) > new_size {
+                    return Err("Delta stream exceeds declared output size.".to_owned());
+                }
                 while rem > 0 {
                     let take = rem.min(buf.len());
                     gz.read_exact(&mut buf[..take])
@@ -1021,6 +1033,17 @@ mod tests {
         std::fs::write(&wrong_base, b"completely different base").unwrap();
         let err = apply_delta(&wrong_base, &patch_path, &out_path).unwrap_err();
         assert!(err.contains("base package checksum"), "unexpected: {err}");
+
+        // Oversized declared output size must be rejected immediately.
+        let bomb_patch = dir.path().join("bomb.nmd1");
+        let mut bomb = Vec::new();
+        bomb.extend_from_slice(b"NMD1");
+        bomb.extend_from_slice(&old_sha);
+        bomb.extend_from_slice(&new_sha);
+        bomb.extend_from_slice(&(u64::MAX).to_le_bytes());
+        std::fs::write(&bomb_patch, &bomb).unwrap();
+        let bomb_err = apply_delta(&old_path, &bomb_patch, &out_path).unwrap_err();
+        assert!(bomb_err.contains("safety limit"), "unexpected: {bomb_err}");
     }
 
     /// Hits the real GitHub API: `cargo test -- --ignored live_latest_release`.

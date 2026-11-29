@@ -137,26 +137,28 @@ class _TintedBackdropState extends State<TintedBackdrop> {
       final inner = widget.padding != null
           ? Padding(padding: widget.padding!, child: widget.child)
           : widget.child!;
-      content = Stack(
-        fit: StackFit.passthrough,
-        children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(decoration: bottom),
-            ),
-          ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: AnimatedOpacity(
-                opacity: _showTop ? 1.0 : 0.0,
-                duration: widget.duration,
-                curve: Curves.ease,
-                child: DecoratedBox(decoration: top),
+      content = RepaintBoundary(
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(decoration: bottom),
               ),
             ),
-          ),
-          inner,
-        ],
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: _showTop ? 1.0 : 0.0,
+                  duration: widget.duration,
+                  curve: Curves.ease,
+                  child: DecoratedBox(decoration: top),
+                ),
+              ),
+            ),
+            inner,
+          ],
+        ),
       );
     } else {
       content = Stack(

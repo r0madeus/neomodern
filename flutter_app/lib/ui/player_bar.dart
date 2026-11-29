@@ -244,10 +244,13 @@ class _PlayerBarState extends State<PlayerBar> {
                             onPressed: ctrl.toggleShuffle,
                           ),
                           const SizedBox(width: 8),
-                          _TransportIconButton(
+                          AnimatedSkipButton(
                             icon: AppIcons.previous,
                             size: 24,
+                            color: AppTheme.zinc200,
                             tooltip: t('Previous'),
+                            nudgeDx: -5,
+                            padding: const EdgeInsets.all(6),
                             onPressed: hasTrack ? ctrl.previous : null,
                           ),
                           const SizedBox(width: 8),
@@ -258,10 +261,13 @@ class _PlayerBarState extends State<PlayerBar> {
                             onPressed: hasTrack ? ctrl.togglePause : null,
                           ),
                           const SizedBox(width: 8),
-                          _TransportIconButton(
+                          AnimatedSkipButton(
                             icon: AppIcons.next,
                             size: 24,
+                            color: AppTheme.zinc200,
                             tooltip: t('Next'),
+                            nudgeDx: 5,
+                            padding: const EdgeInsets.all(6),
                             onPressed: hasTrack ? ctrl.next : null,
                           ),
                           const SizedBox(width: 8),

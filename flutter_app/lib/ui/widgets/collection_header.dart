@@ -256,9 +256,13 @@ class _CollectionHeaderState extends State<CollectionHeader> {
                                 width: 40,
                                 height: 40,
                                 decoration: BoxDecoration(
-                                  color: _pinHovered
-                                      ? Colors.white.withValues(alpha: 0.08)
-                                      : Colors.transparent,
+                                  color: widget.isPinned!
+                                      ? AppTheme.accent500.withValues(
+                                          alpha: _pinHovered ? 0.24 : 0.16,
+                                        )
+                                      : (_pinHovered
+                                          ? Colors.white.withValues(alpha: 0.08)
+                                          : Colors.transparent),
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: widget.isPinned!
@@ -269,7 +273,7 @@ class _CollectionHeaderState extends State<CollectionHeader> {
                                 alignment: Alignment.center,
                                 child: Icon(
                                   widget.isPinned!
-                                      ? AppIcons.pin
+                                      ? Icons.push_pin_rounded
                                       : AppIcons.pin,
                                   size: 19,
                                   color: widget.isPinned!

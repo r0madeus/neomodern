@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
-import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/mobile/cover_tint.dart';
@@ -345,11 +344,9 @@ class _MiniPlayerState extends State<MiniPlayer>
                           minWidth: 44,
                           minHeight: 44,
                         ),
-                        icon: Icon(
-                          ctrl.isPlaying
-                              ? AppIcons.pause
-                              : AppIcons.play,
-                          size: 28,
+                        icon: AnimatedPlayPauseIcon(
+                          playing: ctrl.isPlaying,
+                          size: 26,
                           color: AppTheme.zinc50,
                         ),
                         onPressed: ctrl.togglePause,

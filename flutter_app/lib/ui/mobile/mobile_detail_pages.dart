@@ -1510,6 +1510,7 @@ class _MobileMixPageState extends State<MobileMixPage> {
                   MobileTrackTile(
                     controller: ctrl,
                     track: track,
+                    showAlbumInSubtitle: false,
                     onTap: () => ctrl.playHomeMix(
                       detail.mix.id,
                       startPath: track.path,
@@ -1696,6 +1697,7 @@ class _MobileFavoritesPageState extends State<MobileFavoritesPage> {
                     itemBuilder: (context, i) => MobileTrackTile(
                       controller: ctrl,
                       track: tracks[i],
+                      showAlbumInSubtitle: false,
                       onTap: () => ctrl.playFavorites(i),
                       onOpenArtist: widget.onOpenArtist,
                       onOpenAlbum: widget.onOpenAlbum,
@@ -1866,6 +1868,7 @@ class MobileGenrePage extends StatelessWidget {
         trackRowBuilder: (context, index, track, onTap) => MobileTrackTile(
           controller: controller,
           track: track,
+          showAlbumInSubtitle: false,
           onTap: onTap,
           onOpenArtist: onOpenArtist,
           onOpenAlbum: onOpenAlbum,

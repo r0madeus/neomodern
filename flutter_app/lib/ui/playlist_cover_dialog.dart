@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 
@@ -115,10 +116,10 @@ class _PlaylistCoverDialogState extends State<PlaylistCoverDialog> {
     final canSave = !_saving && (_mode != 'image' || (_imagePath?.isNotEmpty ?? false));
 
     return Dialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: const BorderSide(color: AppTheme.zinc800),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
@@ -135,13 +136,13 @@ class _PlaylistCoverDialogState extends State<PlaylistCoverDialog> {
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
+                      color: AppTheme.zinc100,
                     ),
                   ),
                   const Spacer(),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const Icon(AppIcons.close, size: 18),
                     onPressed: _saving ? null : () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -162,7 +163,7 @@ class _PlaylistCoverDialogState extends State<PlaylistCoverDialog> {
                         _ModeChip(
                           label: t('Auto 4-cover collage'),
                           selected: _mode == 'auto',
-                          icon: Icons.grid_view_rounded,
+                          icon: AppIcons.grid,
                           onTap: () => setState(() => _mode = 'auto'),
                         ),
                         const SizedBox(height: 6),
@@ -191,7 +192,7 @@ class _PlaylistCoverDialogState extends State<PlaylistCoverDialog> {
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
+                    color: AppTheme.zinc400,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -211,7 +212,7 @@ class _PlaylistCoverDialogState extends State<PlaylistCoverDialog> {
                             border: Border.all(
                               color: _paletteId == p.id
                                   ? Colors.white
-                                  : AppColors.border,
+                                  : AppTheme.zinc800,
                               width: _paletteId == p.id ? 2.5 : 1,
                             ),
                           ),
@@ -225,7 +226,7 @@ class _PlaylistCoverDialogState extends State<PlaylistCoverDialog> {
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
+                    color: AppTheme.zinc400,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -238,12 +239,12 @@ class _PlaylistCoverDialogState extends State<PlaylistCoverDialog> {
                         label: Icon(iconOpt.icon, size: 18),
                         selected: _iconId == iconOpt.id,
                         onSelected: (_) => setState(() => _iconId = iconOpt.id),
-                        selectedColor: AppColors.accentMuted,
-                        backgroundColor: AppColors.canvas,
+                        selectedColor: AppTheme.accentMuted,
+                        backgroundColor: AppTheme.zinc950,
                         side: BorderSide(
                           color: _iconId == iconOpt.id
-                              ? AppColors.accent
-                              : AppColors.border,
+                              ? AppTheme.accent500
+                              : AppTheme.zinc800,
                         ),
                       ),
                   ],
@@ -262,7 +263,7 @@ class _PlaylistCoverDialogState extends State<PlaylistCoverDialog> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: AppTheme.zinc400,
                         ),
                       ),
                     ),
@@ -270,10 +271,10 @@ class _PlaylistCoverDialogState extends State<PlaylistCoverDialog> {
                     OutlinedButton.icon(
                       onPressed: _saving ? null : _pickImage,
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.textPrimary,
-                        side: const BorderSide(color: AppColors.border),
+                        foregroundColor: AppTheme.zinc100,
+                        side: const BorderSide(color: AppTheme.zinc800),
                       ),
-                      icon: const Icon(Icons.folder_open_rounded, size: 16),
+                      icon: const Icon(AppIcons.folderOpen, size: 16),
                       label: Text(t('Choose Image...')),
                     ),
                   ],
@@ -292,8 +293,8 @@ class _PlaylistCoverDialogState extends State<PlaylistCoverDialog> {
                   FilledButton(
                     onPressed: canSave ? _save : null,
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: AppColors.canvas,
+                      backgroundColor: AppTheme.accent500,
+                      foregroundColor: AppTheme.zinc950,
                     ),
                     child: Text(t('Save')),
                   ),
@@ -323,7 +324,7 @@ class _ModeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? AppColors.accentMuted : AppColors.canvas,
+      color: selected ? AppTheme.accentMuted : AppTheme.zinc950,
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         onTap: onTap,
@@ -333,7 +334,7 @@ class _ModeChip extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: selected ? AppColors.accent : AppColors.border,
+              color: selected ? AppTheme.accent500 : AppTheme.zinc800,
             ),
           ),
           child: Row(
@@ -341,7 +342,7 @@ class _ModeChip extends StatelessWidget {
               Icon(
                 icon,
                 size: 16,
-                color: selected ? AppColors.accent : AppColors.textSecondary,
+                color: selected ? AppTheme.accent500 : AppTheme.zinc400,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -352,7 +353,7 @@ class _ModeChip extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected ? AppColors.accent : AppColors.textPrimary,
+                    color: selected ? AppTheme.accent500 : AppTheme.zinc100,
                   ),
                 ),
               ),

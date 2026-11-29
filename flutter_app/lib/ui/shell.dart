@@ -341,7 +341,7 @@ class _AppShellState extends State<AppShell> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.error_outline_rounded,
+                    const Icon(AppIcons.error,
                         size: 44, color: AppTheme.danger),
                     const SizedBox(height: 12),
                     Text(
@@ -419,7 +419,7 @@ class _AppShellState extends State<AppShell> {
                             color: AppTheme.danger.withValues(alpha: 0.14),
                             child: Row(
                               children: [
-                                const Icon(Icons.warning_amber_rounded,
+                                const Icon(AppIcons.warning,
                                     size: 16, color: AppTheme.danger),
                                 const SizedBox(width: 8),
                                 Expanded(
@@ -829,7 +829,7 @@ class _Sidebar extends StatelessWidget {
                         child: Row(
                           children: [
                             const Icon(
-                              Icons.file_open_outlined,
+                              AppIcons.file,
                               size: 16,
                               color: AppTheme.zinc400,
                             ),
@@ -880,21 +880,15 @@ class _Sidebar extends StatelessWidget {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(6),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          AppTheme.accent400,
-                          Color(0xFF4F46E5),
-                        ],
-                      ),
+                      borderRadius: BorderRadius.circular(2),
+                      gradient: AppTheme.favoritesGradient,
+                      border: Border.all(color: AppTheme.hairline),
                     ),
                     alignment: Alignment.center,
                     child: const Icon(
-                      Icons.star_rounded,
-                      size: 20,
-                      color: Colors.white,
+                      AppIcons.star,
+                      size: 18,
+                      color: AppTheme.editorialPaper,
                     ),
                   ),
                 ),

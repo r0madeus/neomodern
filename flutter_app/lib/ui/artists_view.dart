@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/online_album_dialog.dart';
@@ -118,8 +119,13 @@ class _ArtistsViewState extends State<ArtistsView> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(t('Artists'),
-                      style: Theme.of(context).textTheme.headlineSmall),
+                  Text(
+                    t('Artists'),
+                    style: AppTheme.displayStyle(
+                      fontSize: 26,
+                      color: AppTheme.editorialPaper,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     t('{n} artists', {'n': ctrl.artistCount}),
@@ -137,13 +143,13 @@ class _ArtistsViewState extends State<ArtistsView> {
                   decoration: InputDecoration(
                     hintText: t('Search artists...'),
                     prefixIcon: const Icon(
-                      Icons.search_rounded,
+                      AppIcons.search,
                       size: 18,
                       color: AppTheme.zinc500,
                     ),
                     suffixIcon: _searchCtrl.text.isNotEmpty
                         ? IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 16),
+                            icon: const Icon(AppIcons.close, size: 16),
                             onPressed: () {
                               _searchCtrl.clear();
                               ctrl.setArtistSearch('');
@@ -251,7 +257,7 @@ class _ArtistCardState extends State<_ArtistCard> {
                             path: artist.cover,
                             borderRadius: 999,
                             iconSize: 40,
-                            fallbackIcon: Icons.person_rounded,
+                            fallbackIcon: AppIcons.person,
                           ),
                         ),
                       ),
@@ -408,7 +414,7 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
         path: p,
         borderRadius: 0,
         iconSize: 96,
-        fallbackIcon: Icons.person_rounded,
+        fallbackIcon: AppIcons.person,
       );
     }
     return TintedBackdrop.gradient(
@@ -568,7 +574,7 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                         ),
                         alignment: Alignment.center,
                         child: const Icon(
-                          Icons.arrow_back_rounded,
+                          AppIcons.back,
                           size: 20,
                           color: Colors.white,
                         ),
@@ -684,7 +690,7 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                           alignment: Alignment.center,
                           children: [
                             Icon(
-                              Icons.shuffle_rounded,
+                              AppIcons.shuffle,
                               size: 22,
                               color: ctrl.snapshot.shuffle
                                   ? AppTheme.accent400
@@ -764,7 +770,7 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                             color: Colors.white,
                           ),
                         )
-                      : const Icon(Icons.refresh_rounded, size: 16),
+                      : const Icon(AppIcons.refresh, size: 16),
                   label: Text(
                     t('Fetch artist info'),
                     style: const TextStyle(
@@ -1157,7 +1163,7 @@ class _OnlineAlbumCover extends StatelessWidget {
       color: AppTheme.zinc900,
       alignment: Alignment.center,
       child: const Icon(
-        Icons.album_rounded,
+        AppIcons.albums,
         size: 36,
         color: AppTheme.zinc500,
       ),

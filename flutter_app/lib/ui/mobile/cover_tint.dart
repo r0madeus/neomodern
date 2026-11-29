@@ -92,12 +92,12 @@ Color blendCoverTint(Color base, Color? accent, int alpha) {
 
 /// Builds the rich dark vertical gradient used behind Now Playing and Full-Screen Lyrics.
 LinearGradient buildCoverGradient(Color? dominantColor) {
-  final top = blendCoverTint(AppColors.canvas, dominantColor, 96);
-  final mid = blendCoverTint(AppColors.canvas, dominantColor, 40);
+  final top = blendCoverTint(AppTheme.zinc950, dominantColor, 96);
+  final mid = blendCoverTint(AppTheme.zinc950, dominantColor, 40);
   return LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [top, mid, AppColors.canvas],
+    colors: [top, mid, AppTheme.zinc950],
     stops: const [0.0, 0.48, 1.0],
   );
 }

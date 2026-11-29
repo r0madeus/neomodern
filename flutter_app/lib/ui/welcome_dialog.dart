@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 
@@ -107,10 +108,10 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
+        side: const BorderSide(color: AppTheme.zinc800),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 500),
@@ -126,13 +127,13 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: AppColors.accentMuted,
+                      color: AppTheme.accentMuted,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     alignment: Alignment.center,
                     child: const NeoModernLogo(
                       size: 24,
-                      color: AppColors.accent,
+                      color: AppTheme.accent500,
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -145,7 +146,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
+                            color: AppTheme.zinc100,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -153,7 +154,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                           t('Set up your music library'),
                           style: const TextStyle(
                             fontSize: 13,
-                            color: AppColors.textSecondary,
+                            color: AppTheme.zinc400,
                           ),
                         ),
                       ],
@@ -166,7 +167,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                 t('Choose where NeoModern should scan your local music files. Your files stay in place.'),
                 style: const TextStyle(
                   fontSize: 13,
-                  color: AppColors.textSecondary,
+                  color: AppTheme.zinc400,
                 ),
               ),
               const SizedBox(height: 16),
@@ -179,16 +180,16 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.canvas,
+                    color: AppTheme.zinc950,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: AppTheme.zinc800),
                   ),
                   child: Row(
                     children: [
                       const Icon(
-                        Icons.folder_rounded,
+                        AppIcons.folder,
                         size: 20,
-                        color: AppColors.accent,
+                        color: AppTheme.accent500,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -199,7 +200,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                               t('Detected Music Folder'),
                               style: const TextStyle(
                                 fontSize: 11,
-                                color: AppColors.textMuted,
+                                color: AppTheme.zinc500,
                               ),
                             ),
                             Text(
@@ -209,7 +210,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500,
-                                color: AppColors.textPrimary,
+                                color: AppTheme.zinc100,
                               ),
                             ),
                           ],
@@ -223,7 +224,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                   t('No default Music folder was detected automatically.'),
                   style: const TextStyle(
                     fontSize: 12.5,
-                    color: AppColors.textMuted,
+                    color: AppTheme.zinc500,
                   ),
                 ),
               const SizedBox(height: 20),
@@ -239,10 +240,10 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                   OutlinedButton.icon(
                     onPressed: _busy ? null : _chooseFolder,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.textPrimary,
-                      side: const BorderSide(color: AppColors.border),
+                      foregroundColor: AppTheme.zinc100,
+                      side: const BorderSide(color: AppTheme.zinc800),
                     ),
-                    icon: const Icon(Icons.folder_open_rounded, size: 17),
+                    icon: const Icon(AppIcons.folderOpen, size: 17),
                     label: Text(t('Choose Folder')),
                   ),
                   if (_defaultDir != null)
@@ -250,10 +251,10 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                       onPressed:
                           _busy ? null : () => _addAndScan(_defaultDir!),
                       style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.accent,
-                        foregroundColor: AppColors.canvas,
+                        backgroundColor: AppTheme.accent500,
+                        foregroundColor: AppTheme.zinc950,
                       ),
-                      icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                      icon: const Icon(AppIcons.play, size: 18),
                       label: Text(t('Add & Scan')),
                     ),
                 ],

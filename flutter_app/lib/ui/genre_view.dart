@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/tinted_backdrop.dart';
@@ -209,7 +210,7 @@ class _GenreViewState extends State<GenreView> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 ),
-                icon: const Icon(Icons.arrow_back_rounded, size: 17),
+                icon: const Icon(AppIcons.back, size: 17),
                 label: Text(t('Search')),
               ),
             ),
@@ -251,7 +252,7 @@ class _GenreViewState extends State<GenreView> {
                         )
                       : Center(
                           child: Icon(
-                            Icons.music_note_rounded,
+                            AppIcons.songs,
                             size: widget.compact ? 48 : 64,
                             color: Colors.white.withValues(alpha: 0.85),
                           ),
@@ -350,7 +351,7 @@ class _GenreViewState extends State<GenreView> {
                                 vertical: 10,
                               ),
                             ),
-                            icon: const Icon(Icons.shuffle_rounded, size: 17),
+                            icon: const Icon(AppIcons.shuffle, size: 17),
                             label: Text(t('Shuffle')),
                           ),
                         ],

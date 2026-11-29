@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 
 /// Formats a byte count into a human-readable string.
@@ -394,7 +395,7 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
                   onPressed: manualBusy ? null : _handleExport,
                   style: FilledButton.styleFrom(
                     backgroundColor: AppTheme.accent500,
-                    foregroundColor: AppColors.canvas,
+                    foregroundColor: AppTheme.zinc950,
                   ),
                   icon: _exporting
                       ? const SizedBox(
@@ -402,10 +403,10 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
                           height: 14,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: AppColors.canvas,
+                            color: AppTheme.zinc950,
                           ),
                         )
-                      : const Icon(Icons.upload_file_rounded, size: 17),
+                      : const Icon(AppIcons.fileUpload, size: 17),
                   label: Text(
                     _exporting ? t('Exporting...') : t('Export backup'),
                     style: const TextStyle(fontWeight: FontWeight.w600),
@@ -414,7 +415,7 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
                 OutlinedButton.icon(
                   onPressed: manualBusy ? null : _handleImport,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.textPrimary,
+                    foregroundColor: AppTheme.zinc100,
                     side: const BorderSide(color: AppTheme.zinc800),
                   ),
                   icon: (_inspecting || _importing)
@@ -423,7 +424,7 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
                           height: 14,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.restore_rounded, size: 17),
+                      : const Icon(AppIcons.restore, size: 17),
                   label: Text(
                     _importing
                         ? t('Importing...')
@@ -471,10 +472,10 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
                 trailing: OutlinedButton.icon(
                   onPressed: _savingAuto ? null : _pickAutoFolder,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.textPrimary,
+                    foregroundColor: AppTheme.zinc100,
                     side: const BorderSide(color: AppTheme.zinc800),
                   ),
-                  icon: const Icon(Icons.folder_open_rounded, size: 16),
+                  icon: const Icon(AppIcons.folderOpen, size: 16),
                   label: Text(t('Choose…')),
                 ),
               ),
@@ -537,7 +538,7 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
                         ? null
                         : _runAutoNow,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.textPrimary,
+                      foregroundColor: AppTheme.zinc100,
                       side: const BorderSide(color: AppTheme.zinc800),
                     ),
                     icon: _runningAutoNow
@@ -585,7 +586,7 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
     if (err != null && err.isNotEmpty) {
       return Text(
         err,
-        style: const TextStyle(fontSize: 12.5, color: AppColors.danger),
+        style: const TextStyle(fontSize: 12.5, color: AppTheme.danger),
       );
     }
     if (auto?.lastBackupAt != null) {
@@ -597,12 +598,12 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
           'time': formattedTime,
           'size': formattedSize,
         }),
-        style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+        style: const TextStyle(fontSize: 12.5, color: AppTheme.zinc400),
       );
     }
     return Text(
       t('No automatic backup run yet.'),
-      style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+      style: const TextStyle(fontSize: 12.5, color: AppTheme.zinc500),
     );
   }
 
@@ -610,15 +611,15 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
     return ButtonStyle(
       backgroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
-          return AppColors.accentMuted;
+          return AppTheme.accentMuted;
         }
-        return AppColors.canvas;
+        return AppTheme.zinc950;
       }),
       foregroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
           return AppTheme.accent500;
         }
-        return AppColors.textSecondary;
+        return AppTheme.zinc400;
       }),
       side: WidgetStateProperty.all(
         const BorderSide(color: AppTheme.zinc800),
@@ -651,7 +652,7 @@ class _ImportPreviewDialog extends StatelessWidget {
               Row(
                 children: [
                   const Icon(
-                    Icons.restore_rounded,
+                    AppIcons.restore,
                     size: 20,
                     color: AppTheme.accent500,
                   ),
@@ -662,13 +663,13 @@ class _ImportPreviewDialog extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: AppTheme.zinc100,
                       ),
                     ),
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const Icon(AppIcons.close, size: 18),
                     onPressed: () => Navigator.of(context).pop(false),
                   ),
                 ],
@@ -677,7 +678,7 @@ class _ImportPreviewDialog extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.canvas,
+                  color: AppTheme.zinc950,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: AppTheme.zinc800),
                 ),
@@ -732,17 +733,17 @@ class _ImportPreviewDialog extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.danger.withAlpha(26),
+                  color: AppTheme.danger.withAlpha(26),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.danger.withAlpha(90)),
+                  border: Border.all(color: AppTheme.danger.withAlpha(90)),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Icon(
-                      Icons.warning_amber_rounded,
+                      AppIcons.warning,
                       size: 18,
-                      color: AppColors.danger,
+                      color: AppTheme.danger,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -752,7 +753,7 @@ class _ImportPreviewDialog extends StatelessWidget {
                         ),
                         style: const TextStyle(
                           fontSize: 12.5,
-                          color: AppColors.textPrimary,
+                          color: AppTheme.zinc100,
                         ),
                       ),
                     ),
@@ -771,7 +772,7 @@ class _ImportPreviewDialog extends StatelessWidget {
                   FilledButton(
                     onPressed: () => Navigator.of(context).pop(true),
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.danger,
+                      backgroundColor: AppTheme.danger,
                       foregroundColor: Colors.white,
                     ),
                     child: Text(
@@ -817,7 +818,7 @@ class _RestartRequiredDialog extends StatelessWidget {
               Row(
                 children: [
                   const Icon(
-                    Icons.check_circle_rounded,
+                    AppIcons.saveChecked,
                     size: 20,
                     color: Color(0xFF30A46C),
                   ),
@@ -828,7 +829,7 @@ class _RestartRequiredDialog extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: AppTheme.zinc100,
                       ),
                     ),
                   ),
@@ -839,7 +840,7 @@ class _RestartRequiredDialog extends StatelessWidget {
                 t('Import staged. Restart NeoModern to apply.'),
                 style: const TextStyle(
                   fontSize: 13.5,
-                  color: AppColors.textPrimary,
+                  color: AppTheme.zinc100,
                 ),
               ),
               if (safetyBackupDir.isNotEmpty) ...[
@@ -850,7 +851,7 @@ class _RestartRequiredDialog extends StatelessWidget {
                   }),
                   style: const TextStyle(
                     fontSize: 12,
-                    color: AppColors.textSecondary,
+                    color: AppTheme.zinc400,
                   ),
                 ),
               ],
@@ -867,7 +868,7 @@ class _RestartRequiredDialog extends StatelessWidget {
                     onPressed: onCloseApp,
                     style: FilledButton.styleFrom(
                       backgroundColor: AppTheme.accent500,
-                      foregroundColor: AppColors.canvas,
+                      foregroundColor: AppTheme.zinc950,
                     ),
                     child: Text(
                       t('Close app'),
@@ -897,7 +898,7 @@ class _MetaLine extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+            style: const TextStyle(fontSize: 12.5, color: AppTheme.zinc400),
           ),
         ),
         Text(
@@ -905,7 +906,7 @@ class _MetaLine extends StatelessWidget {
           style: const TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w500,
-            color: AppColors.textPrimary,
+            color: AppTheme.zinc100,
           ),
         ),
       ],
@@ -924,7 +925,7 @@ class _CountBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: AppColors.canvas,
+        color: AppTheme.zinc950,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: AppTheme.zinc800),
       ),
@@ -943,7 +944,7 @@ class _CountBadge extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             label,
-            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            style: const TextStyle(fontSize: 12, color: AppTheme.zinc400),
           ),
         ],
       ),
@@ -959,7 +960,7 @@ class _StatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isError ? AppColors.danger : const Color(0xFF30A46C);
+    final color = isError ? AppTheme.danger : const Color(0xFF30A46C);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
@@ -971,7 +972,7 @@ class _StatusBanner extends StatelessWidget {
         message,
         style: TextStyle(
           fontSize: 12.5,
-          color: isError ? AppColors.danger : AppColors.textPrimary,
+          color: isError ? AppTheme.danger : AppTheme.zinc100,
         ),
       ),
     );
@@ -1014,7 +1015,7 @@ class _BackupCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: AppTheme.zinc100,
                       ),
                     ),
                     if (subtitle != null)
@@ -1022,7 +1023,7 @@ class _BackupCard extends StatelessWidget {
                         subtitle!,
                         style: const TextStyle(
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: AppTheme.zinc400,
                         ),
                       ),
                   ],
@@ -1064,7 +1065,7 @@ class _BackupRow extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w500,
-                color: AppColors.textPrimary,
+                color: AppTheme.zinc100,
               ),
             ),
             const SizedBox(height: 2),
@@ -1072,7 +1073,7 @@ class _BackupRow extends StatelessWidget {
               subtitle,
               style: const TextStyle(
                 fontSize: 12,
-                color: AppColors.textSecondary,
+                color: AppTheme.zinc400,
               ),
             ),
           ],

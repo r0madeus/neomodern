@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 
@@ -67,7 +68,7 @@ class OnlineCoverArt extends StatelessWidget {
     this.size,
     this.borderRadius = 8,
     this.iconSize = 24,
-    this.fallbackIcon = Icons.album_rounded,
+    this.fallbackIcon = AppIcons.albums,
   });
 
   final String? coverUrl;
@@ -139,7 +140,7 @@ class OnlineErrorBanner extends StatelessWidget {
       child: Row(
         children: [
           const Icon(
-            Icons.error_outline_rounded,
+            AppIcons.error,
             size: 18,
             color: AppTheme.danger,
           ),
@@ -367,7 +368,7 @@ class _OnlineAlbumModalBodyState extends State<_OnlineAlbumModalBody> {
                     IconButton(
                       tooltip: t('Close'),
                       icon: const Icon(
-                        Icons.close_rounded,
+                        AppIcons.close,
                         color: AppTheme.zinc400,
                       ),
                       onPressed: () => Navigator.of(context).pop(),
@@ -399,7 +400,7 @@ class _OnlineAlbumModalBodyState extends State<_OnlineAlbumModalBody> {
                         vertical: 10,
                       ),
                     ),
-                    icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                    icon: const Icon(AppIcons.play, size: 20),
                     label: Text(
                       t('Play'),
                       style: const TextStyle(fontWeight: FontWeight.w600),
@@ -424,7 +425,7 @@ class _OnlineAlbumModalBodyState extends State<_OnlineAlbumModalBody> {
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.download_rounded, size: 18),
+                        : const Icon(AppIcons.download, size: 18),
                     label: Text(t('Download album')),
                   ),
                 ],
@@ -534,7 +535,7 @@ class _OnlineAlbumModalBodyState extends State<_OnlineAlbumModalBody> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(
-                        Icons.download_rounded,
+                        AppIcons.download,
                         size: 19,
                         color: AppTheme.zinc300,
                       ),

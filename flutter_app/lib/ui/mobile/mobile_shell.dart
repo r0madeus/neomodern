@@ -136,7 +136,7 @@ class _MobileShellState extends State<MobileShell> {
         title: const Row(
           children: [
             Icon(
-              Icons.qr_code_scanner_rounded,
+              AppIcons.qrScan,
               size: 20,
               color: AppTheme.accent500,
             ),
@@ -190,7 +190,7 @@ class _MobileShellState extends State<MobileShell> {
                 ),
               );
             },
-            icon: const Icon(Icons.copy_rounded, size: 16),
+            icon: const Icon(AppIcons.copy, size: 16),
             label: const Text('Copy'),
           ),
           FilledButton(
@@ -872,14 +872,14 @@ class _HomeTabState extends State<_HomeTab> {
                   ),
                   if (widget.onScanQr != null)
                     IconButton(
-                      tooltip: 'Scan QR',
+                      tooltip: t('Scan QR'),
                       padding: const EdgeInsets.all(6),
                       constraints: const BoxConstraints(
                         minWidth: 36,
                         minHeight: 36,
                       ),
                       icon: const Icon(
-                        Icons.qr_code_scanner_rounded,
+                        AppIcons.qrScan,
                         size: 20,
                         color: AppTheme.zinc100,
                       ),
@@ -945,7 +945,7 @@ class _HomeTabState extends State<_HomeTab> {
                       backgroundColor: AppTheme.accent500,
                       foregroundColor: AppTheme.zinc950,
                     ),
-                    icon: const Icon(Icons.folder_open_rounded, size: 18),
+                    icon: const Icon(AppIcons.folderOpen, size: 18),
                     label: Text(t('Open Folder Settings')),
                   ),
                 ],
@@ -1105,7 +1105,7 @@ class _HomeTabState extends State<_HomeTab> {
                               foregroundColor: AppTheme.accent400,
                               visualDensity: VisualDensity.compact,
                             ),
-                            child: const Text('See all'),
+                            child: Text(t('See all')),
                           ),
                         ],
                       ),
@@ -1172,18 +1172,14 @@ class _HomeTabState extends State<_HomeTab> {
           width: 56,
           height: 56,
           decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF4F46E5),
-                AppTheme.accent500,
-                AppTheme.accent300,
-              ],
-            ),
+            gradient: AppTheme.favoritesGradient,
           ),
           alignment: Alignment.center,
-          child: const Icon(Icons.star_rounded, size: 24, color: Colors.white),
+          child: const Icon(
+            AppIcons.star,
+            size: 22,
+            color: AppTheme.editorialPaper,
+          ),
         ),
         onTap: widget.onOpenFavorites,
       ),
@@ -1941,7 +1937,7 @@ class _SearchTabState extends State<_SearchTab> {
                           color: AppTheme.zinc400,
                         ),
                       )
-                    : const Icon(Icons.travel_explore_rounded, size: 17),
+                    : const Icon(AppIcons.explore, size: 17),
                 label: Text(
                   _searchingOnline ? t('Searching...') : t('Search online'),
                   style: const TextStyle(
@@ -2670,7 +2666,7 @@ class _LibraryTabState extends State<_LibraryTab> {
             children: [
               ListTile(
                 leading: const Icon(
-                  Icons.playlist_add_rounded,
+                  AppIcons.playlistAdd,
                   color: AppTheme.zinc100,
                 ),
                 title: const Text(
@@ -2912,7 +2908,7 @@ class _LibraryTabState extends State<_LibraryTab> {
                   IconButton(
                     tooltip: t('Settings'),
                     icon: const Icon(
-                      Icons.settings_rounded,
+                      AppIcons.settings,
                       size: 22,
                       color: AppTheme.zinc400,
                     ),
@@ -3122,7 +3118,7 @@ class _LibraryTabState extends State<_LibraryTab> {
                     child: Row(
                       children: [
                         const Icon(
-                          Icons.swap_vert_rounded,
+                          AppIcons.sort,
                           size: 18,
                           color: AppTheme.zinc300,
                         ),
@@ -3146,8 +3142,8 @@ class _LibraryTabState extends State<_LibraryTab> {
                   tooltip: _gridView ? 'List view' : 'Grid view',
                   icon: Icon(
                     _gridView
-                        ? Icons.view_list_rounded
-                        : Icons.grid_view_rounded,
+                        ? AppIcons.list
+                        : AppIcons.grid,
                     size: 20,
                     color: AppTheme.zinc200,
                   ),
@@ -3216,19 +3212,16 @@ class _LibraryGridTile extends StatelessWidget {
         aspectRatio: 1,
         child: Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF4F46E5),
-                AppTheme.accent500,
-                AppTheme.accent300,
-              ],
-            ),
+            borderRadius: BorderRadius.circular(2),
+            gradient: AppTheme.favoritesGradient,
+            border: Border.all(color: AppTheme.hairline),
           ),
           alignment: Alignment.center,
-          child: const Icon(Icons.star_rounded, size: 36, color: Colors.white),
+          child: const Icon(
+            AppIcons.star,
+            size: 32,
+            color: AppTheme.editorialPaper,
+          ),
         ),
       );
     } else if (entry.kind == 'playlist' && entry.playlist != null) {
@@ -3309,19 +3302,16 @@ class _LibraryListTile extends StatelessWidget {
         width: 52,
         height: 52,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF4F46E5),
-              AppTheme.accent500,
-              AppTheme.accent300,
-            ],
-          ),
+          borderRadius: BorderRadius.circular(2),
+          gradient: AppTheme.favoritesGradient,
+          border: Border.all(color: AppTheme.hairline),
         ),
         alignment: Alignment.center,
-        child: const Icon(Icons.star_rounded, size: 24, color: Colors.white),
+        child: const Icon(
+          AppIcons.star,
+          size: 20,
+          color: AppTheme.editorialPaper,
+        ),
       );
     } else if (entry.kind == 'playlist' && entry.playlist != null) {
       leading = PlaylistCoverWidget(

@@ -153,6 +153,8 @@ class AppStrings {
     '{n} track': '{n} parça',
     '{subtitle} · {n} tracks': '{subtitle} · {n} parça',
     '{n} tracks · {subtitle}': '{n} parça · {subtitle}',
+    'Scan QR': 'QR Tara',
+    'See all': 'Tümünü gör',
 
     // Songs view
     'Search songs, artists, albums...': 'Şarkı, sanatçı, albüm ara...',

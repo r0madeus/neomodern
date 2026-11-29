@@ -1197,13 +1197,26 @@ impl Library {
         exclude: &std::collections::HashSet<String>,
         n: usize,
     ) -> Result<Vec<autoplay::AutoTrack>> {
+        self.autoplay_picks_with_artists(seeds, &[], exclude, n)
+    }
+
+    /// Autoplay with additional `artist_hints` (most recent last) for queued
+    /// external/stream tracks that do not exist in the local `tracks` table.
+    pub fn autoplay_picks_with_artists(
+        &self,
+        seeds: &[String],
+        artist_hints: &[String],
+        exclude: &std::collections::HashSet<String>,
+        n: usize,
+    ) -> Result<Vec<autoplay::AutoTrack>> {
         let seed = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(1, |d| d.as_nanos() as u64);
-        autoplay::pick(
+        autoplay::pick_with_artists(
             &self.conn(),
             self.active_profile(),
             seeds,
+            artist_hints,
             exclude,
             n,
             unix_now(),

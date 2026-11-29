@@ -668,7 +668,7 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
           size: 164,
           borderRadius: 0,
           iconSize: 56,
-          fallbackIcon: Icons.person_rounded,
+          fallbackIcon: AppIcons.person,
         ),
       );
     }
@@ -677,7 +677,7 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
       size: 164,
       borderRadius: 0,
       iconSize: 56,
-      fallbackIcon: Icons.person_rounded,
+      fallbackIcon: AppIcons.person,
     );
   }
 
@@ -853,7 +853,7 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
                                     color: AppTheme.zinc300,
                                   ),
                                 )
-                              : const Icon(Icons.refresh_rounded, size: 16),
+                              : const Icon(AppIcons.refresh, size: 16),
                           label: Text(
                             t('Fetch artist info'),
                             maxLines: 1,
@@ -1064,7 +1064,7 @@ class _MobileOnlineAlbumCover extends StatelessWidget {
       color: AppTheme.zinc900,
       alignment: Alignment.center,
       child: const Icon(
-        Icons.album_rounded,
+        AppIcons.albums,
         size: 34,
         color: AppTheme.zinc500,
       ),
@@ -1237,7 +1237,7 @@ class _MobilePlaylistPageState extends State<MobilePlaylistPage> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
                   child: Text(
-                    '${_tracks.length} tracks',
+                    t('{n} tracks', {'n': _tracks.length}),
                     style: AppTheme.monoStyle(
                       fontSize: 12,
                       color: AppTheme.zinc400,
@@ -1510,6 +1510,7 @@ class _MobileMixPageState extends State<MobileMixPage> {
                   MobileTrackTile(
                     controller: ctrl,
                     track: track,
+                    showAlbumInSubtitle: false,
                     onTap: () => ctrl.playHomeMix(
                       detail.mix.id,
                       startPath: track.path,
@@ -1626,7 +1627,7 @@ class _MobileFavoritesPageState extends State<MobileFavoritesPage> {
                           child: Row(
                             children: [
                               Text(
-                                '${tracks.length} tracks',
+                                t('{n} tracks', {'n': tracks.length}),
                                 style: AppTheme.monoStyle(
                                   fontSize: 12.5,
                                   color: AppTheme.zinc300,
@@ -1696,6 +1697,7 @@ class _MobileFavoritesPageState extends State<MobileFavoritesPage> {
                     itemBuilder: (context, i) => MobileTrackTile(
                       controller: ctrl,
                       track: tracks[i],
+                      showAlbumInSubtitle: false,
                       onTap: () => ctrl.playFavorites(i),
                       onOpenArtist: widget.onOpenArtist,
                       onOpenAlbum: widget.onOpenAlbum,
@@ -1866,6 +1868,7 @@ class MobileGenrePage extends StatelessWidget {
         trackRowBuilder: (context, index, track, onTap) => MobileTrackTile(
           controller: controller,
           track: track,
+          showAlbumInSubtitle: false,
           onTap: onTap,
           onOpenArtist: onOpenArtist,
           onOpenAlbum: onOpenAlbum,

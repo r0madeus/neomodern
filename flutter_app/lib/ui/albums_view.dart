@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/metadata_match_dialog.dart';
@@ -120,8 +121,13 @@ class _AlbumsViewState extends State<AlbumsView> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(t('Albums'),
-                      style: Theme.of(context).textTheme.headlineSmall),
+                  Text(
+                    t('Albums'),
+                    style: AppTheme.displayStyle(
+                      fontSize: 26,
+                      color: AppTheme.editorialPaper,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     t('{n} albums', {'n': ctrl.albumCount}),
@@ -139,13 +145,13 @@ class _AlbumsViewState extends State<AlbumsView> {
                   decoration: InputDecoration(
                     hintText: t('Search albums or artists...'),
                     prefixIcon: const Icon(
-                      Icons.search_rounded,
+                      AppIcons.search,
                       size: 18,
                       color: AppTheme.zinc500,
                     ),
                     suffixIcon: _searchCtrl.text.isNotEmpty
                         ? IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 16),
+                            icon: const Icon(AppIcons.close, size: 16),
                             onPressed: () {
                               _searchCtrl.clear();
                               ctrl.setAlbumSearch('');
@@ -179,7 +185,7 @@ class _AlbumsViewState extends State<AlbumsView> {
                             foregroundColor: AppTheme.accent400,
                             side: const BorderSide(color: AppTheme.zinc800),
                           ),
-                          icon: const Icon(Icons.folder_open_rounded, size: 17),
+                          icon: const Icon(AppIcons.folderOpen, size: 17),
                           label: Text(t('Add Music Folder in Settings')),
                         ),
                       ],
@@ -297,7 +303,7 @@ class _AlbumCardState extends State<_AlbumCard> {
                                   child: Icon(
                                     widget.isPinned
                                         ? Icons.push_pin_rounded
-                                        : Icons.push_pin_outlined,
+                                        : AppIcons.pin,
                                     size: 15,
                                     color: widget.isPinned
                                         ? AppTheme.accent400
@@ -463,7 +469,7 @@ class _AlbumDetailView extends StatelessWidget {
                   side: const BorderSide(color: AppTheme.zinc700),
                 ),
                 icon: Icon(
-                  Icons.more_horiz_rounded,
+                  AppIcons.more,
                   size: 28,
                   color: Colors.white.withValues(alpha: 0.70),
                 ),
@@ -491,7 +497,7 @@ class _AlbumDetailView extends StatelessWidget {
                     child: Row(
                       children: [
                         const Icon(
-                          Icons.playlist_add_rounded,
+                          AppIcons.playlistAdd,
                           size: 17,
                           color: AppTheme.zinc400,
                         ),
@@ -505,7 +511,7 @@ class _AlbumDetailView extends StatelessWidget {
                     child: Row(
                       children: [
                         const Icon(
-                          Icons.manage_search_rounded,
+                          AppIcons.search,
                           size: 17,
                           color: AppTheme.zinc400,
                         ),

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/genre_view.dart';
@@ -332,7 +333,7 @@ class _SearchViewState extends State<SearchView> {
                 children: [
                   const SizedBox(width: 14),
                   const Icon(
-                    Icons.search_rounded,
+                    AppIcons.search,
                     size: 18,
                     color: AppTheme.zinc400,
                   ),
@@ -369,7 +370,7 @@ class _SearchViewState extends State<SearchView> {
                       tooltip: t('Clear search'),
                       visualDensity: VisualDensity.compact,
                       icon: const Icon(
-                        Icons.close_rounded,
+                        AppIcons.close,
                         size: 16,
                         color: AppTheme.zinc400,
                       ),
@@ -429,7 +430,7 @@ class _SearchViewState extends State<SearchView> {
                         color: AppTheme.zinc400,
                       ),
                     )
-                  : const Icon(Icons.travel_explore_rounded, size: 17),
+                  : const Icon(AppIcons.explore, size: 17),
               label: Text(
                 _searchingOnline ? t('Searching...') : t('Search online'),
                 style: const TextStyle(
@@ -462,7 +463,7 @@ class _SearchViewState extends State<SearchView> {
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
-                  Icons.search_rounded,
+                  AppIcons.search,
                   size: 28,
                   color: AppTheme.zinc400,
                 ),
@@ -711,7 +712,7 @@ class _SearchViewState extends State<SearchView> {
                       border: Border.all(color: AppTheme.zinc800),
                     ),
                     child: const Icon(
-                      Icons.music_note_rounded,
+                      AppIcons.songs,
                       size: 20,
                       color: AppTheme.accent400,
                     ),
@@ -753,7 +754,7 @@ class _SearchViewState extends State<SearchView> {
                       IconButton(
                         tooltip: t('Play'),
                         icon: const Icon(
-                          Icons.play_arrow_rounded,
+                          AppIcons.play,
                           color: AppTheme.accent400,
                         ),
                         onPressed: () => ctrl.playExternalTrack(tr),
@@ -1055,7 +1056,7 @@ class _SearchArtistCardState extends State<_SearchArtistCard> {
                             path: artist.cover,
                             borderRadius: 999,
                             iconSize: 34,
-                            fallbackIcon: Icons.person_rounded,
+                            fallbackIcon: AppIcons.person,
                           ),
                         ),
                       ),
@@ -1313,7 +1314,7 @@ class _OnlineTrackRowState extends State<_OnlineTrackRow> {
                   size: 42,
                   borderRadius: 6,
                   iconSize: 20,
-                  fallbackIcon: Icons.music_note_rounded,
+                  fallbackIcon: AppIcons.songs,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1356,7 +1357,7 @@ class _OnlineTrackRowState extends State<_OnlineTrackRow> {
                 IconButton(
                   tooltip: t('Play'),
                   icon: const Icon(
-                    Icons.play_arrow_rounded,
+                    AppIcons.play,
                     color: AppTheme.accent400,
                   ),
                   onPressed: widget.onPlay,
@@ -1370,7 +1371,7 @@ class _OnlineTrackRowState extends State<_OnlineTrackRow> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(
-                          Icons.download_rounded,
+                          AppIcons.download,
                           size: 19,
                           color: AppTheme.zinc300,
                         ),

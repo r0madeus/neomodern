@@ -57,7 +57,7 @@ class _PlayerBarState extends State<PlayerBar> {
     }
     final activeGlowColor = coverColor ?? _lastGlowColor;
 
-    const bgColor = AppColors.sidebar;
+    const bgColor = AppTheme.sidebar;
     const borderColor = AppTheme.hairlineStrong;
 
     return Container(

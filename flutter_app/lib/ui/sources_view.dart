@@ -5,6 +5,7 @@ import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/state/system_tools.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 
 class ExternalSourcesSettingsSection extends StatefulWidget {
@@ -70,7 +71,7 @@ class _ExternalSourcesSettingsSectionState
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
-          backgroundColor: AppColors.surface,
+          backgroundColor: AppTheme.zinc900,
           title: const Text('Add External Source'),
           content: SizedBox(
             width: 380,
@@ -82,7 +83,7 @@ class _ExternalSourcesSettingsSectionState
                   'Configure a neutral external provider: HTTP/JSON (http:// or https://), OpenSubsonic / Navidrome (subsonic://user:pass@host or subsonics://), or a desktop CLI/JSON adapter (cli:/path/to/adapter).',
                   style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textSecondary,
+                    color: AppTheme.zinc400,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -110,7 +111,7 @@ class _ExternalSourcesSettingsSectionState
                     error!,
                     style: const TextStyle(
                       fontSize: 12,
-                      color: AppColors.danger,
+                      color: AppTheme.danger,
                     ),
                   ),
                 ],
@@ -169,9 +170,9 @@ class _ExternalSourcesSettingsSectionState
         return Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppTheme.zinc900,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppTheme.zinc800),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -187,14 +188,14 @@ class _ExternalSourcesSettingsSectionState
                           style: const TextStyle(
                             fontSize: 15.5,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
+                            color: AppTheme.zinc100,
                           ),
                         ),
                         Text(
                           t('Optional external catalog and stream providers'),
                           style: const TextStyle(
                             fontSize: 12,
-                            color: AppColors.textSecondary,
+                            color: AppTheme.zinc400,
                           ),
                         ),
                       ],
@@ -203,10 +204,10 @@ class _ExternalSourcesSettingsSectionState
                   FilledButton.icon(
                     onPressed: () => _showAddDialog(context),
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: AppColors.canvas,
+                      backgroundColor: AppTheme.accent500,
+                      foregroundColor: AppTheme.zinc950,
                     ),
-                    icon: const Icon(Icons.add_rounded, size: 17),
+                    icon: const Icon(AppIcons.plus, size: 17),
                     label: Text(
                       t('Add Source'),
                       style: const TextStyle(fontWeight: FontWeight.w600),
@@ -230,12 +231,12 @@ class _ExternalSourcesSettingsSectionState
                   child: Text(
                     t('No external sources configured. Add a neutral HTTP/JSON provider (e.g. self-hosted bridge) to search and stream external catalogs.'),
                     style: const TextStyle(
-                        fontSize: 13, color: AppColors.textSecondary),
+                        fontSize: 13, color: AppTheme.zinc400),
                   ),
                 )
               else
                 for (var i = 0; i < providers.length; i++) ...[
-                  if (i > 0) const Divider(height: 12, color: AppColors.border),
+                  if (i > 0) const Divider(height: 12, color: AppTheme.zinc800),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
@@ -243,7 +244,7 @@ class _ExternalSourcesSettingsSectionState
                         const Icon(
                           Icons.hub_rounded,
                           size: 18,
-                          color: AppColors.accent,
+                          color: AppTheme.accent500,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -257,7 +258,7 @@ class _ExternalSourcesSettingsSectionState
                                 style: const TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w500,
-                                  color: AppColors.textPrimary,
+                                  color: AppTheme.zinc100,
                                 ),
                               ),
                               Text(
@@ -266,7 +267,7 @@ class _ExternalSourcesSettingsSectionState
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontSize: 12,
-                                  color: AppColors.textSecondary,
+                                  color: AppTheme.zinc400,
                                 ),
                               ),
                             ],
@@ -283,9 +284,9 @@ class _ExternalSourcesSettingsSectionState
                           tooltip: 'Remove source',
                           visualDensity: VisualDensity.compact,
                           icon: const Icon(
-                            Icons.delete_outline_rounded,
+                            AppIcons.delete,
                             size: 18,
-                            color: AppColors.textSecondary,
+                            color: AppTheme.zinc400,
                           ),
                           onPressed: () =>
                               ctrl.removeSourceProvider(providers[i].id),
@@ -320,9 +321,9 @@ class _SystemToolsSuggestionCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.canvas,
+        color: AppTheme.zinc950,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.accent.withAlpha(90)),
+        border: Border.all(color: AppTheme.accent500.withAlpha(90)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -331,9 +332,9 @@ class _SystemToolsSuggestionCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Icon(
-                Icons.terminal_rounded,
+                AppIcons.terminal,
                 size: 18,
-                color: AppColors.accent,
+                color: AppTheme.accent500,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -347,7 +348,7 @@ class _SystemToolsSuggestionCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: AppTheme.zinc100,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -355,7 +356,7 @@ class _SystemToolsSuggestionCard extends StatelessWidget {
                       t('Add as external tool? NeoModern never downloads these tools automatically.'),
                       style: const TextStyle(
                         fontSize: 12,
-                        color: AppColors.textSecondary,
+                        color: AppTheme.zinc400,
                       ),
                     ),
                   ],
@@ -371,8 +372,8 @@ class _SystemToolsSuggestionCard extends StatelessWidget {
               FilledButton(
                 onPressed: attaching ? null : onAttach,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.accent,
-                  foregroundColor: AppColors.canvas,
+                  backgroundColor: AppTheme.accent500,
+                  foregroundColor: AppTheme.zinc950,
                 ),
                 child: Text(
                   t('Add detected tools'),
@@ -468,8 +469,13 @@ class _SourcesViewState extends State<SourcesView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(t('Sources'),
-                        style: Theme.of(context).textTheme.headlineSmall),
+                    Text(
+                      t('Sources'),
+                      style: AppTheme.displayStyle(
+                        fontSize: 26,
+                        color: AppTheme.editorialPaper,
+                      ),
+                    ),
                     const SizedBox(height: 2),
                     Text(
                       t('Search and stream from configured HTTP/JSON providers'),
@@ -486,7 +492,7 @@ class _SourcesViewState extends State<SourcesView> {
                   padding: const EdgeInsets.only(right: 10),
                   child: DropdownButton<String>(
                     value: activeId,
-                    dropdownColor: AppColors.surface,
+                    dropdownColor: AppTheme.zinc900,
                     underline: const SizedBox.shrink(),
                     items: [
                       for (final p in enabled)
@@ -512,9 +518,9 @@ class _SourcesViewState extends State<SourcesView> {
                     decoration: InputDecoration(
                       hintText: t('Search external catalog...'),
                       prefixIcon: const Icon(
-                        Icons.search_rounded,
+                        AppIcons.search,
                         size: 18,
-                        color: AppColors.textMuted,
+                        color: AppTheme.zinc500,
                       ),
                     ),
                     onSubmitted: (_) {
@@ -529,8 +535,8 @@ class _SourcesViewState extends State<SourcesView> {
                     ? () => _runSearch(activeId)
                     : null,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.accent,
-                  foregroundColor: AppColors.canvas,
+                  backgroundColor: AppTheme.accent500,
+                  foregroundColor: AppTheme.zinc950,
                 ),
                 child: Text(
                   t('Search'),
@@ -540,13 +546,13 @@ class _SourcesViewState extends State<SourcesView> {
             ],
           ),
         ),
-        const Divider(height: 1, color: AppColors.border),
+        const Divider(height: 1, color: AppTheme.zinc800),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
             child: Text(
               _error!,
-              style: const TextStyle(fontSize: 13, color: AppColors.danger),
+              style: const TextStyle(fontSize: 13, color: AppTheme.danger),
             ),
           ),
         Expanded(
@@ -554,7 +560,7 @@ class _SourcesViewState extends State<SourcesView> {
               ? Center(
                   child: Text(
                     t('Enable an external source in Settings to search and stream.'),
-                    style: const TextStyle(color: AppColors.textSecondary),
+                    style: const TextStyle(color: AppTheme.zinc400),
                   ),
                 )
               : _searching
@@ -564,7 +570,7 @@ class _SourcesViewState extends State<SourcesView> {
                           child: Text(
                             t('Enter a query above to search this provider.'),
                             style:
-                                const TextStyle(color: AppColors.textSecondary),
+                                const TextStyle(color: AppTheme.zinc400),
                           ),
                         )
                       : _results.isEmpty
@@ -572,7 +578,7 @@ class _SourcesViewState extends State<SourcesView> {
                               child: Text(
                                 t('No matching tracks found.'),
                                 style: const TextStyle(
-                                    color: AppColors.textSecondary),
+                                    color: AppTheme.zinc400),
                               ),
                             )
                           : ListView.separated(
@@ -583,7 +589,7 @@ class _SourcesViewState extends State<SourcesView> {
                               itemCount: _results.length,
                               separatorBuilder: (_, _) => const Divider(
                                 height: 1,
-                                color: AppColors.border,
+                                color: AppTheme.zinc800,
                               ),
                               itemBuilder: (context, index) {
                                 final track = _results[index];
@@ -596,14 +602,14 @@ class _SourcesViewState extends State<SourcesView> {
                                     width: 40,
                                     height: 40,
                                     decoration: BoxDecoration(
-                                      color: AppColors.surface,
+                                      color: AppTheme.zinc900,
                                       borderRadius: BorderRadius.circular(6),
                                       border:
-                                          Border.all(color: AppColors.border),
+                                          Border.all(color: AppTheme.zinc800),
                                     ),
                                     child: const Icon(
-                                      Icons.music_note_rounded,
-                                      color: AppColors.accent,
+                                      AppIcons.songs,
+                                      color: AppTheme.accent500,
                                       size: 20,
                                     ),
                                   ),
@@ -614,7 +620,7 @@ class _SourcesViewState extends State<SourcesView> {
                                     style: const TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w500,
-                                      color: AppColors.textPrimary,
+                                      color: AppTheme.zinc100,
                                     ),
                                   ),
                                   subtitle: Text(
@@ -626,7 +632,7 @@ class _SourcesViewState extends State<SourcesView> {
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       fontSize: 12,
-                                      color: AppColors.textSecondary,
+                                      color: AppTheme.zinc400,
                                     ),
                                   ),
                                   trailing: Row(
@@ -637,7 +643,7 @@ class _SourcesViewState extends State<SourcesView> {
                                           formatDurationMs(track.durationMs),
                                           style: const TextStyle(
                                             fontSize: 12,
-                                            color: AppColors.textMuted,
+                                            color: AppTheme.zinc500,
                                             fontFeatures: [
                                               FontFeature.tabularFigures(),
                                             ],
@@ -647,8 +653,8 @@ class _SourcesViewState extends State<SourcesView> {
                                       IconButton(
                                         tooltip: 'Play stream',
                                         icon: const Icon(
-                                          Icons.play_arrow_rounded,
-                                          color: AppColors.accent,
+                                          AppIcons.play,
+                                          color: AppTheme.accent500,
                                         ),
                                         onPressed: () => widget.controller
                                             .playExternalTrack(track),

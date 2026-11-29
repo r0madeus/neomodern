@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 
 Color parseProfileColor(String hex) {
@@ -10,7 +11,7 @@ Color parseProfileColor(String hex) {
     final value = int.tryParse('FF$cleaned', radix: 16);
     if (value != null) return Color(value);
   }
-  return AppColors.accent;
+  return AppTheme.accent500;
 }
 
 class ProfileBadgeButton extends StatelessWidget {
@@ -28,22 +29,22 @@ class ProfileBadgeButton extends StatelessWidget {
     final active = controller.activeProfile;
     final name = active?.name ?? 'Profile';
     final dotColor =
-        active != null ? parseProfileColor(active.color) : AppColors.accent;
+        active != null ? parseProfileColor(active.color) : AppTheme.accent500;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       child: Material(
-        color: AppColors.surface,
+        color: AppTheme.zinc900,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(8),
-          hoverColor: AppColors.surfaceHover,
+          hoverColor: AppTheme.zinc800,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppTheme.zinc800),
             ),
             child: Row(
               children: [
@@ -64,22 +65,22 @@ class ProfileBadgeButton extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
+                      color: AppTheme.zinc100,
                     ),
                   ),
                 ),
                 if (active?.hasPin == true) ...[
                   const Icon(
-                    Icons.lock_outline_rounded,
+                    AppIcons.lock,
                     size: 13.5,
-                    color: AppColors.textMuted,
+                    color: AppTheme.zinc500,
                   ),
                   const SizedBox(width: 6),
                 ],
                 const Icon(
-                  Icons.swap_horiz_rounded,
+                  AppIcons.swapHoriz,
                   size: 16,
-                  color: AppColors.textSecondary,
+                  color: AppTheme.zinc400,
                 ),
               ],
             ),
@@ -172,7 +173,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
     final newName = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppTheme.zinc900,
         title: const Text('Rename Profile'),
         content: TextField(
           controller: ctrl,
@@ -228,7 +229,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppTheme.zinc900,
         title: const Text('Delete Profile'),
         content: Text(
           'Delete "${profile.name}" and its favorites, playlists, and listening history?',
@@ -239,7 +240,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            style: FilledButton.styleFrom(backgroundColor: AppTheme.danger),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Delete'),
           ),
@@ -271,10 +272,10 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
         final canCreate = profiles.length < maxProfiles;
 
         return Dialog(
-          backgroundColor: AppColors.surface,
+          backgroundColor: AppTheme.zinc900,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: AppColors.border),
+            side: const BorderSide(color: AppTheme.zinc800),
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460, maxHeight: 580),
@@ -291,13 +292,13 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
+                          color: AppTheme.zinc100,
                         ),
                       ),
                       const Spacer(),
                       IconButton(
                         visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.close_rounded, size: 18),
+                        icon: const Icon(AppIcons.close, size: 18),
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                     ],
@@ -307,7 +308,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                     'Each profile keeps its own queue, favorites, playlists, and listening history.',
                     style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.textSecondary,
+                      color: AppTheme.zinc400,
                     ),
                   ),
                   if (_error != null) ...[
@@ -318,17 +319,17 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.danger.withAlpha(32),
+                        color: AppTheme.danger.withAlpha(32),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: AppColors.danger.withAlpha(90),
+                          color: AppTheme.danger.withAlpha(90),
                         ),
                       ),
                       child: Text(
                         _error!,
                         style: const TextStyle(
                           fontSize: 12.5,
-                          color: AppColors.danger,
+                          color: AppTheme.danger,
                         ),
                       ),
                     ),
@@ -346,13 +347,13 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                         return Container(
                           decoration: BoxDecoration(
                             color: isActive
-                                ? AppColors.accentMuted
-                                : AppColors.canvas,
+                                ? AppTheme.accentMuted
+                                : AppTheme.zinc950,
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
                               color: isActive
-                                  ? AppColors.accent
-                                  : AppColors.border,
+                                  ? AppTheme.accent500
+                                  : AppTheme.zinc800,
                             ),
                           ),
                           child: InkWell(
@@ -389,7 +390,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                                                 style: const TextStyle(
                                                   fontSize: 13.5,
                                                   fontWeight: FontWeight.w600,
-                                                  color: AppColors.textPrimary,
+                                                  color: AppTheme.zinc100,
                                                 ),
                                               ),
                                             ),
@@ -402,7 +403,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                                                       vertical: 2,
                                                     ),
                                                 decoration: BoxDecoration(
-                                                  color: AppColors.accentMuted,
+                                                  color: AppTheme.accentMuted,
                                                   borderRadius:
                                                       BorderRadius.circular(4),
                                                 ),
@@ -411,7 +412,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                                                   style: TextStyle(
                                                     fontSize: 10.5,
                                                     fontWeight: FontWeight.w600,
-                                                    color: AppColors.accent,
+                                                    color: AppTheme.accent500,
                                                   ),
                                                 ),
                                               ),
@@ -423,7 +424,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                                             'PIN protected',
                                             style: TextStyle(
                                               fontSize: 11,
-                                              color: AppColors.textMuted,
+                                              color: AppTheme.zinc500,
                                             ),
                                           ),
                                       ],
@@ -435,7 +436,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                                     icon: const Icon(
                                       Icons.edit_outlined,
                                       size: 16,
-                                      color: AppColors.textSecondary,
+                                      color: AppTheme.zinc400,
                                     ),
                                     onPressed:
                                         _busy ? null : () => _renameProfile(p),
@@ -445,12 +446,12 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                                     visualDensity: VisualDensity.compact,
                                     icon: Icon(
                                       p.hasPin
-                                          ? Icons.lock_rounded
-                                          : Icons.lock_open_rounded,
+                                          ? AppIcons.lock
+                                          : AppIcons.lockOpen,
                                       size: 16,
                                       color: p.hasPin
-                                          ? AppColors.accent
-                                          : AppColors.textSecondary,
+                                          ? AppTheme.accent500
+                                          : AppTheme.zinc400,
                                     ),
                                     onPressed:
                                         _busy ? null : () => _managePin(p),
@@ -461,11 +462,11 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                                         : 'Delete profile',
                                     visualDensity: VisualDensity.compact,
                                     icon: Icon(
-                                      Icons.delete_outline_rounded,
+                                      AppIcons.delete,
                                       size: 16,
                                       color: isActive || profiles.length <= 1
-                                          ? AppColors.textMuted
-                                          : AppColors.textSecondary,
+                                          ? AppTheme.zinc500
+                                          : AppTheme.zinc400,
                                     ),
                                     onPressed: _busy ||
                                             isActive ||
@@ -482,7 +483,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const Divider(height: 1, color: AppColors.border),
+                  const Divider(height: 1, color: AppTheme.zinc800),
                   const SizedBox(height: 14),
                   Row(
                     children: [
@@ -507,10 +508,10 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                         onPressed:
                             canCreate && !_busy ? _createProfile : null,
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.accent,
-                          foregroundColor: AppColors.canvas,
+                          backgroundColor: AppTheme.accent500,
+                          foregroundColor: AppTheme.zinc950,
                         ),
-                        icon: const Icon(Icons.person_add_rounded, size: 16),
+                        icon: const Icon(AppIcons.personAdd, size: 16),
                         label: const Text('Add'),
                       ),
                     ],
@@ -534,7 +535,7 @@ Future<String?> _promptForPin(
   final result = await showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppTheme.zinc900,
       title: Text(title),
       content: TextField(
         controller: ctrl,
@@ -580,7 +581,7 @@ Future<_PinDialogResult?> _showPinManageDialog(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppTheme.zinc900,
         title: Text(profile.hasPin ? 'Manage PIN (${profile.name})' : 'Set PIN (${profile.name})'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -603,7 +604,7 @@ Future<_PinDialogResult?> _showPinManageDialog(
               const SizedBox(height: 8),
               Text(
                 validation!,
-                style: const TextStyle(fontSize: 12, color: AppColors.danger),
+                style: const TextStyle(fontSize: 12, color: AppTheme.danger),
               ),
             ],
           ],
@@ -616,7 +617,7 @@ Future<_PinDialogResult?> _showPinManageDialog(
               ),
               child: const Text(
                 'Remove PIN',
-                style: TextStyle(color: AppColors.danger),
+                style: TextStyle(color: AppTheme.danger),
               ),
             ),
           TextButton(
@@ -714,19 +715,19 @@ class _ProfileLockOverlayState extends State<ProfileLockOverlay> {
     final profiles = widget.controller.profilesState?.profiles ?? const [];
     final others = profiles.where((p) => p.id != active?.id).toList();
     final dotColor =
-        active != null ? parseProfileColor(active.color) : AppColors.accent;
+        active != null ? parseProfileColor(active.color) : AppTheme.accent500;
 
     return Positioned.fill(
       child: Material(
-        color: AppColors.canvas.withAlpha(246),
+        color: AppTheme.zinc950.withAlpha(246),
         child: Center(
           child: Container(
             width: 380,
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppTheme.zinc900,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppTheme.zinc800),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -741,7 +742,7 @@ class _ProfileLockOverlayState extends State<ProfileLockOverlay> {
                       shape: BoxShape.circle,
                       border: Border.all(color: dotColor),
                     ),
-                    child: Icon(Icons.lock_rounded, color: dotColor, size: 22),
+                    child: Icon(AppIcons.lock, color: dotColor, size: 22),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -751,7 +752,7 @@ class _ProfileLockOverlayState extends State<ProfileLockOverlay> {
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: AppTheme.zinc100,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -760,7 +761,7 @@ class _ProfileLockOverlayState extends State<ProfileLockOverlay> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12.5,
-                    color: AppColors.textSecondary,
+                    color: AppTheme.zinc400,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -786,7 +787,7 @@ class _ProfileLockOverlayState extends State<ProfileLockOverlay> {
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 12,
-                      color: AppColors.danger,
+                      color: AppTheme.danger,
                     ),
                   ),
                 ],
@@ -794,8 +795,8 @@ class _ProfileLockOverlayState extends State<ProfileLockOverlay> {
                 FilledButton(
                   onPressed: _busy ? null : _unlock,
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.accent,
-                    foregroundColor: AppColors.canvas,
+                    backgroundColor: AppTheme.accent500,
+                    foregroundColor: AppTheme.zinc950,
                   ),
                   child: const Text(
                     'Unlock',
@@ -804,12 +805,12 @@ class _ProfileLockOverlayState extends State<ProfileLockOverlay> {
                 ),
                 if (others.isNotEmpty) ...[
                   const SizedBox(height: 18),
-                  const Divider(height: 1, color: AppColors.border),
+                  const Divider(height: 1, color: AppTheme.zinc800),
                   const SizedBox(height: 12),
                   const Text(
                     'Or switch profile',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                    style: TextStyle(fontSize: 11.5, color: AppTheme.zinc500),
                   ),
                   const SizedBox(height: 10),
                   Wrap(
@@ -821,8 +822,8 @@ class _ProfileLockOverlayState extends State<ProfileLockOverlay> {
                         OutlinedButton.icon(
                           onPressed: _busy ? null : () => _switchProfile(p),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.textPrimary,
-                            side: const BorderSide(color: AppColors.border),
+                            foregroundColor: AppTheme.zinc100,
+                            side: const BorderSide(color: AppTheme.zinc800),
                           ),
                           icon: Container(
                             width: 8,

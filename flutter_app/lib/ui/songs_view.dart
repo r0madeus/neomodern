@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/selection_bar.dart';
 import 'package:neomodern/ui/track_menu.dart';
@@ -118,8 +119,13 @@ class _SongsViewState extends State<SongsView> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(t('Songs'),
-                          style: Theme.of(context).textTheme.headlineSmall),
+                      Text(
+                        t('Songs'),
+                        style: AppTheme.displayStyle(
+                          fontSize: 26,
+                          color: AppTheme.editorialPaper,
+                        ),
+                      ),
                       const SizedBox(height: 2),
                       Text(
                         t('{n} tracks', {'n': ctrl.trackCount}),
@@ -140,7 +146,7 @@ class _SongsViewState extends State<SongsView> {
                         vertical: 10,
                       ),
                     ),
-                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                    icon: const Icon(AppIcons.play, size: 18),
                     label: Text(
                       t('Play All'),
                       style: const TextStyle(
@@ -159,14 +165,14 @@ class _SongsViewState extends State<SongsView> {
                       decoration: InputDecoration(
                         hintText: t('Search songs, artists, albums...'),
                         prefixIcon: const Icon(
-                          Icons.search_rounded,
+                          AppIcons.search,
                           size: 18,
                           color: AppTheme.zinc500,
                         ),
                         suffixIcon: _searchCtrl.text.isNotEmpty
                             ? IconButton(
                                 icon:
-                                    const Icon(Icons.close_rounded, size: 16),
+                                    const Icon(AppIcons.close, size: 16),
                                 onPressed: () {
                                   _searchCtrl.clear();
                                   _selectedIndices.clear();
@@ -247,7 +253,7 @@ class _SongsViewState extends State<SongsView> {
                                 foregroundColor: AppTheme.accent400,
                                 side: const BorderSide(color: AppTheme.zinc800),
                               ),
-                              icon: const Icon(Icons.folder_open_rounded,
+                              icon: const Icon(AppIcons.folderOpen,
                                   size: 17),
                               label: Text(t('Add Music Folder in Settings')),
                             ),

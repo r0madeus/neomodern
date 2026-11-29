@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 
 class PlaylistCoverPalette {
@@ -100,12 +101,12 @@ const List<PlaylistCoverPalette> kPlaylistCoverPalettes = [
 ];
 
 const List<PlaylistCoverIconOption> kPlaylistCoverIcons = [
-  PlaylistCoverIconOption(id: 'music', icon: Icons.music_note_rounded),
+  PlaylistCoverIconOption(id: 'music', icon: AppIcons.songs),
   PlaylistCoverIconOption(id: 'star', icon: Icons.star_rounded),
-  PlaylistCoverIconOption(id: 'album', icon: Icons.album_rounded),
-  PlaylistCoverIconOption(id: 'lyrics', icon: Icons.lyrics_rounded),
-  PlaylistCoverIconOption(id: 'play', icon: Icons.play_arrow_rounded),
-  PlaylistCoverIconOption(id: 'queue', icon: Icons.queue_music_rounded),
+  PlaylistCoverIconOption(id: 'album', icon: AppIcons.albums),
+  PlaylistCoverIconOption(id: 'lyrics', icon: AppIcons.lyrics),
+  PlaylistCoverIconOption(id: 'play', icon: AppIcons.play),
+  PlaylistCoverIconOption(id: 'queue', icon: AppIcons.queue),
 ];
 
 PlaylistCoverPalette findPlaylistCoverPalette(String id) {
@@ -191,7 +192,7 @@ class PlaylistCoverWidget extends StatelessWidget {
         size: size,
         borderRadius: borderRadius,
         iconSize: size != null ? size! * 0.36 : 36,
-        fallbackIcon: Icons.queue_music_rounded,
+        fallbackIcon: AppIcons.queue,
       );
     }
 
@@ -210,7 +211,7 @@ class CoverArt extends StatelessWidget {
     this.size,
     this.borderRadius = 6,
     this.iconSize = 22,
-    this.fallbackIcon = Icons.music_note_rounded,
+    this.fallbackIcon = AppIcons.songs,
   });
 
   final String? path;
@@ -247,12 +248,12 @@ class CoverArt extends StatelessWidget {
 
   Widget _placeholder() {
     return Container(
-      color: AppColors.surface,
+      color: AppTheme.zinc900,
       alignment: Alignment.center,
       child: Icon(
         fallbackIcon,
         size: iconSize,
-        color: AppColors.textMuted,
+        color: AppTheme.zinc500,
       ),
     );
   }
@@ -264,7 +265,7 @@ class CollageCover extends StatelessWidget {
     required this.coverPaths,
     this.size,
     this.borderRadius = 8,
-    this.fallbackIcon = Icons.queue_music_rounded,
+    this.fallbackIcon = AppIcons.queue,
   });
 
   final List<String> coverPaths;

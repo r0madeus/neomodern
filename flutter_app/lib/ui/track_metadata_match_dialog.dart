@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 
 Future<bool?> showTrackMetadataMatchDialog(
@@ -114,10 +115,10 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
     ];
 
     return Dialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: const BorderSide(color: AppTheme.zinc800),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760, maxHeight: 600),
@@ -129,9 +130,9 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
               Row(
                 children: [
                   const Icon(
-                    Icons.manage_search_rounded,
+                    AppIcons.search,
                     size: 20,
-                    color: AppColors.accent,
+                    color: AppTheme.accent500,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -143,7 +144,7 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
                           style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
+                            color: AppTheme.zinc100,
                           ),
                         ),
                         Text(
@@ -152,7 +153,7 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 12,
-                            color: AppColors.textSecondary,
+                            color: AppTheme.zinc400,
                           ),
                         ),
                       ],
@@ -160,7 +161,7 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const Icon(AppIcons.close, size: 18),
                     onPressed:
                         _applying ? null : () => Navigator.of(context).pop(),
                   ),
@@ -174,9 +175,9 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.danger.withAlpha(32),
+                    color: AppTheme.danger.withAlpha(32),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.danger.withAlpha(90)),
+                    border: Border.all(color: AppTheme.danger.withAlpha(90)),
                   ),
                   child: Row(
                     children: [
@@ -185,7 +186,7 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
                           _error!,
                           style: const TextStyle(
                             fontSize: 12.5,
-                            color: AppColors.danger,
+                            color: AppTheme.danger,
                           ),
                         ),
                       ),
@@ -209,7 +210,7 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
                             Text(
                               t('Searching MusicBrainz...'),
                               style: const TextStyle(
-                                color: AppColors.textSecondary,
+                                color: AppTheme.zinc400,
                                 fontSize: 13,
                               ),
                             ),
@@ -222,7 +223,7 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
                               t('No matching tracks found on MusicBrainz.'),
                               textAlign: TextAlign.center,
                               style: const TextStyle(
-                                color: AppColors.textSecondary,
+                                color: AppTheme.zinc400,
                               ),
                             ),
                           )
@@ -237,7 +238,7 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: AppColors.textSecondary,
+                                      color: AppTheme.zinc400,
                                     ),
                                   ),
                                   const SizedBox(height: 8),
@@ -273,7 +274,7 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
                                     Expanded(flex: 3, child: listPane),
                                     const Divider(
                                       height: 20,
-                                      color: AppColors.border,
+                                      color: AppTheme.zinc800,
                                     ),
                                     Expanded(flex: 2, child: diffPane),
                                   ],
@@ -287,7 +288,7 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
                                   const SizedBox(width: 16),
                                   const VerticalDivider(
                                     width: 1,
-                                    color: AppColors.border,
+                                    color: AppTheme.zinc800,
                                   ),
                                   const SizedBox(width: 16),
                                   Expanded(child: diffPane),
@@ -297,7 +298,7 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
                           ),
               ),
               const SizedBox(height: 14),
-              const Divider(height: 1, color: AppColors.border),
+              const Divider(height: 1, color: AppTheme.zinc800),
               const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -311,8 +312,8 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
                   FilledButton(
                     onPressed: _applying || selected == null ? null : _apply,
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: AppColors.canvas,
+                      backgroundColor: AppTheme.accent500,
+                      foregroundColor: AppTheme.zinc950,
                     ),
                     child: _applying
                         ? const SizedBox(
@@ -320,7 +321,7 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
                             height: 16,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: AppColors.canvas,
+                              color: AppTheme.zinc950,
                             ),
                           )
                         : Text(t('Apply')),
@@ -360,7 +361,7 @@ class _TrackCandidateCard extends StatelessWidget {
     ].join(' · ');
 
     return Material(
-      color: selected ? AppColors.accentMuted : AppColors.canvas,
+      color: selected ? AppTheme.accentMuted : AppTheme.zinc950,
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
@@ -370,7 +371,7 @@ class _TrackCandidateCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: selected ? AppColors.accent : AppColors.border,
+              color: selected ? AppTheme.accent500 : AppTheme.zinc800,
             ),
           ),
           child: Column(
@@ -386,7 +387,7 @@ class _TrackCandidateCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: AppTheme.zinc100,
                       ),
                     ),
                   ),
@@ -397,7 +398,7 @@ class _TrackCandidateCard extends StatelessWidget {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: AppTheme.zinc900,
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
@@ -405,7 +406,7 @@ class _TrackCandidateCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.accent,
+                        color: AppTheme.accent500,
                       ),
                     ),
                   ),
@@ -418,7 +419,7 @@ class _TrackCandidateCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 12,
-                  color: AppColors.textSecondary,
+                  color: AppTheme.zinc400,
                 ),
               ),
               if (details.isNotEmpty) ...[
@@ -429,7 +430,7 @@ class _TrackCandidateCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 11,
-                    color: AppColors.textMuted,
+                    color: AppTheme.zinc500,
                   ),
                 ),
               ],
@@ -456,14 +457,14 @@ class _TrackDiffPane extends StatelessWidget {
           style: const TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
+            color: AppTheme.zinc400,
           ),
         ),
         const SizedBox(height: 8),
         if (fields.isEmpty)
           Text(
             t('No field changes'),
-            style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+            style: const TextStyle(fontSize: 12.5, color: AppTheme.zinc500),
           )
         else
           for (final diff in fields)
@@ -478,7 +479,7 @@ class _TrackDiffPane extends StatelessWidget {
                       diff.field,
                       style: const TextStyle(
                         fontSize: 11.5,
-                        color: AppColors.textMuted,
+                        color: AppTheme.zinc500,
                       ),
                     ),
                   ),
@@ -487,16 +488,16 @@ class _TrackDiffPane extends StatelessWidget {
                       diff.oldValue?.isNotEmpty == true ? diff.oldValue! : '—',
                       style: const TextStyle(
                         fontSize: 12,
-                        color: AppColors.textSecondary,
+                        color: AppTheme.zinc400,
                       ),
                     ),
                   ),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 6),
                     child: Icon(
-                      Icons.arrow_forward_rounded,
+                      AppIcons.arrowForward,
                       size: 13,
-                      color: AppColors.textMuted,
+                      color: AppTheme.zinc500,
                     ),
                   ),
                   Expanded(
@@ -505,7 +506,7 @@ class _TrackDiffPane extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.accent,
+                        color: AppTheme.accent500,
                       ),
                     ),
                   ),

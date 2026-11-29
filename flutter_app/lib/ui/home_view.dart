@@ -158,7 +158,7 @@ class _HomeViewState extends State<HomeView> {
                   backgroundColor: AppTheme.accent500,
                   foregroundColor: AppTheme.zinc950,
                 ),
-                icon: const Icon(Icons.folder_open_rounded, size: 18),
+                icon: const Icon(AppIcons.folderOpen, size: 18),
                 label: Text(
                   t('Open Folder Settings'),
                   style: const TextStyle(fontWeight: FontWeight.w600),
@@ -697,7 +697,7 @@ class _MixCardState extends State<_MixCard> {
                     constraints:
                         const BoxConstraints(minWidth: 24, minHeight: 24),
                     icon: const Icon(
-                      Icons.playlist_add_rounded,
+                      AppIcons.playlistAdd,
                       size: 16,
                       color: AppTheme.zinc400,
                     ),
@@ -878,7 +878,7 @@ class _MixDetailView extends StatelessWidget {
                   side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
                   shape: const StadiumBorder(),
                 ),
-                icon: const Icon(Icons.playlist_add_rounded, size: 18),
+                icon: const Icon(AppIcons.playlistAdd, size: 18),
                 label: Text(t('Save as Playlist')),
               ),
             ],

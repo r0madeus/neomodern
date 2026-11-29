@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/playlist_cover_dialog.dart';
@@ -339,7 +340,7 @@ class _PlaylistsViewState extends State<PlaylistsView> {
                     side: const BorderSide(color: AppTheme.zinc700),
                   ),
                   icon: Icon(
-                    Icons.more_horiz_rounded,
+                    AppIcons.more,
                     size: 28,
                     color: Colors.white.withValues(alpha: 0.70),
                   ),
@@ -394,7 +395,7 @@ class _PlaylistsViewState extends State<PlaylistsView> {
                         child: Row(
                           children: [
                             const Icon(
-                              Icons.ios_share_rounded,
+                              AppIcons.share,
                               size: 17,
                               color: AppTheme.zinc400,
                             ),
@@ -409,7 +410,7 @@ class _PlaylistsViewState extends State<PlaylistsView> {
                       child: Row(
                         children: [
                           const Icon(
-                            Icons.delete_outline_rounded,
+                            AppIcons.delete,
                             size: 17,
                             color: AppTheme.danger,
                           ),
@@ -555,7 +556,7 @@ class _PlaylistsViewState extends State<PlaylistsView> {
                                       minHeight: 30,
                                     ),
                                     icon: const Icon(
-                                      Icons.close_rounded,
+                                      AppIcons.close,
                                       size: 16,
                                       color: AppTheme.zinc400,
                                     ),

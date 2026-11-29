@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 
 typedef ReadTagsCallback = Future<UiTrackTags> Function(String path);
@@ -175,10 +176,10 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: const BorderSide(color: AppTheme.zinc800),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480, maxHeight: 620),
@@ -191,9 +192,9 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
               Row(
                 children: [
                   const Icon(
-                    Icons.sell_outlined,
+                    AppIcons.tag,
                     size: 19,
-                    color: AppColors.accent,
+                    color: AppTheme.accent500,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -202,13 +203,13 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
                       style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: AppTheme.zinc100,
                       ),
                     ),
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const Icon(AppIcons.close, size: 18),
                     onPressed: _saving ? null : () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -220,7 +221,7 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 11.5,
-                  color: AppColors.textMuted,
+                  color: AppTheme.zinc500,
                 ),
               ),
               if (_error != null) ...[
@@ -231,15 +232,15 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.danger.withAlpha(32),
+                    color: AppTheme.danger.withAlpha(32),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.danger.withAlpha(90)),
+                    border: Border.all(color: AppTheme.danger.withAlpha(90)),
                   ),
                   child: Text(
                     _error!,
                     style: const TextStyle(
                       fontSize: 12.5,
-                      color: AppColors.danger,
+                      color: AppTheme.danger,
                     ),
                   ),
                 ),
@@ -332,8 +333,8 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
                   FilledButton(
                     onPressed: _loading || _saving ? null : _save,
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: AppColors.canvas,
+                      backgroundColor: AppTheme.accent500,
+                      foregroundColor: AppTheme.zinc950,
                     ),
                     child: _saving
                         ? const SizedBox(
@@ -341,7 +342,7 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
                             height: 16,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: AppColors.canvas,
+                              color: AppTheme.zinc950,
                             ),
                           )
                         : Text(t('Save')),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 
 typedef RelocatePreviewCallback = Future<UiRelocatePreview> Function(
@@ -149,7 +150,7 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
               Row(
                 children: [
                   const Icon(
-                    Icons.drive_file_move_outlined,
+                    AppIcons.folderMove,
                     size: 20,
                     color: AppTheme.accent500,
                   ),
@@ -160,13 +161,13 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
                       style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: AppTheme.zinc100,
                       ),
                     ),
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const Icon(AppIcons.close, size: 18),
                     onPressed: _applying
                         ? null
                         : () => Navigator.of(context).pop(),
@@ -180,7 +181,7 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
                 ),
                 style: const TextStyle(
                   fontSize: 12.5,
-                  color: AppColors.textSecondary,
+                  color: AppTheme.zinc400,
                 ),
               ),
               const SizedBox(height: 14),
@@ -198,10 +199,10 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
                       ? null
                       : _chooseNewFolder,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.textPrimary,
+                    foregroundColor: AppTheme.zinc100,
                     side: const BorderSide(color: AppTheme.zinc800),
                   ),
-                  icon: const Icon(Icons.folder_open_rounded, size: 16),
+                  icon: const Icon(AppIcons.folderOpen, size: 16),
                   label: Text(t('Choose new folder…')),
                 ),
               ),
@@ -219,7 +220,7 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
                       t('Checking folder...'),
                       style: const TextStyle(
                         fontSize: 12.5,
-                        color: AppColors.textSecondary,
+                        color: AppTheme.zinc400,
                       ),
                     ),
                   ],
@@ -248,8 +249,8 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
                         children: [
                           Icon(
                             foundNone
-                                ? Icons.warning_amber_rounded
-                                : Icons.check_circle_outline_rounded,
+                                ? AppIcons.warning
+                                : AppIcons.saveChecked,
                             size: 16,
                             color: foundNone
                                 ? const Color(0xFFE5A00D)
@@ -265,7 +266,7 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.textPrimary,
+                                color: AppTheme.zinc100,
                               ),
                             ),
                           ),
@@ -279,7 +280,7 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
                           ),
                           style: const TextStyle(
                             fontSize: 12,
-                            color: AppColors.textSecondary,
+                            color: AppTheme.zinc400,
                           ),
                         ),
                       ] else if (preview.missingTracks > BigInt.zero) ...[
@@ -290,7 +291,7 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
                           }),
                           style: const TextStyle(
                             fontSize: 12,
-                            color: AppColors.textSecondary,
+                            color: AppTheme.zinc400,
                           ),
                         ),
                       ],
@@ -306,15 +307,15 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.danger.withAlpha(26),
+                    color: AppTheme.danger.withAlpha(26),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.danger.withAlpha(90)),
+                    border: Border.all(color: AppTheme.danger.withAlpha(90)),
                   ),
                   child: Text(
                     _error!,
                     style: const TextStyle(
                       fontSize: 12.5,
-                      color: AppColors.danger,
+                      color: AppTheme.danger,
                     ),
                   ),
                 ),
@@ -334,7 +335,7 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
                     onPressed: canApply ? _applyMove : null,
                     style: FilledButton.styleFrom(
                       backgroundColor: AppTheme.accent500,
-                      foregroundColor: AppColors.canvas,
+                      foregroundColor: AppTheme.zinc950,
                     ),
                     child: _applying
                         ? const SizedBox(
@@ -342,7 +343,7 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
                             height: 14,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: AppColors.canvas,
+                              color: AppTheme.zinc950,
                             ),
                           )
                         : Text(
@@ -378,7 +379,7 @@ class _PathBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.canvas,
+        color: AppTheme.zinc950,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: AppTheme.zinc800),
       ),
@@ -393,7 +394,7 @@ class _PathBox extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textMuted,
+                    color: AppTheme.zinc500,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -403,7 +404,7 @@ class _PathBox extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12.5,
-                    color: muted ? AppColors.textMuted : AppColors.textPrimary,
+                    color: muted ? AppTheme.zinc500 : AppTheme.zinc100,
                   ),
                 ),
               ],

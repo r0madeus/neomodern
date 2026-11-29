@@ -462,13 +462,10 @@ class _MobileAlbumPageState extends State<MobileAlbumPage> {
                                           .withValues(alpha: 0.16),
                                     )
                                   : null,
-                              icon: Icon(
-                                pinned
-                                    ? Icons.push_pin_rounded
-                                    : AppIcons.pin,
-                                color: pinned
-                                    ? AppTheme.accent400
-                                    : AppTheme.zinc300,
+                              icon: AnimatedPinIcon(
+                                pinned: pinned,
+                                pinnedColor: AppTheme.accent400,
+                                unpinnedColor: AppTheme.zinc300,
                               ),
                               onPressed: () =>
                                   ctrl.togglePinned('album', detail.album.id),
@@ -1217,11 +1214,10 @@ class _MobilePlaylistPageState extends State<MobilePlaylistPage> {
                                         .withValues(alpha: 0.16),
                                   )
                                 : null,
-                            icon: Icon(
-                              pinned ? Icons.push_pin_rounded : AppIcons.pin,
-                              color: pinned
-                                  ? AppTheme.accent400
-                                  : AppTheme.zinc300,
+                            icon: AnimatedPinIcon(
+                              pinned: pinned,
+                              pinnedColor: AppTheme.accent400,
+                              unpinnedColor: AppTheme.zinc300,
                             ),
                             onPressed: () =>
                                 ctrl.togglePinned('playlist', pl.id),

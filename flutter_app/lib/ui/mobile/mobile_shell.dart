@@ -16,6 +16,7 @@ import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/mobile/mini_player.dart';
 import 'package:neomodern/ui/mobile/mobile_detail_pages.dart';
 import 'package:neomodern/ui/mobile/mobile_sheet.dart';
+import 'package:neomodern/ui/mobile/now_playing_sheet.dart';
 import 'package:neomodern/ui/online_album_dialog.dart';
 import 'package:neomodern/ui/profiles_dialog.dart';
 import 'package:neomodern/ui/sources_view.dart';
@@ -54,19 +55,47 @@ class _MobileShellState extends State<MobileShell> {
 
   bool _hasAudioPermission = true;
   bool _requestingPermission = false;
+  StreamSubscription<void>? _openNowPlayingSub;
 
   @override
   void initState() {
     super.initState();
     if (AndroidPlatformBridge.isAndroid) {
       unawaited(_checkAudioPermission());
+      _openNowPlayingSub = AndroidPlatformBridge.onOpenNowPlaying.listen((_) {
+        _openNowPlayingFromNotification();
+      });
+      unawaited(_consumePendingOpenNowPlaying());
     }
   }
 
   @override
   void dispose() {
+    unawaited(_openNowPlayingSub?.cancel());
+    _openNowPlayingSub = null;
     _rootRev.dispose();
     super.dispose();
+  }
+
+  Future<void> _consumePendingOpenNowPlaying() async {
+    final pending = await AndroidPlatformBridge.consumePendingOpenNowPlaying();
+    if (pending && mounted) {
+      _openNowPlayingFromNotification();
+    }
+  }
+
+  void _openNowPlayingFromNotification() {
+    if (!mounted) return;
+    final ctrl = widget.controller;
+    if (ctrl.snapshot.current == null) return;
+    unawaited(
+      showNowPlayingSheet(
+        context,
+        controller: ctrl,
+        onOpenArtist: _openArtist,
+        onOpenAlbum: (id) => _openAlbum(PlatformInt64Util.from(id)),
+      ),
+    );
   }
 
   Future<void> _checkAudioPermission() async {

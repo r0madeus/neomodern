@@ -3,6 +3,7 @@ use crate::frb_generated::StreamSink;
 #[cfg(not(target_os = "android"))]
 use neomodern_core::audio::mpv::{MpvEngine, MpvOptions};
 use neomodern_core::audio::{AudioEngine, Equalizer, NetGuardedEngine, ReplayGain};
+use neomodern_core::autoplay::Autoplay;
 use neomodern_core::backup::{self, BackupState, auto as backup_auto, swap as backup_swap};
 use neomodern_core::library::{
     AlbumDetail, AlbumRow, ArtistProfile, ArtistRow, ArtistTopTrack, BucketStat, DynamicMix,
@@ -65,6 +66,7 @@ struct CoreState {
     player: Arc<Player>,
     library: Arc<Library>,
     session: Arc<SessionStore>,
+    autoplay: Arc<Autoplay>,
     backup: Arc<BackupState>,
     lyrics: Arc<LyricsService>,
     metadata: Arc<MetadataService>,
@@ -1663,6 +1665,12 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
                         if let Some(state) = CORE.get() {
                             observer_session
                                 .on_player_state(&snap, || state.player.export_session());
+                            state.autoplay.on_state(
+                                &snap,
+                                state.session.autoplay(),
+                                Arc::clone(&state.player),
+                                Arc::clone(&state.library),
+                            );
                             #[cfg(not(target_os = "android"))]
                             if let Some(keys) = state.media_keys.as_ref() {
                                 keys.publish(&snap, |path| MediaKeysExtra {
@@ -1876,6 +1884,7 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
             player: Arc::clone(&player),
             library,
             session,
+            autoplay: Arc::new(Autoplay::default()),
             backup,
             lyrics,
             metadata,
@@ -4057,6 +4066,8 @@ pub async fn online_play_tracks(
         .resolve_stream(&first, &bin)
         .await
         .map_err(|e| e.to_string())?;
+    let rest: Vec<OnlineTrack> = rest.collect();
+    let hold = (!rest.is_empty()).then(|| state.autoplay.hold());
     let snap = state
         .player
         .replace_queue(vec![online_queue_entry(first, stream_url)], 0)
@@ -4064,11 +4075,14 @@ pub async fn online_play_tracks(
     let Some(mut anchor) = snap.current.as_ref().map(|c| c.id) else {
         return Ok(snap.into());
     };
-    let rest: Vec<OnlineTrack> = rest.collect();
     if !rest.is_empty() {
         let online = Arc::clone(&state.online);
         let player = Arc::clone(&state.player);
+        let library = Arc::clone(&state.library);
+        let session = Arc::clone(&state.session);
+        let autoplay = Arc::clone(&state.autoplay);
         tokio::spawn(async move {
+            let _hold = hold;
             for track in rest {
                 let title = track.title.clone();
                 let stream_url = match online.resolve_stream(&track, &bin).await {
@@ -4087,6 +4101,9 @@ pub async fn online_play_tracks(
                     }
                 }
             }
+            drop(_hold);
+            let snap = player.snapshot();
+            autoplay.on_state(&snap, session.autoplay(), player, library);
         });
     }
     Ok(snap.into())

@@ -2,6 +2,7 @@ package io.github.r0madeus.neomodern
 
 import android.Manifest
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -16,6 +17,7 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.github.r0madeus.neomodern.audio.AudioBridge
+import io.github.r0madeus.neomodern.audio.PlaybackService
 import java.io.File
 
 class MainActivity : FlutterActivity() {
@@ -26,6 +28,7 @@ class MainActivity : FlutterActivity() {
 
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingQrResult: MethodChannel.Result? = null
+    private var pendingOpenNowPlaying: Boolean = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -42,6 +45,36 @@ class MainActivity : FlutterActivity() {
         platformChannel = MethodChannel(messenger, PLATFORM_CHANNEL).apply {
             setMethodCallHandler(::onPlatformMethodCall)
         }
+
+        if (consumeOpenNowPlayingIntent(intent)) {
+            pendingOpenNowPlaying = true
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (consumeOpenNowPlayingIntent(intent)) {
+            val channel = platformChannel
+            if (channel != null) {
+                channel.invokeMethod("openNowPlaying", null)
+            } else {
+                pendingOpenNowPlaying = true
+            }
+        }
+    }
+
+    private fun consumeOpenNowPlayingIntent(intent: Intent?): Boolean {
+        if (intent == null) return false
+        val triggered = intent.action == PlaybackService.ACTION_OPEN_NOW_PLAYING ||
+            intent.getBooleanExtra(PlaybackService.EXTRA_OPEN_NOW_PLAYING, false)
+        if (triggered) {
+            intent.removeExtra(PlaybackService.EXTRA_OPEN_NOW_PLAYING)
+            if (intent.action == PlaybackService.ACTION_OPEN_NOW_PLAYING) {
+                intent.action = null
+            }
+        }
+        return triggered
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -58,6 +91,25 @@ class MainActivity : FlutterActivity() {
 
     private fun onPlatformMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "consumePendingOpenNowPlaying" -> {
+                val pending = pendingOpenNowPlaying
+                pendingOpenNowPlaying = false
+                result.success(pending)
+            }
+
+            "getAppIcon" -> {
+                result.success(currentAppIcon())
+            }
+
+            "setAppIcon" -> {
+                val icon = call.argument<String>("icon")
+                if (icon == null || !APP_ICON_ALIASES.containsKey(icon)) {
+                    result.error("INVALID_ICON", "Unknown app icon id: $icon", null)
+                    return
+                }
+                result.success(applyAppIcon(icon))
+            }
+
             "checkAudioPermission" -> {
                 val hasAudio = hasAudioPermission()
                 if (hasAudio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -274,11 +326,50 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
+    private fun currentAppIcon(): String {
+        for ((key, alias) in APP_ICON_ALIASES) {
+            val state = packageManager.getComponentEnabledSetting(
+                ComponentName(packageName, "$packageName$alias"),
+            )
+            if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                return key
+            }
+        }
+        return "default"
+    }
+
+    private fun applyAppIcon(selectedKey: String): Boolean {
+        val targetAlias = APP_ICON_ALIASES[selectedKey] ?: return false
+        // Enable the target alias before disabling others so the launcher always
+        // sees an active entry.
+        packageManager.setComponentEnabledSetting(
+            ComponentName(packageName, "$packageName$targetAlias"),
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            PackageManager.DONT_KILL_APP,
+        )
+        for ((key, alias) in APP_ICON_ALIASES) {
+            if (key == selectedKey) continue
+            packageManager.setComponentEnabledSetting(
+                ComponentName(packageName, "$packageName$alias"),
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP,
+            )
+        }
+        return true
+    }
+
     companion object {
         const val PLATFORM_CHANNEL = "io.github.r0madeus.neomodern/platform"
         private const val REQUEST_AUDIO_PERMISSION = 4101
         private const val REQUEST_CAMERA_PERMISSION = 4102
         private const val REQUEST_QR_SCAN = 4103
         private const val REQUEST_NOTIFICATION_PERMISSION = 4104
+        private val APP_ICON_ALIASES = linkedMapOf(
+            "default" to ".MainActivityDefault",
+            "paper" to ".MainActivityPaper",
+            "sage" to ".MainActivitySage",
+            "terracotta" to ".MainActivityTerracotta",
+            "mono" to ".MainActivityMono",
+        )
     }
 }

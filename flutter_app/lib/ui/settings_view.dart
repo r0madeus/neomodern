@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/backup_settings_section.dart';
 import 'package:neomodern/ui/modules_settings_section.dart';
@@ -349,18 +350,18 @@ class _SettingsViewState extends State<SettingsView> {
                 style: ButtonStyle(
                   backgroundColor: WidgetStateProperty.resolveWith((states) {
                     if (states.contains(WidgetState.selected)) {
-                      return AppColors.accentMuted;
+                      return AppTheme.accentMuted;
                     }
-                    return AppColors.canvas;
+                    return AppTheme.zinc950;
                   }),
                   foregroundColor: WidgetStateProperty.resolveWith((states) {
                     if (states.contains(WidgetState.selected)) {
-                      return AppColors.accent;
+                      return AppTheme.accent500;
                     }
-                    return AppColors.textSecondary;
+                    return AppTheme.zinc400;
                   }),
                   side: WidgetStateProperty.all(
-                    const BorderSide(color: AppColors.border),
+                    const BorderSide(color: AppTheme.zinc800),
                   ),
                 ),
               ),
@@ -386,8 +387,8 @@ class _SettingsViewState extends State<SettingsView> {
                     ? null
                     : ctrl.rescanLibrary,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.textPrimary,
-                  side: const BorderSide(color: AppColors.border),
+                  foregroundColor: AppTheme.zinc100,
+                  side: const BorderSide(color: AppTheme.zinc800),
                 ),
                 icon: ctrl.isScanning
                     ? const SizedBox(
@@ -395,15 +396,15 @@ class _SettingsViewState extends State<SettingsView> {
                         height: 14,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.refresh_rounded, size: 17),
+                    : const Icon(AppIcons.refresh, size: 17),
                 label: Text(ctrl.isScanning ? t('Scanning...') : t('Rescan')),
               ),
               const SizedBox(width: 8),
               FilledButton.icon(
                 onPressed: _pickAndAddFolder,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.accent,
-                  foregroundColor: AppColors.canvas,
+                  backgroundColor: AppTheme.accent500,
+                  foregroundColor: AppTheme.zinc950,
                 ),
                 icon: const Icon(Icons.create_new_folder_rounded, size: 17),
                 label: Text(
@@ -425,7 +426,7 @@ class _SettingsViewState extends State<SettingsView> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: AppColors.accentMuted,
+                  color: AppTheme.accentMuted,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
@@ -435,7 +436,7 @@ class _SettingsViewState extends State<SettingsView> {
                       height: 14,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: AppColors.accent,
+                        color: AppTheme.accent500,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -444,7 +445,7 @@ class _SettingsViewState extends State<SettingsView> {
                           {'n': ctrl.scannedCount}),
                       style: const TextStyle(
                         fontSize: 12.5,
-                        color: AppColors.textPrimary,
+                        color: AppTheme.zinc100,
                       ),
                     ),
                   ],
@@ -457,21 +458,21 @@ class _SettingsViewState extends State<SettingsView> {
                   t('No music folders added yet. Click "Add Folder" to scan local audio files.'),
                   style: const TextStyle(
                     fontSize: 13,
-                    color: AppColors.textSecondary,
+                    color: AppTheme.zinc400,
                   ),
                 ),
               )
             else
               for (var i = 0; i < folders.length; i++) ...[
-                if (i > 0) const Divider(height: 1, color: AppColors.border),
+                if (i > 0) const Divider(height: 1, color: AppTheme.zinc800),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Row(
                     children: [
                       const Icon(
-                        Icons.folder_rounded,
+                        AppIcons.folder,
                         size: 18,
-                        color: AppColors.accent,
+                        color: AppTheme.accent500,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -481,7 +482,7 @@ class _SettingsViewState extends State<SettingsView> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 13,
-                            color: AppColors.textPrimary,
+                            color: AppTheme.zinc100,
                           ),
                         ),
                       ),
@@ -489,9 +490,9 @@ class _SettingsViewState extends State<SettingsView> {
                         tooltip: t('Move folder'),
                         visualDensity: VisualDensity.compact,
                         icon: const Icon(
-                          Icons.drive_file_move_outlined,
+                          AppIcons.folderMove,
                           size: 18,
-                          color: AppColors.textSecondary,
+                          color: AppTheme.zinc400,
                         ),
                         onPressed: () => _openMoveFolderDialog(folders[i]),
                       ),
@@ -499,9 +500,9 @@ class _SettingsViewState extends State<SettingsView> {
                         tooltip: t('Remove folder'),
                         visualDensity: VisualDensity.compact,
                         icon: const Icon(
-                          Icons.delete_outline_rounded,
+                          AppIcons.delete,
                           size: 18,
-                          color: AppColors.textSecondary,
+                          color: AppTheme.zinc400,
                         ),
                         onPressed: () => ctrl.removeFolder(folders[i].id),
                       ),
@@ -525,10 +526,10 @@ class _SettingsViewState extends State<SettingsView> {
               trailing: OutlinedButton.icon(
                 onPressed: _importM3u,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.textPrimary,
-                  side: const BorderSide(color: AppColors.border),
+                  foregroundColor: AppTheme.zinc100,
+                  side: const BorderSide(color: AppTheme.zinc800),
                 ),
-                icon: const Icon(Icons.file_open_outlined, size: 16),
+                icon: const Icon(AppIcons.file, size: 16),
                 label: Text(t('Import M3U')),
               ),
             ),
@@ -558,23 +559,23 @@ class _SettingsViewState extends State<SettingsView> {
                 style: ButtonStyle(
                   backgroundColor: WidgetStateProperty.resolveWith((states) {
                     if (states.contains(WidgetState.selected)) {
-                      return AppColors.accentMuted;
+                      return AppTheme.accentMuted;
                     }
-                    return AppColors.canvas;
+                    return AppTheme.zinc950;
                   }),
                   foregroundColor: WidgetStateProperty.resolveWith((states) {
                     if (states.contains(WidgetState.selected)) {
-                      return AppColors.accent;
+                      return AppTheme.accent500;
                     }
-                    return AppColors.textSecondary;
+                    return AppTheme.zinc400;
                   }),
                   side: WidgetStateProperty.all(
-                    const BorderSide(color: AppColors.border),
+                    const BorderSide(color: AppTheme.zinc800),
                   ),
                 ),
               ),
             ),
-            const Divider(height: 20, color: AppColors.border),
+            const Divider(height: 20, color: AppTheme.zinc800),
             _SettingRow(
               title: t('Gapless Playback'),
               subtitle: t('Seamless transitions between consecutive tracks'),
@@ -584,7 +585,7 @@ class _SettingsViewState extends State<SettingsView> {
               ),
             ),
             if (Platform.isWindows) ...[
-              const Divider(height: 20, color: AppColors.border),
+              const Divider(height: 20, color: AppTheme.zinc800),
               _SettingRow(
                 title: t('WASAPI Exclusive Mode'),
                 subtitle: t(
@@ -595,7 +596,7 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
               ),
             ],
-            const Divider(height: 20, color: AppColors.border),
+            const Divider(height: 20, color: AppTheme.zinc800),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -610,7 +611,7 @@ class _SettingsViewState extends State<SettingsView> {
                             style: const TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w500,
-                              color: AppColors.textPrimary,
+                              color: AppTheme.zinc100,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -618,7 +619,7 @@ class _SettingsViewState extends State<SettingsView> {
                             t('Smoothly blend into the next local track'),
                             style: const TextStyle(
                               fontSize: 12,
-                              color: AppColors.textSecondary,
+                              color: AppTheme.zinc400,
                             ),
                           ),
                         ],
@@ -631,7 +632,7 @@ class _SettingsViewState extends State<SettingsView> {
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.accent,
+                        color: AppTheme.accent500,
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -650,7 +651,7 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
               ],
             ),
-            const Divider(height: 20, color: AppColors.border),
+            const Divider(height: 20, color: AppTheme.zinc800),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -665,7 +666,7 @@ class _SettingsViewState extends State<SettingsView> {
                             style: const TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w500,
-                              color: AppColors.textPrimary,
+                              color: AppTheme.zinc100,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -673,7 +674,7 @@ class _SettingsViewState extends State<SettingsView> {
                             t('Automatically fade out and pause playback'),
                             style: const TextStyle(
                               fontSize: 12,
-                              color: AppColors.textSecondary,
+                              color: AppTheme.zinc400,
                             ),
                           ),
                         ],
@@ -687,7 +688,7 @@ class _SettingsViewState extends State<SettingsView> {
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.accent,
+                          color: AppTheme.accent500,
                         ),
                       ),
                   ],
@@ -765,7 +766,7 @@ class _SettingsViewState extends State<SettingsView> {
                     t('Preamp'),
                     style: const TextStyle(
                       fontSize: 12.5,
-                      color: AppColors.textSecondary,
+                      color: AppTheme.zinc400,
                     ),
                   ),
                 ),
@@ -793,7 +794,7 @@ class _SettingsViewState extends State<SettingsView> {
                     textAlign: TextAlign.right,
                     style: const TextStyle(
                       fontSize: 12,
-                      color: AppColors.textSecondary,
+                      color: AppTheme.zinc400,
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -814,7 +815,7 @@ class _SettingsViewState extends State<SettingsView> {
                             '${eqGains[i] >= 0 ? '+' : ''}${eqGains[i].toStringAsFixed(1)}',
                             style: const TextStyle(
                               fontSize: 10.5,
-                              color: AppColors.textMuted,
+                              color: AppTheme.zinc500,
                               fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
@@ -848,7 +849,7 @@ class _SettingsViewState extends State<SettingsView> {
                             _bandLabels[i],
                             style: const TextStyle(
                               fontSize: 11,
-                              color: AppColors.textSecondary,
+                              color: AppTheme.zinc400,
                             ),
                           ),
                         ],
@@ -929,7 +930,7 @@ class _SettingsViewState extends State<SettingsView> {
             onChanged: ctrl.setOfflineMode,
           ),
         ),
-        const Divider(height: 20, color: AppColors.border),
+        const Divider(height: 20, color: AppTheme.zinc800),
         _SettingRow(
           title: t('Online Search & Downloads'),
           subtitle: t('Allow searching and downloading tracks via yt-dlp'),
@@ -938,7 +939,7 @@ class _SettingsViewState extends State<SettingsView> {
             onChanged: (v) => ctrl.setNetFeature('online', v),
           ),
         ),
-        const Divider(height: 20, color: AppColors.border),
+        const Divider(height: 20, color: AppTheme.zinc800),
         _SettingRow(
           title: t('Lyrics Lookups & Sharing'),
           subtitle: t('Fetch synced lyrics online and share local .lrc files'),
@@ -947,7 +948,7 @@ class _SettingsViewState extends State<SettingsView> {
             onChanged: (v) => ctrl.setNetFeature('lyrics', v),
           ),
         ),
-        const Divider(height: 20, color: AppColors.border),
+        const Divider(height: 20, color: AppTheme.zinc800),
         _SettingRow(
           title: t('Metadata Matching'),
           subtitle: t('Look up album and track tags from MusicBrainz'),
@@ -956,7 +957,7 @@ class _SettingsViewState extends State<SettingsView> {
             onChanged: (v) => ctrl.setNetFeature('metadata', v),
           ),
         ),
-        const Divider(height: 20, color: AppColors.border),
+        const Divider(height: 20, color: AppTheme.zinc800),
         _SettingRow(
           title: t('Update Checks'),
           subtitle: t('Allow checking for new NeoModern releases'),
@@ -965,7 +966,7 @@ class _SettingsViewState extends State<SettingsView> {
             onChanged: (v) => ctrl.setNetFeature('updates', v),
           ),
         ),
-        const Divider(height: 20, color: AppColors.border),
+        const Divider(height: 20, color: AppTheme.zinc800),
         _SettingRow(
           title: t('Auto-Save Fetched Lyrics'),
           subtitle: t('Store online lyrics alongside audio files or in tags'),
@@ -982,7 +983,7 @@ class _SettingsViewState extends State<SettingsView> {
             style: _segmentedButtonStyle(),
           ),
         ),
-        const Divider(height: 20, color: AppColors.border),
+        const Divider(height: 20, color: AppTheme.zinc800),
         _SettingRow(
           title: t('NetEase Lyrics Provider'),
           subtitle: t('Include NetEase Cloud Music as a fallback lyrics source'),
@@ -1026,7 +1027,7 @@ class _SettingsViewState extends State<SettingsView> {
             ),
           ],
         ),
-        const Divider(height: 22, color: AppColors.border),
+        const Divider(height: 22, color: AppTheme.zinc800),
         _SettingRow(
           title: t('Download Folder'),
           subtitle: status?.downloadDir.isNotEmpty == true
@@ -1036,14 +1037,14 @@ class _SettingsViewState extends State<SettingsView> {
           trailing: OutlinedButton.icon(
             onPressed: _pickDownloadDir,
             style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.textPrimary,
-              side: const BorderSide(color: AppColors.border),
+              foregroundColor: AppTheme.zinc100,
+              side: const BorderSide(color: AppTheme.zinc800),
             ),
-            icon: const Icon(Icons.folder_open_rounded, size: 16),
+            icon: const Icon(AppIcons.folderOpen, size: 16),
             label: Text(t('Choose...')),
           ),
         ),
-        const Divider(height: 20, color: AppColors.border),
+        const Divider(height: 20, color: AppTheme.zinc800),
         _SettingRow(
           title: t('Custom yt-dlp Path'),
           subtitle: status?.ytdlpPath?.isNotEmpty == true
@@ -1062,16 +1063,16 @@ class _SettingsViewState extends State<SettingsView> {
               OutlinedButton.icon(
                 onPressed: _pickYtdlpPath,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.textPrimary,
-                  side: const BorderSide(color: AppColors.border),
+                  foregroundColor: AppTheme.zinc100,
+                  side: const BorderSide(color: AppTheme.zinc800),
                 ),
-                icon: const Icon(Icons.terminal_rounded, size: 16),
+                icon: const Icon(AppIcons.terminal, size: 16),
                 label: Text(t('Browse...')),
               ),
             ],
           ),
         ),
-        const Divider(height: 22, color: AppColors.border),
+        const Divider(height: 22, color: AppTheme.zinc800),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -1083,7 +1084,7 @@ class _SettingsViewState extends State<SettingsView> {
               style: const TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+                color: AppTheme.zinc100,
               ),
             ),
             if (hasFinishedDownloads)
@@ -1098,7 +1099,7 @@ class _SettingsViewState extends State<SettingsView> {
         if (downloads.isEmpty)
           Text(
             t('No active or recent downloads.'),
-            style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+            style: const TextStyle(fontSize: 12.5, color: AppTheme.zinc500),
           )
         else
           for (var i = 0; i < downloads.length; i++) ...[
@@ -1127,17 +1128,17 @@ class _SettingsViewState extends State<SettingsView> {
           ? OutlinedButton.icon(
               onPressed: ctrl.cancelArtistEnrich,
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.danger,
-                side: const BorderSide(color: AppColors.border),
+                foregroundColor: AppTheme.danger,
+                side: const BorderSide(color: AppTheme.zinc800),
               ),
-              icon: const Icon(Icons.close_rounded, size: 16),
+              icon: const Icon(AppIcons.close, size: 16),
               label: Text(t('Cancel')),
             )
           : OutlinedButton.icon(
               onPressed: ctrl.enrichAllArtists,
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.textPrimary,
-                side: const BorderSide(color: AppColors.border),
+                foregroundColor: AppTheme.zinc100,
+                side: const BorderSide(color: AppTheme.zinc800),
               ),
               icon: const Icon(Icons.auto_awesome_rounded, size: 16),
               label: Text(t('Enrich all artists')),
@@ -1155,7 +1156,7 @@ class _SettingsViewState extends State<SettingsView> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 12.5,
-                    color: AppColors.textPrimary,
+                    color: AppTheme.zinc100,
                   ),
                 ),
               ),
@@ -1165,7 +1166,7 @@ class _SettingsViewState extends State<SettingsView> {
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.accent,
+                  color: AppTheme.accent500,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
@@ -1174,8 +1175,8 @@ class _SettingsViewState extends State<SettingsView> {
           const SizedBox(height: 8),
           LinearProgressIndicator(
             value: fraction,
-            backgroundColor: AppColors.canvas,
-            color: AppColors.accent,
+            backgroundColor: AppTheme.zinc950,
+            color: AppTheme.accent500,
           ),
         ] else if (progress != null &&
             (progress.error != null ||
@@ -1193,8 +1194,8 @@ class _SettingsViewState extends State<SettingsView> {
             style: TextStyle(
               fontSize: 12.5,
               color: progress.error != null
-                  ? AppColors.danger
-                  : AppColors.textSecondary,
+                  ? AppTheme.danger
+                  : AppTheme.zinc400,
             ),
           ),
         ] else
@@ -1202,7 +1203,7 @@ class _SettingsViewState extends State<SettingsView> {
             t('Scan all library artists to populate missing biographies and images.'),
             style: const TextStyle(
               fontSize: 12.5,
-              color: AppColors.textSecondary,
+              color: AppTheme.zinc400,
             ),
           ),
       ],
@@ -1222,9 +1223,9 @@ class _SettingsViewState extends State<SettingsView> {
         tooltip: t('Refresh'),
         visualDensity: VisualDensity.compact,
         icon: const Icon(
-          Icons.refresh_rounded,
+          AppIcons.refresh,
           size: 18,
-          color: AppColors.textSecondary,
+          color: AppTheme.zinc400,
         ),
         onPressed: () {
           unawaited(ctrl.refreshLyricsCoverage());
@@ -1235,7 +1236,7 @@ class _SettingsViewState extends State<SettingsView> {
         if (coverage == null)
           Text(
             t('Loading lyrics coverage...'),
-            style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+            style: const TextStyle(fontSize: 12.5, color: AppTheme.zinc500),
           )
         else
           Wrap(
@@ -1257,7 +1258,7 @@ class _SettingsViewState extends State<SettingsView> {
               ),
             ],
           ),
-        const Divider(height: 22, color: AppColors.border),
+        const Divider(height: 22, color: AppTheme.zinc800),
         _SettingRow(
           title: t('Save Cached Lyrics to Files'),
           subtitle: t(
@@ -1266,8 +1267,8 @@ class _SettingsViewState extends State<SettingsView> {
           trailing: OutlinedButton.icon(
             onPressed: _savingCachedLyrics ? null : _saveCachedLyrics,
             style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.textPrimary,
-              side: const BorderSide(color: AppColors.border),
+              foregroundColor: AppTheme.zinc100,
+              side: const BorderSide(color: AppTheme.zinc800),
             ),
             icon: _savingCachedLyrics
                 ? const SizedBox(
@@ -1275,7 +1276,7 @@ class _SettingsViewState extends State<SettingsView> {
                     height: 14,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.save_alt_rounded, size: 16),
+                : const Icon(AppIcons.save, size: 16),
             label: Text(
               _savingCachedLyrics
                   ? t('Saving...')
@@ -1283,7 +1284,7 @@ class _SettingsViewState extends State<SettingsView> {
             ),
           ),
         ),
-        const Divider(height: 20, color: AppColors.border),
+        const Divider(height: 20, color: AppTheme.zinc800),
         _SettingRow(
           title: t('Share Lyrics to LRCLIB'),
           subtitle: _describeShareStatus(currentTrack, shareStatus),
@@ -1296,8 +1297,8 @@ class _SettingsViewState extends State<SettingsView> {
                 OutlinedButton(
                   onPressed: ctrl.cancelLyricsShare,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.danger,
-                    side: const BorderSide(color: AppColors.border),
+                    foregroundColor: AppTheme.danger,
+                    side: const BorderSide(color: AppTheme.zinc800),
                   ),
                   child: Text(t('Cancel')),
                 ),
@@ -1306,8 +1307,8 @@ class _SettingsViewState extends State<SettingsView> {
                     ? null
                     : _shareLyrics,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.accent,
-                  foregroundColor: AppColors.canvas,
+                  backgroundColor: AppTheme.accent500,
+                  foregroundColor: AppTheme.zinc950,
                 ),
                 icon: const Icon(Icons.cloud_upload_outlined, size: 16),
                 label: Text(
@@ -1378,8 +1379,8 @@ class _SettingsViewState extends State<SettingsView> {
       trailing: OutlinedButton.icon(
         onPressed: (checking || downloading) ? null : ctrl.checkForUpdate,
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.textPrimary,
-          side: const BorderSide(color: AppColors.border),
+          foregroundColor: AppTheme.zinc100,
+          side: const BorderSide(color: AppTheme.zinc800),
         ),
         icon: checking
             ? const SizedBox(
@@ -1387,7 +1388,7 @@ class _SettingsViewState extends State<SettingsView> {
                 height: 14,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            : const Icon(Icons.system_update_alt_rounded, size: 16),
+            : const Icon(AppIcons.download, size: 16),
         label: Text(checking ? t('Checking...') : t('Check for updates')),
       ),
       children: [
@@ -1396,7 +1397,7 @@ class _SettingsViewState extends State<SettingsView> {
             t('Click "Check for updates" to verify whether a new version is available.'),
             style: const TextStyle(
               fontSize: 12.5,
-              color: AppColors.textSecondary,
+              color: AppTheme.zinc400,
             ),
           )
         else ...[
@@ -1405,10 +1406,10 @@ class _SettingsViewState extends State<SettingsView> {
               Icon(
                 info.updateAvailable
                     ? Icons.new_releases_rounded
-                    : Icons.check_circle_outline_rounded,
+                    : AppIcons.saveChecked,
                 size: 18,
                 color: info.updateAvailable
-                    ? AppColors.accent
+                    ? AppTheme.accent500
                     : const Color(0xFF30A46C),
               ),
               const SizedBox(width: 8),
@@ -1425,7 +1426,7 @@ class _SettingsViewState extends State<SettingsView> {
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
-                    color: AppColors.textPrimary,
+                    color: AppTheme.zinc100,
                   ),
                 ),
               ),
@@ -1435,8 +1436,8 @@ class _SettingsViewState extends State<SettingsView> {
                   onPressed:
                       downloading ? null : ctrl.downloadAndInstallUpdate,
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.accent,
-                    foregroundColor: AppColors.canvas,
+                    backgroundColor: AppTheme.accent500,
+                    foregroundColor: AppTheme.zinc950,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 8,
@@ -1462,8 +1463,8 @@ class _SettingsViewState extends State<SettingsView> {
                 OutlinedButton(
                   onPressed: ctrl.openUpdateReleasePage,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.textPrimary,
-                    side: const BorderSide(color: AppColors.border),
+                    foregroundColor: AppTheme.zinc100,
+                    side: const BorderSide(color: AppTheme.zinc800),
                   ),
                   child: Text(t('View Release')),
                 ),
@@ -1477,9 +1478,9 @@ class _SettingsViewState extends State<SettingsView> {
               child: LinearProgressIndicator(
                 value: fraction,
                 minHeight: 4,
-                backgroundColor: AppColors.canvas,
+                backgroundColor: AppTheme.zinc950,
                 valueColor: const AlwaysStoppedAnimation<Color>(
-                  AppColors.accent,
+                  AppTheme.accent500,
                 ),
               ),
             ),
@@ -1493,7 +1494,7 @@ class _SettingsViewState extends State<SettingsView> {
               }),
               style: AppTheme.monoStyle(
                 fontSize: 11.5,
-                color: AppColors.textSecondary,
+                color: AppTheme.zinc400,
               ),
             ),
           ],
@@ -1503,7 +1504,7 @@ class _SettingsViewState extends State<SettingsView> {
               t(updateNotice),
               style: const TextStyle(
                 fontSize: 12.5,
-                color: AppColors.textSecondary,
+                color: AppTheme.zinc400,
               ),
             ),
           ],
@@ -1522,9 +1523,9 @@ class _SettingsViewState extends State<SettingsView> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: AppColors.canvas,
+                color: AppTheme.zinc950,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppTheme.zinc800),
               ),
               child: Row(
                 children: [
@@ -1533,7 +1534,7 @@ class _SettingsViewState extends State<SettingsView> {
                       info.url!,
                       style: const TextStyle(
                         fontSize: 12,
-                        color: AppColors.accent,
+                        color: AppTheme.accent500,
                       ),
                     ),
                   ),
@@ -1542,9 +1543,9 @@ class _SettingsViewState extends State<SettingsView> {
                     tooltip: t('Copy URL'),
                     visualDensity: VisualDensity.compact,
                     icon: const Icon(
-                      Icons.copy_rounded,
+                      AppIcons.copy,
                       size: 16,
-                      color: AppColors.textSecondary,
+                      color: AppTheme.zinc400,
                     ),
                     onPressed: () =>
                         _copyToClipboard(info.url!, t('Release URL copied')),
@@ -1562,18 +1563,18 @@ class _SettingsViewState extends State<SettingsView> {
     return ButtonStyle(
       backgroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
-          return AppColors.accentMuted;
+          return AppTheme.accentMuted;
         }
-        return AppColors.canvas;
+        return AppTheme.zinc950;
       }),
       foregroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
-          return AppColors.accent;
+          return AppTheme.accent500;
         }
-        return AppColors.textSecondary;
+        return AppTheme.zinc400;
       }),
       side: WidgetStateProperty.all(
-        const BorderSide(color: AppColors.border),
+        const BorderSide(color: AppTheme.zinc800),
       ),
     );
   }
@@ -1672,9 +1673,9 @@ class _SettingsSection extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppTheme.zinc900,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppTheme.zinc800),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1689,7 +1690,7 @@ class _SettingsSection extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
+                      color: AppTheme.zinc100,
                     ),
                   ),
                   if (subtitle != null)
@@ -1697,7 +1698,7 @@ class _SettingsSection extends StatelessWidget {
                       subtitle!,
                       style: const TextStyle(
                         fontSize: 12,
-                        color: AppColors.textSecondary,
+                        color: AppTheme.zinc400,
                       ),
                     ),
                 ],
@@ -1758,7 +1759,7 @@ class _SettingRow extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w500,
-                color: AppColors.textPrimary,
+                color: AppTheme.zinc100,
               ),
             ),
             const SizedBox(height: 2),
@@ -1766,7 +1767,7 @@ class _SettingRow extends StatelessWidget {
               subtitle,
               style: const TextStyle(
                 fontSize: 12,
-                color: AppColors.textSecondary,
+                color: AppTheme.zinc400,
               ),
             ),
           ],
@@ -1808,7 +1809,7 @@ class _ToolBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = available ? const Color(0xFF30A46C) : AppColors.textMuted;
+    final color = available ? const Color(0xFF30A46C) : AppTheme.zinc500;
     final suffix = available
         ? (managed ? ' · ${t('managed')}' : ' · ${t('ready')}')
         : ' · ${t('missing')}';
@@ -1816,12 +1817,12 @@ class _ToolBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.canvas,
+        color: AppTheme.zinc950,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
           color: available
               ? const Color(0xFF30A46C).withAlpha(110)
-              : AppColors.border,
+              : AppTheme.zinc800,
         ),
       ),
       child: Row(
@@ -1829,8 +1830,8 @@ class _ToolBadge extends StatelessWidget {
         children: [
           Icon(
             available
-                ? Icons.check_circle_rounded
-                : Icons.error_outline_rounded,
+                ? AppIcons.saveChecked
+                : AppIcons.error,
             size: 14,
             color: color,
           ),
@@ -1840,7 +1841,7 @@ class _ToolBadge extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              color: available ? AppColors.textPrimary : AppColors.textSecondary,
+              color: available ? AppTheme.zinc100 : AppTheme.zinc400,
             ),
           ),
         ],
@@ -1866,17 +1867,17 @@ class _DownloadJobCard extends StatelessWidget {
         total > 0 ? (job.doneTracks / total).clamp(0.0, 1.0) : null;
     final stateColor = switch (job.state) {
       'done' => const Color(0xFF30A46C),
-      'failed' => AppColors.danger,
-      'cancelled' => AppColors.textMuted,
-      _ => AppColors.accent,
+      'failed' => AppTheme.danger,
+      'cancelled' => AppTheme.zinc500,
+      _ => AppTheme.accent500,
     };
 
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: AppColors.canvas,
+        color: AppTheme.zinc950,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppTheme.zinc800),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1894,7 +1895,7 @@ class _DownloadJobCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: AppTheme.zinc100,
                       ),
                     ),
                     if (job.artist.isNotEmpty)
@@ -1904,7 +1905,7 @@ class _DownloadJobCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 11.5,
-                          color: AppColors.textSecondary,
+                          color: AppTheme.zinc400,
                         ),
                       ),
                   ],
@@ -1914,7 +1915,7 @@ class _DownloadJobCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: AppTheme.zinc900,
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
@@ -1934,9 +1935,9 @@ class _DownloadJobCard extends StatelessWidget {
                   tooltip: t('Cancel'),
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(
-                    Icons.close_rounded,
+                    AppIcons.close,
                     size: 16,
-                    color: AppColors.textSecondary,
+                    color: AppTheme.zinc400,
                   ),
                   onPressed: onCancel,
                 ),
@@ -1952,15 +1953,15 @@ class _DownloadJobCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 11.5,
-                  color: AppColors.textMuted,
+                  color: AppTheme.zinc500,
                 ),
               ),
             ],
             const SizedBox(height: 6),
             LinearProgressIndicator(
               value: job.state == 'downloading' && total > 1 ? fraction : null,
-              backgroundColor: AppColors.surface,
-              color: AppColors.accent,
+              backgroundColor: AppTheme.zinc900,
+              color: AppTheme.accent500,
             ),
           ] else if (job.state == 'failed' &&
               job.error != null &&
@@ -1970,7 +1971,7 @@ class _DownloadJobCard extends StatelessWidget {
               job.error!,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11.5, color: AppColors.danger),
+              style: const TextStyle(fontSize: 11.5, color: AppTheme.danger),
             ),
           ],
         ],
@@ -1995,10 +1996,10 @@ class _CoverageChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.canvas,
+        color: AppTheme.zinc950,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: accent ? AppColors.accent.withAlpha(90) : AppColors.border,
+          color: accent ? AppTheme.accent500.withAlpha(90) : AppTheme.zinc800,
         ),
       ),
       child: Row(
@@ -2009,7 +2010,7 @@ class _CoverageChip extends StatelessWidget {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: accent ? AppColors.accent : AppColors.textPrimary,
+              color: accent ? AppTheme.accent500 : AppTheme.zinc100,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -2018,7 +2019,7 @@ class _CoverageChip extends StatelessWidget {
             label,
             style: const TextStyle(
               fontSize: 12,
-              color: AppColors.textSecondary,
+              color: AppTheme.zinc400,
             ),
           ),
         ],
@@ -2044,14 +2045,14 @@ class _SleepChip extends StatelessWidget {
       label: Text(label),
       selected: selected,
       onSelected: (_) => onTap(),
-      selectedColor: AppColors.accentMuted,
-      backgroundColor: AppColors.canvas,
+      selectedColor: AppTheme.accentMuted,
+      backgroundColor: AppTheme.zinc950,
       side: BorderSide(
-        color: selected ? AppColors.accent : AppColors.border,
+        color: selected ? AppTheme.accent500 : AppTheme.zinc800,
       ),
       labelStyle: TextStyle(
         fontSize: 12.5,
-        color: selected ? AppColors.accent : AppColors.textPrimary,
+        color: selected ? AppTheme.accent500 : AppTheme.zinc100,
       ),
     );
   }
@@ -2083,7 +2084,7 @@ class _MissingFoldersBanner extends StatelessWidget {
           Row(
             children: [
               const Icon(
-                Icons.warning_amber_rounded,
+                AppIcons.warning,
                 size: 17,
                 color: amber,
               ),
@@ -2094,7 +2095,7 @@ class _MissingFoldersBanner extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: AppTheme.zinc100,
                   ),
                 ),
               ),
@@ -2107,7 +2108,7 @@ class _MissingFoldersBanner extends StatelessWidget {
             ),
             style: const TextStyle(
               fontSize: 12,
-              color: AppColors.textSecondary,
+              color: AppTheme.zinc400,
             ),
           ),
           const SizedBox(height: 10),
@@ -2122,7 +2123,7 @@ class _MissingFoldersBanner extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 12.5,
-                      color: AppColors.textPrimary,
+                      color: AppTheme.zinc100,
                     ),
                   ),
                 ),
@@ -2134,7 +2135,7 @@ class _MissingFoldersBanner extends StatelessWidget {
                     side: BorderSide(color: amber.withAlpha(110)),
                     visualDensity: VisualDensity.compact,
                   ),
-                  icon: const Icon(Icons.drive_file_move_outlined, size: 15),
+                  icon: const Icon(AppIcons.folderMove, size: 15),
                   label: Text(t('Move folder…')),
                 ),
               ],

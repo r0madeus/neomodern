@@ -83,7 +83,7 @@ class _RightPanelState extends State<RightPanel>
     Widget panel = Container(
       width: widget.width,
       decoration: const BoxDecoration(
-        color: AppColors.sidebar,
+        color: AppTheme.sidebar,
         border: Border(
           left: BorderSide(color: AppTheme.hairline),
         ),
@@ -904,7 +904,7 @@ class _LyricsSideState extends State<_LyricsSide> {
                     constraints:
                         const BoxConstraints(minWidth: 28, minHeight: 28),
                     icon: Icon(
-                      Icons.save_alt_rounded,
+                      AppIcons.save,
                       size: 17,
                       color: Colors.white.withValues(alpha: 0.80),
                     ),
@@ -1009,7 +1009,7 @@ class _LyricsSideState extends State<_LyricsSide> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.lyrics_outlined,
+                AppIcons.lyrics,
                 size: 36,
                 color: tint.dim,
               ),

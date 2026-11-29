@@ -126,10 +126,10 @@ void main() {
       ),
     );
 
-    expect(find.byIcon(Icons.star_outline_rounded), findsOneWidget);
+    expect(find.byIcon(AppIcons.star), findsOneWidget);
     expect(find.byIcon(Icons.star_rounded), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.star_outline_rounded));
+    await tester.tap(find.byIcon(AppIcons.star));
     await tester.pump();
     expect(toggled, 1);
   });

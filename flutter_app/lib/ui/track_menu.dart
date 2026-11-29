@@ -34,9 +34,9 @@ class StarFavoriteButton extends StatelessWidget {
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
       icon: Icon(
-        isFavorite ? Icons.star_rounded : Icons.star_outline_rounded,
+        isFavorite ? Icons.star_rounded : AppIcons.star,
         size: size,
-        color: isFavorite ? AppColors.accent : AppColors.textMuted,
+        color: isFavorite ? AppTheme.accent500 : AppTheme.zinc500,
       ),
       onPressed: onPressed,
     );
@@ -67,7 +67,7 @@ class _HoverLinkTextState extends State<HoverLinkText> {
   @override
   Widget build(BuildContext context) {
     final baseStyle = widget.style ??
-        const TextStyle(fontSize: 13, color: AppColors.textSecondary);
+        const TextStyle(fontSize: 13, color: AppTheme.zinc400);
     if (widget.onTap == null) {
       return Text(
         widget.text,
@@ -90,7 +90,7 @@ class _HoverLinkTextState extends State<HoverLinkText> {
           style: baseStyle.copyWith(
             decoration:
                 _hovered ? TextDecoration.underline : TextDecoration.none,
-            color: _hovered ? AppColors.textPrimary : baseStyle.color,
+            color: _hovered ? AppTheme.zinc100 : baseStyle.color,
           ),
         ),
       ),
@@ -138,10 +138,10 @@ class TrackMenu {
         context: context,
         useRootNavigator: true,
         position: position,
-        color: AppColors.surface,
+        color: AppTheme.zinc900,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
-          side: const BorderSide(color: AppColors.border),
+          side: const BorderSide(color: AppTheme.zinc800),
         ),
         items: [
           PopupMenuItem<String>(
@@ -151,7 +151,7 @@ class TrackMenu {
           PopupMenuItem<String>(
             value: 'play_next',
             child: _MenuRow(
-                icon: Icons.playlist_play_rounded, label: t('Play Next')),
+                icon: AppIcons.playlistPlay, label: t('Play Next')),
           ),
           PopupMenuItem<String>(
             value: 'enqueue',
@@ -183,7 +183,7 @@ class TrackMenu {
           PopupMenuItem<String>(
             value: 'edit_tags',
             child: _MenuRow(
-              icon: Icons.sell_outlined,
+              icon: AppIcons.tag,
               label: t('Edit Tags...'),
             ),
           ),
@@ -380,7 +380,7 @@ class TrackMenu {
                 item(
                   sheetCtx: sheetCtx,
                   value: 'play_next',
-                  icon: Icons.playlist_play_rounded,
+                  icon: AppIcons.playlistPlay,
                   label: t('Play Next'),
                 ),
                 item(
@@ -415,7 +415,7 @@ class TrackMenu {
                 item(
                   sheetCtx: sheetCtx,
                   value: 'edit_tags',
-                  icon: Icons.sell_outlined,
+                  icon: AppIcons.tag,
                   label: t('Edit Tags...'),
                 ),
                 item(
@@ -475,9 +475,9 @@ class TrackMoreButton extends StatelessWidget {
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
       icon: const Icon(
-        Icons.more_horiz_rounded,
+        AppIcons.more,
         size: 18,
-        color: AppColors.textMuted,
+        color: AppTheme.zinc500,
       ),
       onPressed: () {
         final box = context.findRenderObject() as RenderBox?;
@@ -517,14 +517,14 @@ class _MenuRow extends StatelessWidget {
         Icon(
           icon,
           size: 17,
-          color: accent ? AppColors.accent : AppColors.textSecondary,
+          color: accent ? AppTheme.accent500 : AppTheme.zinc400,
         ),
         const SizedBox(width: 10),
         Text(
           label,
           style: TextStyle(
             fontSize: 13,
-            color: accent ? AppColors.accent : AppColors.textPrimary,
+            color: accent ? AppTheme.accent500 : AppTheme.zinc100,
           ),
         ),
       ],
@@ -543,10 +543,10 @@ Future<String?> showTextPromptDialog({
   final result = await showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: const BorderSide(color: AppTheme.zinc800),
       ),
       title: Text(title, style: const TextStyle(fontSize: 16)),
       content: SizedBox(
@@ -576,8 +576,8 @@ Future<String?> showTextPromptDialog({
             }
           },
           style: FilledButton.styleFrom(
-            backgroundColor: AppColors.accent,
-            foregroundColor: AppColors.canvas,
+            backgroundColor: AppTheme.accent500,
+            foregroundColor: AppTheme.zinc950,
           ),
           child: Text(confirmLabel),
         ),
@@ -597,10 +597,10 @@ Future<void> showAddToPlaylistDialog({
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: const BorderSide(color: AppTheme.zinc800),
       ),
       title: Text(t('Add to Playlist'), style: const TextStyle(fontSize: 16)),
       content: SizedBox(
@@ -626,10 +626,10 @@ Future<void> showAddToPlaylistDialog({
                 }
               },
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.accent,
-                side: const BorderSide(color: AppColors.border),
+                foregroundColor: AppTheme.accent500,
+                side: const BorderSide(color: AppTheme.zinc800),
               ),
-              icon: const Icon(Icons.add_rounded, size: 18),
+              icon: const Icon(AppIcons.plus, size: 18),
               label: Text(t('Create New Playlist')),
             ),
             const SizedBox(height: 10),
@@ -640,7 +640,7 @@ Future<void> showAddToPlaylistDialog({
                   t('No playlists yet.'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    color: AppColors.textSecondary,
+                    color: AppTheme.zinc400,
                     fontSize: 13,
                   ),
                 ),
@@ -659,9 +659,9 @@ Future<void> showAddToPlaylistDialog({
                         borderRadius: BorderRadius.circular(8),
                       ),
                       leading: const Icon(
-                        Icons.queue_music_rounded,
+                        AppIcons.queue,
                         size: 18,
-                        color: AppColors.textSecondary,
+                        color: AppTheme.zinc400,
                       ),
                       title: Text(
                         pl.name,
@@ -672,7 +672,7 @@ Future<void> showAddToPlaylistDialog({
                         t('{n} tracks', {'n': pl.trackCount}),
                         style: const TextStyle(
                           fontSize: 12,
-                          color: AppColors.textMuted,
+                          color: AppTheme.zinc500,
                         ),
                       ),
                       onTap: () async {

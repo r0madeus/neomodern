@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 
 Future<bool?> showMetadataMatchDialog({
@@ -156,10 +157,10 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
             : null;
 
     return Dialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.border),
+        side: const BorderSide(color: AppTheme.zinc800),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 820, maxHeight: 640),
@@ -171,9 +172,9 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
               Row(
                 children: [
                   const Icon(
-                    Icons.manage_search_rounded,
+                    AppIcons.search,
                     size: 20,
-                    color: AppColors.accent,
+                    color: AppTheme.accent500,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -185,7 +186,7 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
                           style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
+                            color: AppTheme.zinc100,
                           ),
                         ),
                         Text(
@@ -194,7 +195,7 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 12,
-                            color: AppColors.textSecondary,
+                            color: AppTheme.zinc400,
                           ),
                         ),
                       ],
@@ -206,16 +207,16 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
                       child: OutlinedButton.icon(
                         onPressed: busy ? null : _undoLast,
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.textPrimary,
-                          side: const BorderSide(color: AppColors.border),
+                          foregroundColor: AppTheme.zinc100,
+                          side: const BorderSide(color: AppTheme.zinc800),
                         ),
-                        icon: const Icon(Icons.undo_rounded, size: 16),
+                        icon: const Icon(AppIcons.undo, size: 16),
                         label: Text(t('Undo Last Batch')),
                       ),
                     ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const Icon(AppIcons.close, size: 18),
                     onPressed: busy ? null : () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -228,15 +229,15 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.danger.withAlpha(32),
+                    color: AppTheme.danger.withAlpha(32),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.danger.withAlpha(90)),
+                    border: Border.all(color: AppTheme.danger.withAlpha(90)),
                   ),
                   child: Text(
                     _error!,
                     style: const TextStyle(
                       fontSize: 12.5,
-                      color: AppColors.danger,
+                      color: AppTheme.danger,
                     ),
                   ),
                 ),
@@ -253,7 +254,7 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
                             Text(
                               t('Searching MusicBrainz...'),
                               style: const TextStyle(
-                                color: AppColors.textSecondary,
+                                color: AppTheme.zinc400,
                                 fontSize: 13,
                               ),
                             ),
@@ -265,7 +266,7 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
                             child: Text(
                               t('No matching releases found on MusicBrainz.'),
                               style: const TextStyle(
-                                color: AppColors.textSecondary,
+                                color: AppTheme.zinc400,
                               ),
                             ),
                           )
@@ -282,7 +283,7 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
                                       style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
-                                        color: AppColors.textSecondary,
+                                        color: AppTheme.zinc400,
                                       ),
                                     ),
                                     const SizedBox(height: 8),
@@ -303,8 +304,8 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
 
                                           return Material(
                                             color: isSel
-                                                ? AppColors.accentMuted
-                                                : AppColors.canvas,
+                                                ? AppTheme.accentMuted
+                                                : AppTheme.zinc950,
                                             borderRadius:
                                                 BorderRadius.circular(8),
                                             child: InkWell(
@@ -324,8 +325,8 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
                                                       BorderRadius.circular(8),
                                                   border: Border.all(
                                                     color: isSel
-                                                        ? AppColors.accent
-                                                        : AppColors.border,
+                                                        ? AppTheme.accent500
+                                                        : AppTheme.zinc800,
                                                   ),
                                                 ),
                                                 child: Column(
@@ -406,7 +407,7 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
                                                       style: const TextStyle(
                                                         fontSize: 11,
                                                         color:
-                                                            AppColors.textMuted,
+                                                            AppTheme.zinc500,
                                                       ),
                                                     ),
                                                   ],
@@ -423,7 +424,7 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
                               const SizedBox(width: 16),
                               const VerticalDivider(
                                 width: 1,
-                                color: AppColors.border,
+                                color: AppTheme.zinc800,
                               ),
                               const SizedBox(width: 16),
                               if (selected != null)
@@ -436,7 +437,7 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
                           ),
               ),
               const SizedBox(height: 14),
-              const Divider(height: 1, color: AppColors.border),
+              const Divider(height: 1, color: AppTheme.zinc800),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -455,7 +456,7 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
                       t('Download cover art'),
                       style: const TextStyle(
                         fontSize: 13,
-                        color: AppColors.textPrimary,
+                        color: AppTheme.zinc100,
                       ),
                     ),
                   ),
@@ -468,8 +469,8 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
                   FilledButton(
                     onPressed: busy || selected == null ? null : _apply,
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: AppColors.canvas,
+                      backgroundColor: AppTheme.accent500,
+                      foregroundColor: AppTheme.zinc950,
                     ),
                     child: _applying
                         ? const SizedBox(
@@ -477,7 +478,7 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
                             height: 16,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: AppColors.canvas,
+                              color: AppTheme.zinc950,
                             ),
                           )
                         : Text(t('Confirm & Apply')),
@@ -506,14 +507,14 @@ class _CandidateDiffPane extends StatelessWidget {
           style: const TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
+            color: AppTheme.zinc400,
           ),
         ),
         const SizedBox(height: 8),
         if (candidate.albumFields.isEmpty)
           Text(
             t('No field changes'),
-            style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+            style: const TextStyle(fontSize: 12.5, color: AppTheme.zinc500),
           )
         else
           for (final d in candidate.albumFields) _FieldDiffRow(diff: d),
@@ -523,7 +524,7 @@ class _CandidateDiffPane extends StatelessWidget {
           style: const TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
+            color: AppTheme.zinc400,
           ),
         ),
         const SizedBox(height: 8),
@@ -532,9 +533,9 @@ class _CandidateDiffPane extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: AppColors.canvas,
+              color: AppTheme.zinc950,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppTheme.zinc800),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -549,7 +550,7 @@ class _CandidateDiffPane extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
+                          color: AppTheme.zinc100,
                         ),
                       ),
                     ),
@@ -558,7 +559,7 @@ class _CandidateDiffPane extends StatelessWidget {
                         t('Unmatched'),
                         style: const TextStyle(
                           fontSize: 11,
-                          color: AppColors.textMuted,
+                          color: AppTheme.zinc500,
                         ),
                       ),
                   ],
@@ -595,7 +596,7 @@ class _FieldDiffRow extends StatelessWidget {
               diff.field,
               style: const TextStyle(
                 fontSize: 11.5,
-                color: AppColors.textMuted,
+                color: AppTheme.zinc500,
               ),
             ),
           ),
@@ -604,16 +605,16 @@ class _FieldDiffRow extends StatelessWidget {
               oldStr,
               style: const TextStyle(
                 fontSize: 12,
-                color: AppColors.textSecondary,
+                color: AppTheme.zinc400,
               ),
             ),
           ),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 6),
             child: Icon(
-              Icons.arrow_forward_rounded,
+              AppIcons.arrowForward,
               size: 13,
-              color: AppColors.textMuted,
+              color: AppTheme.zinc500,
             ),
           ),
           Expanded(
@@ -622,7 +623,7 @@ class _FieldDiffRow extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: AppColors.accent,
+                color: AppTheme.accent500,
               ),
             ),
           ),

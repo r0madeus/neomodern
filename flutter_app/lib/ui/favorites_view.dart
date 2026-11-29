@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/selection_bar.dart';
 import 'package:neomodern/ui/track_menu.dart';
@@ -102,31 +103,21 @@ class _FavoritesViewState extends State<FavoritesView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             CollectionHeader(
-              tint: const CoverTint(
-                top: AppTheme.accent700,
-                surface: Color(0xFF312E81),
-                dim: AppTheme.accent200,
-              ),
+              tint: AppTheme.favoritesTint,
               label: t('PLAYLIST'),
               titleText: t('Favorites'),
               cover: Container(
                 width: 208,
                 height: 208,
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      AppTheme.accent400,
-                      Color(0xFF4F46E5),
-                    ],
-                  ),
+                decoration: BoxDecoration(
+                  gradient: AppTheme.favoritesGradient,
+                  border: Border.all(color: AppTheme.hairline),
                 ),
                 alignment: Alignment.center,
                 child: const Icon(
-                  Icons.star_rounded,
-                  size: 76,
-                  color: Colors.white,
+                  AppIcons.star,
+                  size: 68,
+                  color: AppTheme.editorialPaper,
                 ),
               ),
               meta: Text(
@@ -202,7 +193,7 @@ class _FavoritesViewState extends State<FavoritesView> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(
-                            Icons.star_outline_rounded,
+                            AppIcons.star,
                             size: 44,
                             color: AppTheme.zinc500,
                           ),

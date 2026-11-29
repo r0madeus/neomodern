@@ -1,10 +1,12 @@
 package io.github.r0madeus.neomodern.audio
 
+import android.app.PendingIntent
 import android.content.Intent
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import io.github.r0madeus.neomodern.MainActivity
 
 /**
  * Keeps playback alive in the background: Media3 promotes this service to a
@@ -15,7 +17,23 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        session = MediaSession.Builder(this, RemotePlayer(PlayerHolder.get(this))).build()
+        session = MediaSession.Builder(this, RemotePlayer(PlayerHolder.get(this)))
+            .setSessionActivity(buildSessionActivityPendingIntent())
+            .build()
+    }
+
+    private fun buildSessionActivityPendingIntent(): PendingIntent {
+        val launchIntent = Intent(this, MainActivity::class.java).apply {
+            action = ACTION_OPEN_NOW_PLAYING
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_OPEN_NOW_PLAYING, true)
+        }
+        return PendingIntent.getActivity(
+            this,
+            SESSION_ACTIVITY_REQUEST_CODE,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -33,6 +51,13 @@ class PlaybackService : MediaSessionService() {
         session?.release()
         session = null
         super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_OPEN_NOW_PLAYING =
+            "io.github.r0madeus.neomodern.ACTION_OPEN_NOW_PLAYING"
+        const val EXTRA_OPEN_NOW_PLAYING = "open_now_playing"
+        private const val SESSION_ACTIVITY_REQUEST_CODE = 4201
     }
 }
 

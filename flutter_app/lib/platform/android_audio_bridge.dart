@@ -152,6 +152,42 @@ class AndroidPlatformBridge {
     return channel.invokeMethod<String>('scanQrCode');
   }
 
+  static final StreamController<void> _openNowPlayingCtrl =
+      StreamController<void>.broadcast();
+  static bool _handlerInstalled = false;
+
+  static void _ensureMethodCallHandler() {
+    if (_handlerInstalled) return;
+    _handlerInstalled = true;
+    channel.setMethodCallHandler((call) async {
+      if (call.method == 'openNowPlaying') {
+        _openNowPlayingCtrl.add(null);
+      }
+    });
+  }
+
+  /// Emits whenever the user taps the Android media notification while the app
+  /// is already running.
+  static Stream<void> get onOpenNowPlaying {
+    _ensureMethodCallHandler();
+    return _openNowPlayingCtrl.stream;
+  }
+
+  /// Returns `true` if the Activity was cold-started from the Android media
+  /// notification and clears the pending flag.
+  static Future<bool> consumePendingOpenNowPlaying() async {
+    if (!isAndroid) return false;
+    _ensureMethodCallHandler();
+    try {
+      final pending = await channel.invokeMethod<bool>(
+        'consumePendingOpenNowPlaying',
+      );
+      return pending ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Hands a verified update APK in `<cacheDir>/updates` to Android's package
   /// installer. Returns `'launched'` when the installer activity started,
   /// `'permission_required'` if the user was sent to enable unknown-sources

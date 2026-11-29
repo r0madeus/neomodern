@@ -35,13 +35,19 @@ String _formatClock(int seconds) {
   return h > 0 ? '$h:$mm:$ss' : '$mm:$ss';
 }
 
+int _activeNowPlayingSheets = 0;
+
 /// Opens [NowPlayingSheet] with a `260ms` slide-up transition matching `NowPlaying.svelte`.
+///
+/// Re-entrant calls while the sheet is already mounted are ignored so tapping
+/// the Android media notification does not stack duplicate sheets.
 Future<void> showNowPlayingSheet(
   BuildContext context, {
   required PlayerController controller,
   ValueChanged<String>? onOpenArtist,
   ValueChanged<int>? onOpenAlbum,
 }) {
+  if (_activeNowPlayingSheets > 0) return Future<void>.value();
   return Navigator.of(context).push<void>(
     PageRouteBuilder<void>(
       opaque: false,
@@ -119,6 +125,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
   @override
   void initState() {
     super.initState();
+    _activeNowPlayingSheets++;
     _snapBackCtrl.addListener(() {
       if (!mounted) return;
       final t = Curves.easeOut.transform(_snapBackCtrl.value);
@@ -131,6 +138,7 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
 
   @override
   void dispose() {
+    if (_activeNowPlayingSheets > 0) _activeNowPlayingSheets--;
     _snapBackCtrl.dispose();
     _scrollCtrl.dispose();
     _pageController.dispose();

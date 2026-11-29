@@ -16,6 +16,7 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.github.r0madeus.neomodern.audio.AudioBridge
+import io.github.r0madeus.neomodern.audio.PlaybackService
 import java.io.File
 
 class MainActivity : FlutterActivity() {
@@ -26,6 +27,7 @@ class MainActivity : FlutterActivity() {
 
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingQrResult: MethodChannel.Result? = null
+    private var pendingOpenNowPlaying: Boolean = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -42,6 +44,36 @@ class MainActivity : FlutterActivity() {
         platformChannel = MethodChannel(messenger, PLATFORM_CHANNEL).apply {
             setMethodCallHandler(::onPlatformMethodCall)
         }
+
+        if (consumeOpenNowPlayingIntent(intent)) {
+            pendingOpenNowPlaying = true
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (consumeOpenNowPlayingIntent(intent)) {
+            val channel = platformChannel
+            if (channel != null) {
+                channel.invokeMethod("openNowPlaying", null)
+            } else {
+                pendingOpenNowPlaying = true
+            }
+        }
+    }
+
+    private fun consumeOpenNowPlayingIntent(intent: Intent?): Boolean {
+        if (intent == null) return false
+        val triggered = intent.action == PlaybackService.ACTION_OPEN_NOW_PLAYING ||
+            intent.getBooleanExtra(PlaybackService.EXTRA_OPEN_NOW_PLAYING, false)
+        if (triggered) {
+            intent.removeExtra(PlaybackService.EXTRA_OPEN_NOW_PLAYING)
+            if (intent.action == PlaybackService.ACTION_OPEN_NOW_PLAYING) {
+                intent.action = null
+            }
+        }
+        return triggered
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -58,6 +90,12 @@ class MainActivity : FlutterActivity() {
 
     private fun onPlatformMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "consumePendingOpenNowPlaying" -> {
+                val pending = pendingOpenNowPlaying
+                pendingOpenNowPlaying = false
+                result.success(pending)
+            }
+
             "checkAudioPermission" -> {
                 val hasAudio = hasAudioPermission()
                 if (hasAudio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&

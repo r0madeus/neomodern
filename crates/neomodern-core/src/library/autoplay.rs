@@ -49,6 +49,23 @@ pub fn pick(
     now: i64,
     random_seed: u64,
 ) -> Result<Vec<AutoTrack>> {
+    pick_with_artists(conn, profile, seeds, &[], exclude, n, now, random_seed)
+}
+
+/// Up to `n` songs that fit `seeds` (paths, most recent last) plus optional
+/// `artist_hints` (most recent last) for external/stream tracks not in the
+/// local library.
+#[allow(clippy::too_many_arguments)]
+pub fn pick_with_artists(
+    conn: &Connection,
+    profile: ProfileId,
+    seeds: &[String],
+    artist_hints: &[String],
+    exclude: &HashSet<String>,
+    n: usize,
+    now: i64,
+    random_seed: u64,
+) -> Result<Vec<AutoTrack>> {
     let all = candidates(conn, profile)?;
     if n == 0 || all.is_empty() {
         return Ok(Vec::new());
@@ -79,6 +96,14 @@ pub fn pick(
         }
         if let Some(a) = c.album_id {
             seed_albums.insert(a);
+        }
+    }
+    let hint_count = artist_hints.len();
+    for (i, hint) in artist_hints.iter().enumerate() {
+        let weight = if i + 1 == hint_count { 1.0 } else { 0.6 };
+        for part in split_artist_hint(hint) {
+            let e = seed_artists.entry(part).or_default();
+            *e = e.max(weight);
         }
     }
     let together = listened_together(conn, profile, &seed_artists, now)?;
@@ -154,6 +179,28 @@ pub fn pick(
         }
     }
     Ok(out)
+}
+
+/// Splits a raw external artist string into normalized lowercase artist names.
+fn split_artist_hint(raw: &str) -> Vec<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    let lower = trimmed.to_lowercase();
+    out.push(lower.clone());
+    for part in lower.split([',', ';', '&', '/']) {
+        let p = part
+            .trim()
+            .trim_start_matches("feat.")
+            .trim_start_matches("ft.")
+            .trim();
+        if !p.is_empty() && !out.iter().any(|existing| existing == p) {
+            out.push(p.to_owned());
+        }
+    }
+    out
 }
 
 /// A number in [0, 1) from a splitmix64 step.

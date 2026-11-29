@@ -9,10 +9,12 @@ class NeoModernLogo extends StatelessWidget {
     super.key,
     this.size = 20,
     this.color = Colors.white,
+    this.accentColor,
   });
 
   final double size;
   final Color color;
+  final Color? accentColor;
 
   @override
   Widget build(BuildContext context) {
@@ -20,21 +22,28 @@ class NeoModernLogo extends StatelessWidget {
       width: size,
       height: size,
       child: CustomPaint(
-        painter: _NeoModernLogoPainter(color: color),
+        painter: _NeoModernLogoPainter(
+          color: color,
+          accentColor: accentColor ?? color,
+        ),
       ),
     );
   }
 }
 
 class _NeoModernLogoPainter extends CustomPainter {
-  const _NeoModernLogoPainter({required this.color});
+  const _NeoModernLogoPainter({
+    required this.color,
+    required this.accentColor,
+  });
 
   final Color color;
+  final Color accentColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     final scale = math.min(size.width, size.height) / 40.0;
-    final paint = Paint()
+    final archPaint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 7.5 * scale
@@ -44,7 +53,7 @@ class _NeoModernLogoPainter extends CustomPainter {
 
     Offset p(double x, double y) => Offset((x - 12.0) * scale, (y - 12.0) * scale);
 
-    final path = Path()
+    final archPath = Path()
       ..moveTo(p(18, 49).dx, p(18, 49).dy)
       ..lineTo(p(18, 30).dx, p(18, 30).dy)
       ..arcTo(
@@ -53,15 +62,20 @@ class _NeoModernLogoPainter extends CustomPainter {
         math.pi,
         false,
       )
-      ..lineTo(p(46, 49).dx, p(46, 49).dy)
-      ..moveTo(p(32, 33).dx, p(32, 33).dy)
-      ..lineTo(p(32, 46).dx, p(32, 46).dy);
+      ..lineTo(p(46, 49).dx, p(46, 49).dy);
+    canvas.drawPath(archPath, archPaint);
 
-    canvas.drawPath(path, paint);
+    final needlePaint = Paint()
+      ..color = accentColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 7.5 * scale
+      ..strokeCap = StrokeCap.round
+      ..isAntiAlias = true;
+    canvas.drawLine(p(32, 33), p(32, 46), needlePaint);
   }
 
   @override
   bool shouldRepaint(covariant _NeoModernLogoPainter oldDelegate) {
-    return oldDelegate.color != color;
+    return oldDelegate.color != color || oldDelegate.accentColor != accentColor;
   }
 }

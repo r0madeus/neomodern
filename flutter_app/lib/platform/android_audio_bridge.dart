@@ -188,6 +188,27 @@ class AndroidPlatformBridge {
     }
   }
 
+  /// Returns the currently active Android launcher icon id (`'default'`,
+  /// `'paper'`, `'sage'`, `'terracotta'`, or `'mono'`).
+  static Future<String> getAppIcon() async {
+    if (!isAndroid) return 'default';
+    try {
+      final icon = await channel.invokeMethod<String>('getAppIcon');
+      return icon ?? 'default';
+    } catch (_) {
+      return 'default';
+    }
+  }
+
+  /// Switches the Android launcher icon via `activity-alias`.
+  static Future<bool> setAppIcon(String icon) async {
+    if (!isAndroid) return false;
+    final ok = await channel.invokeMethod<bool>('setAppIcon', <String, Object?>{
+      'icon': icon,
+    });
+    return ok ?? false;
+  }
+
   /// Hands a verified update APK in `<cacheDir>/updates` to Android's package
   /// installer. Returns `'launched'` when the installer activity started,
   /// `'permission_required'` if the user was sent to enable unknown-sources

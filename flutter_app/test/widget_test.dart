@@ -1181,24 +1181,60 @@ void main() {
     expect(find.text('Auto-install'), findsNothing);
     expect(find.text('Installing...'), findsNothing);
 
+    await tester.tap(find.text('Library'));
+    await tester.pumpAndSettle();
+    final verticalScrollable = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
     await tester.scrollUntilVisible(
       find.text('Browse...'),
       300,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: verticalScrollable,
     );
     expect(find.text('Browse...'), findsOneWidget);
     expect(find.text('Auto-install'), findsNothing);
 
-    await tester.scrollUntilVisible(
-      find.text('Detected on this system: yt-dlp / ffmpeg'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.tap(find.text('Modules'));
+    await tester.pumpAndSettle();
     expect(
       find.text('Detected on this system: yt-dlp / ffmpeg'),
       findsOneWidget,
     );
     expect(find.text('Add detected tools'), findsOneWidget);
+  });
+
+  testWidgets(
+      'SettingsView supports showTitle: false and animated category switches',
+      (WidgetTester tester) async {
+    final ctrl = PlayerController();
+    addTearDown(ctrl.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: SettingsView(controller: ctrl, showTitle: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Settings'), findsNothing);
+    expect(find.text('General'), findsOneWidget);
+    expect(find.text('Audio'), findsOneWidget);
+
+    await tester.tap(find.text('Audio'));
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.pumpAndSettle();
+    expect(find.text('Playback'), findsOneWidget);
+
+    await tester.tap(find.text('General'));
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.pumpAndSettle();
+    expect(find.text('Language'), findsWidgets);
   });
 
   testWidgets(

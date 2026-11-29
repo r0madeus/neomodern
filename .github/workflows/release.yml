@@ -522,11 +522,75 @@ jobs:
     needs: [prepare, windows, linux, android]
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
       - name: Download all release artifacts
         uses: actions/download-artifact@v4
         with:
           path: ${{ runner.temp }}/release-assets
           merge-multiple: true
+
+      - name: Generate NMD1 delta patches from previous release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          assets_dir="$RUNNER_TEMP/release-assets"
+          prev_dir="$RUNNER_TEMP/prev-release"
+          rm -rf "$prev_dir"
+          mkdir -p "$prev_dir"
+
+          prev_tag="$(gh release list --exclude-drafts --exclude-pre-releases --limit 5 --json tagName --jq ".[] | select(.tagName != \"$TAG\") | .tagName" | head -n 1 || true)"
+          if [ -z "$prev_tag" ]; then
+            echo "No previous release found; skipping delta patch generation."
+            exit 0
+          fi
+          prev_ver="${prev_tag#v}"
+          echo "Generating delta patches from $prev_tag ($prev_ver) -> $TAG ($VERSION)"
+
+          make_patch() {
+            local prev_name="$1"
+            local new_name="$2"
+            local patch_name="$3"
+            local new_path="$assets_dir/$new_name"
+            if [ ! -f "$new_path" ]; then
+              return 0
+            fi
+            if ! gh release download "$prev_tag" --pattern "$prev_name" --dir "$prev_dir" 2>/dev/null; then
+              echo "Previous asset $prev_name not found in $prev_tag; skipping."
+              return 0
+            fi
+            local old_path="$prev_dir/$prev_name"
+            local patch_path="$assets_dir/$patch_name"
+            python3 scripts/make-delta.py "$old_path" "$new_path" "$patch_path"
+            local new_sz patch_sz
+            new_sz="$(stat -c%s "$new_path")"
+            patch_sz="$(stat -c%s "$patch_path")"
+            if [ $((patch_sz * 100)) -ge $((new_sz * 75)) ]; then
+              echo "Delta $patch_name ($patch_sz B) >= 75% of full ($new_sz B); discarding."
+              rm -f "$patch_path"
+            else
+              (cd "$assets_dir" && sha256sum "$patch_name" >> SHA256SUMS-delta.txt)
+            fi
+          }
+
+          make_patch \
+            "NeoModern-${prev_ver}-android-arm64.apk" \
+            "NeoModern-${VERSION}-android-arm64.apk" \
+            "NeoModern-${VERSION}-android-arm64.from-${prev_ver}.nmd1"
+
+          make_patch \
+            "NeoModern-${prev_ver}-linux-x86_64.AppImage" \
+            "NeoModern-${VERSION}-linux-x86_64.AppImage" \
+            "NeoModern-${VERSION}-linux-x86_64.from-${prev_ver}.nmd1"
+
+          make_patch \
+            "NeoModern_${prev_ver}_x64-setup.exe" \
+            "NeoModern_${VERSION}_x64-setup.exe" \
+            "NeoModern_${VERSION}_x64-setup.from-${prev_ver}.nmd1"
 
       - name: Combine and verify checksums
         run: |

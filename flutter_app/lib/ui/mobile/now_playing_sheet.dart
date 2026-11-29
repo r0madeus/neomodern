@@ -1199,7 +1199,7 @@ class _BelowFoldLyricsCardState extends State<_BelowFoldLyricsCard> {
                   if (hasLyrics) ...[
                     const SizedBox(width: 8),
                     _DarkCircleButton(
-                      icon: Icons.open_in_full_rounded,
+                      icon: AppIcons.expand,
                       tooltip: 'Expand Lyrics',
                       onPressed: widget.onExpand,
                     ),
@@ -2300,7 +2300,7 @@ class _QueueSheetState extends State<QueueSheet> {
                                     if (_editing) ...[
                                       IconButton(
                                         icon: const Icon(
-                                          Icons.remove_circle_outline_rounded,
+                                          AppIcons.removeCircle,
                                           size: 22,
                                           color: AppTheme.danger,
                                         ),

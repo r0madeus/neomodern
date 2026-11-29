@@ -71,7 +71,7 @@ class _TintedBackdropState extends State<TintedBackdrop> {
 
     final base = widget.baseColor ??
         (Theme.of(context).brightness == Brightness.dark
-            ? AppColors.canvas
+            ? AppTheme.zinc950
             : Theme.of(context).scaffoldBackgroundColor);
     final tint = widget.tintColor;
     final effectiveTint = tint != null

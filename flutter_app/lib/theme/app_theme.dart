@@ -174,7 +174,27 @@ class AppTheme {
   static const Color zinc900 = Color(0xFF17171A);
   static const Color zinc950 = Color(0xFF101012);
 
+  static const Color sidebar = Color(0xFF131315);
+  static const Color accentMuted = Color(0x24A3C4A8);
   static const Color danger = Color(0xFFD96B70);
+
+  /// Shared K30 Editorial Catalog sage-mineral gradient for Favorites artwork
+  /// tiles across desktop sidebar, detail header, and mobile views.
+  static const LinearGradient favoritesGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      accent600,
+      accent800,
+    ],
+  );
+
+  /// Shared cover tint for Favorites views.
+  static const CoverTint favoritesTint = CoverTint(
+    top: accent700,
+    surface: accent900,
+    dim: accent200,
+  );
 
   /// Editorial serif style for display titles, section headers, and active lyrics.
   static TextStyle displayStyle({

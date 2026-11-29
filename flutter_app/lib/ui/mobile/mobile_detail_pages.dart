@@ -579,6 +579,8 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
     }
   }
 
+  String? _autoEnrichedArtist;
+
   Future<void> _load() async {
     try {
       final d = await widget.controller.fetchArtistDetail(widget.artistName);
@@ -587,6 +589,12 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
           _detail = d;
           _loading = false;
         });
+        if (d != null &&
+            d.fetchedAt == null &&
+            _autoEnrichedArtist != d.name) {
+          _autoEnrichedArtist = d.name;
+          unawaited(_enrichArtist());
+        }
       }
     } catch (_) {
       if (mounted) setState(() => _loading = false);

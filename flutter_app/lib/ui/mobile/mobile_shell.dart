@@ -322,6 +322,7 @@ class _MobileShellState extends State<MobileShell> {
           controller: ctrl,
           hasPermissionBanner: !_hasAudioPermission,
           onOpenAlbum: _openAlbum,
+          onOpenArtist: _openArtist,
           onOpenPlaylist: _openPlaylist,
           onOpenMix: _openMix,
           onOpenFavorites: _openFavorites,
@@ -676,6 +677,7 @@ class _HomeTab extends StatefulWidget {
     required this.controller,
     required this.hasPermissionBanner,
     required this.onOpenAlbum,
+    required this.onOpenArtist,
     required this.onOpenPlaylist,
     required this.onOpenMix,
     required this.onOpenFavorites,
@@ -688,6 +690,7 @@ class _HomeTab extends StatefulWidget {
   final PlayerController controller;
   final bool hasPermissionBanner;
   final ValueChanged<PlatformInt64> onOpenAlbum;
+  final ValueChanged<String> onOpenArtist;
   final ValueChanged<PlatformInt64> onOpenPlaylist;
   final ValueChanged<String> onOpenMix;
   final VoidCallback onOpenFavorites;
@@ -1123,6 +1126,7 @@ class _HomeTabState extends State<_HomeTab> {
                       controller: ctrl,
                       track: ctrl.favoriteTracks[i],
                       onTap: () => ctrl.playFavorites(i),
+                      onOpenArtist: widget.onOpenArtist,
                       onOpenAlbum: widget.onOpenAlbum,
                     ),
                   const SizedBox(height: 16),

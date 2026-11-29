@@ -330,11 +330,13 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
   bool _shuffleHovered = false;
   bool _enriching = false;
   bool _bioExpanded = false;
+  String? _autoEnrichedArtist;
 
   @override
   void initState() {
     super.initState();
     _detail = widget.detail;
+    _maybeAutoEnrich();
   }
 
   @override
@@ -345,8 +347,16 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
       if (widget.detail.name != oldWidget.detail.name) {
         _enriching = false;
         _bioExpanded = false;
+        _maybeAutoEnrich();
       }
     }
+  }
+
+  void _maybeAutoEnrich() {
+    if (_detail.fetchedAt != null) return;
+    if (_autoEnrichedArtist == _detail.name) return;
+    _autoEnrichedArtist = _detail.name;
+    unawaited(_enrichArtist());
   }
 
   double _titleFontSize(String name) {

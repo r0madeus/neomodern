@@ -561,6 +561,29 @@ class PlayerController extends ChangeNotifier {
     );
   }
 
+  /// Resolves the library `albumId` for a queue/playing [UiTrackInfo],
+  /// checking in-memory caches first and falling back to a quick title query.
+  Future<PlatformInt64?> resolveAlbumIdForTrack(UiTrackInfo item) async {
+    if (_currentTrackRowPath == item.path && _currentTrackRow?.albumId != null) {
+      return _currentTrackRow!.albumId;
+    }
+    for (final row in _trackCache.values) {
+      if (row.path == item.path) return row.albumId;
+    }
+    for (final row in _favoriteTracks) {
+      if (row.path == item.path) return row.albumId;
+    }
+    final title = item.title.trim();
+    if (title.isEmpty || !_initialized) return null;
+    try {
+      final rows = await libraryTracksPage(offset: 0, limit: 25, search: title);
+      for (final row in rows) {
+        if (row.path == item.path) return row.albumId;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   void clearError() {
     _lastError = null;
     notifyListeners();

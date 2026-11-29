@@ -848,4 +848,66 @@ void main() {
     expect(find.byType(MobileGenrePage), findsNothing);
     expect(find.byType(MiniPlayer), findsOneWidget);
   });
+
+  testWidgets(
+      'MobileShell opens NowPlayingSheet on Android media notification tap without stacking',
+      (WidgetTester tester) async {
+    AndroidPlatformBridge.debugIsAndroidOverride = true;
+    addTearDown(() => AndroidPlatformBridge.debugIsAndroidOverride = null);
+
+    var pendingOpen = true;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(AndroidPlatformBridge.channel, (call) async {
+      switch (call.method) {
+        case 'checkAudioPermission':
+          return true;
+        case 'consumePendingOpenNowPlaying':
+          final result = pendingOpen;
+          pendingOpen = false;
+          return result;
+        default:
+          return null;
+      }
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(AndroidPlatformBridge.channel, null);
+    });
+
+    final ctrl = _FakePlayerController(
+      initialSnapshot: _playingSnapshot(
+        title: 'Robot Rock',
+        artist: 'Daft Punk',
+      ),
+    );
+    addTearDown(ctrl.dispose);
+
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: MobileShell(controller: ctrl),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Cold-start launch from media notification opens NowPlayingSheet once
+    expect(find.byType(NowPlayingSheet), findsOneWidget);
+
+    // Duplicate notification tap while open must not stack another sheet
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+      AndroidPlatformBridge.channel.name,
+      const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('openNowPlaying'),
+      ),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(NowPlayingSheet), findsOneWidget);
+  });
 }

@@ -393,6 +393,7 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
       if (p.startsWith('http://') || p.startsWith('https://')) {
         return Image.network(
           p,
+          cacheWidth: 960,
           fit: BoxFit.cover,
           errorBuilder: (_, _, _) => TintedBackdrop.gradient(
             gradient: LinearGradient(
@@ -1191,6 +1192,7 @@ class _OnlineAlbumCover extends StatelessWidget {
           url,
           width: size,
           height: size,
+          cacheWidth: (size * 2).round(),
           fit: BoxFit.cover,
           errorBuilder: (_, _, _) => _placeholder(),
         ),

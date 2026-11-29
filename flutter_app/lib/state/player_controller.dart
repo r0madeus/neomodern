@@ -472,8 +472,23 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  bool _appInForeground = true;
+
+  /// Pauses the 100ms seekbar interpolation timer and throttles Android
+  /// position events while the app is backgrounded to save battery.
+  void setAppInForeground(bool inForeground) {
+    if (_appInForeground == inForeground) return;
+    _appInForeground = inForeground;
+    unawaited(AndroidAudioBridge.instance.setForeground(inForeground));
+    if (!inForeground) {
+      _stopInterpTimer();
+    } else if (_snapshot.status == 'playing') {
+      _startInterpTimer();
+    }
+  }
+
   void _startInterpTimer() {
-    if (_interpTimer != null) return;
+    if (!_appInForeground || _interpTimer != null) return;
     _interpTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (_seeking || _snapshot.status != 'playing') return;
       final elapsed =

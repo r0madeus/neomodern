@@ -469,7 +469,7 @@ async fn download_verified_file(
     url: &str,
     dest: &Path,
     expected_sha256: &str,
-    gate: &dyn Fn() -> Result<(), String>,
+    gate: &(dyn Fn() -> Result<(), String> + Sync),
     progress: &(dyn Fn(DownloadProgress) + Sync),
 ) -> Result<(), String> {
     let mut resp = http

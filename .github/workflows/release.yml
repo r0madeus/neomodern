@@ -265,9 +265,10 @@ jobs:
           Type=Application
           Name=Neomodern
           Comment=Modern music player
-          Exec=neomodern
+          Exec=neomodern %U
           Icon=neomodern
           Categories=AudioVideo;Audio;Player;Music;
+          MimeType=audio/mpeg;audio/flac;audio/ogg;audio/wav;audio/x-wav;audio/mp4;audio/aac;audio/opus;audio/x-m4a;audio/x-vorbis+ogg;
           Terminal=false
           StartupWMClass=io.github.r0madeus.neomodern
           EOF

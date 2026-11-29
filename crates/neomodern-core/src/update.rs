@@ -97,6 +97,57 @@ impl PlatformTarget {
             Self::AndroidArm64 => "This release has no APK for this phone.",
         }
     }
+
+    fn delta_asset_name(self, artifact_name: &str, current_version: &str) -> Option<String> {
+        let cur = current_version.trim().trim_start_matches('v');
+        if cur.is_empty() {
+            return None;
+        }
+        let stem = match self {
+            Self::WindowsX64 => artifact_name.strip_suffix(".exe")?,
+            Self::LinuxAppImage => artifact_name.strip_suffix(".AppImage")?,
+            Self::AndroidArm64 => artifact_name.strip_suffix(".apk")?,
+        };
+        Some(format!("{stem}.from-{cur}.nmd1"))
+    }
+
+    fn find_base_package(self, current_version: &str, updates_dir: &Path) -> Option<PathBuf> {
+        if let Some(override_path) = std::env::var_os("NEOMODERN_BASE_PACKAGE") {
+            let p = PathBuf::from(override_path);
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+        match self {
+            Self::LinuxAppImage => {
+                let p = PathBuf::from(std::env::var_os("APPIMAGE")?);
+                p.is_file().then_some(p)
+            }
+            Self::AndroidArm64 => find_installed_android_apk(),
+            Self::WindowsX64 => {
+                let cur = current_version.trim().trim_start_matches('v');
+                let cached = updates_dir.join(format!("NeoModern_{cur}_x64-setup.exe"));
+                cached.is_file().then_some(cached)
+            }
+        }
+    }
+}
+
+/// Discovers the running app's installed `base.apk` path on Android by reading
+/// `/proc/self/maps`. Returns `None` on non-Android or if unreadable.
+fn find_installed_android_apk() -> Option<PathBuf> {
+    let maps = std::fs::read_to_string("/proc/self/maps").ok()?;
+    for line in maps.lines() {
+        let path_start = line.find('/')?;
+        let path = line[path_start..].trim();
+        if path.ends_with("/base.apk") && path.contains("neomodern") {
+            let p = PathBuf::from(path);
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+    }
+    None
 }
 
 #[derive(Deserialize)]
@@ -337,39 +388,66 @@ async fn download_for_target_at(
         .ok_or("Invalid release asset filename.")?;
     let target_path = dir.join(safe_name);
     let partial_path = dir.join(format!("{safe_name}.part"));
-    let result = async {
-        gate()?;
-        let mut resp = http
-            .get(&artifact.browser_download_url)
-            .send()
-            .await
-            .and_then(reqwest::Response::error_for_status)
-            .map_err(|e| e.to_string())?;
-        let total = resp.content_length();
-        let mut file = std::fs::File::create(&partial_path).map_err(|e| e.to_string())?;
-        let mut hasher = Sha256::new();
-        let mut received = 0u64;
-        let mut last = std::time::Instant::now();
-        while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+
+    // Try verified NMD1 delta patch first when we have the installed base file
+    // and the release provides a matching `.from-<current>.nmd1` asset.
+    if let (Some(base_path), Some(delta_name)) = (
+        target.find_base_package(current, dir),
+        target.delta_asset_name(&artifact.name, current),
+    ) && let Some(delta_asset) = release.assets.iter().find(|a| {
+        a.name == delta_name && a.browser_download_url.starts_with(allowed_download_prefix)
+    }) && let Some(delta_expected) = checksum_for(&list, &delta_asset.name)
+    {
+        let patch_path = dir.join(format!("{safe_name}.nmd1.part"));
+        let delta_res = async {
             gate()?;
-            std::io::Write::write_all(&mut file, &chunk).map_err(|e| e.to_string())?;
-            hasher.update(&chunk);
-            received += chunk.len() as u64;
-            if last.elapsed() >= Duration::from_millis(250) {
-                last = std::time::Instant::now();
-                progress(DownloadProgress { received, total });
+            download_verified_file(
+                &http,
+                &delta_asset.browser_download_url,
+                &patch_path,
+                &delta_expected,
+                &gate,
+                progress,
+            )
+            .await?;
+            let actual = apply_delta(&base_path, &patch_path, &partial_path)?;
+            if actual != expected {
+                return Err("Reconstructed update checksum mismatch.".to_owned());
+            }
+            #[cfg(unix)]
+            if target == PlatformTarget::LinuxAppImage {
+                use std::os::unix::fs::PermissionsExt;
+                let perms = std::fs::Permissions::from_mode(0o755);
+                std::fs::set_permissions(&partial_path, perms).map_err(|e| e.to_string())?;
+            }
+            std::fs::rename(&partial_path, &target_path).map_err(|e| e.to_string())?;
+            Ok::<PathBuf, String>(target_path.clone())
+        }
+        .await;
+        let _ = std::fs::remove_file(&patch_path);
+        match delta_res {
+            Ok(path) => {
+                log::info!("Applied delta update {} successfully", delta_asset.name);
+                return Ok(path);
+            }
+            Err(err) => {
+                log::warn!("Delta update failed ({err}); falling back to full download");
+                let _ = std::fs::remove_file(&partial_path);
             }
         }
-        progress(DownloadProgress { received, total });
-        drop(file);
-        let actual: String = hasher
-            .finalize()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
-        if actual != expected {
-            return Err("The download is damaged (checksum mismatch). Try again.".to_owned());
-        }
+    }
+
+    let result = async {
+        gate()?;
+        download_verified_file(
+            &http,
+            &artifact.browser_download_url,
+            &partial_path,
+            &expected,
+            &gate,
+            progress,
+        )
+        .await?;
         #[cfg(unix)]
         if target == PlatformTarget::LinuxAppImage {
             use std::os::unix::fs::PermissionsExt;
@@ -384,6 +462,156 @@ async fn download_for_target_at(
         let _ = std::fs::remove_file(&partial_path);
     }
     result
+}
+
+async fn download_verified_file(
+    http: &reqwest::Client,
+    url: &str,
+    dest: &Path,
+    expected_sha256: &str,
+    gate: &dyn Fn() -> Result<(), String>,
+    progress: &(dyn Fn(DownloadProgress) + Sync),
+) -> Result<(), String> {
+    let mut resp = http
+        .get(url)
+        .send()
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(|e| e.to_string())?;
+    let total = resp.content_length();
+    let mut file = std::fs::File::create(dest).map_err(|e| e.to_string())?;
+    let mut hasher = Sha256::new();
+    let mut received = 0u64;
+    let mut last = std::time::Instant::now();
+    while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+        gate()?;
+        std::io::Write::write_all(&mut file, &chunk).map_err(|e| e.to_string())?;
+        hasher.update(&chunk);
+        received += chunk.len() as u64;
+        if last.elapsed() >= Duration::from_millis(250) {
+            last = std::time::Instant::now();
+            progress(DownloadProgress { received, total });
+        }
+    }
+    progress(DownloadProgress { received, total });
+    drop(file);
+    let actual: String = hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    if actual != expected_sha256 {
+        return Err("The download is damaged (checksum mismatch). Try again.".to_owned());
+    }
+    Ok(())
+}
+
+/// Applies an `NMD1` delta patch (`scripts/make-delta.py`) to `base_path`,
+/// writing the reconstructed release artifact to `out_path` and returning its
+/// lowercase hex SHA-256.
+pub fn apply_delta(base_path: &Path, patch_path: &Path, out_path: &Path) -> Result<String, String> {
+    use std::io::{Read, Seek, SeekFrom, Write};
+
+    const MAGIC: &[u8; 4] = b"NMD1";
+    const OP_EOF: u8 = 0x00;
+    const OP_COPY: u8 = 0x01;
+    const OP_INSERT: u8 = 0x02;
+
+    let mut patch_file = std::fs::File::open(patch_path).map_err(|e| e.to_string())?;
+    let mut header = [0u8; 76];
+    patch_file
+        .read_exact(&mut header)
+        .map_err(|e| format!("Invalid delta header: {e}"))?;
+    if &header[0..4] != MAGIC {
+        return Err("Invalid delta magic.".to_owned());
+    }
+    let old_expected = &header[4..36];
+    let new_expected = &header[36..68];
+    let new_size = u64::from_le_bytes(header[68..76].try_into().unwrap());
+
+    // Verify base file SHA-256 before copying slices from it.
+    let mut base_file = std::fs::File::open(base_path).map_err(|e| e.to_string())?;
+    let mut base_hasher = Sha256::new();
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let n = base_file.read(&mut buf).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        base_hasher.update(&buf[..n]);
+    }
+    let base_actual = base_hasher.finalize();
+    if base_actual.as_slice() != old_expected {
+        return Err("Installed base package checksum does not match delta patch.".to_owned());
+    }
+
+    let mut gz = flate2::read::GzDecoder::new(patch_file);
+    let mut out_file = std::fs::File::create(out_path).map_err(|e| e.to_string())?;
+    let mut out_hasher = Sha256::new();
+    let mut written: u64 = 0;
+
+    loop {
+        let mut op = [0u8; 1];
+        gz.read_exact(&mut op)
+            .map_err(|e| format!("Unexpected EOF in delta stream: {e}"))?;
+        match op[0] {
+            OP_EOF => break,
+            OP_COPY => {
+                let mut args = [0u8; 12];
+                gz.read_exact(&mut args)
+                    .map_err(|e| format!("Truncated COPY op: {e}"))?;
+                let offset = u64::from_le_bytes(args[0..8].try_into().unwrap());
+                let mut rem = u32::from_le_bytes(args[8..12].try_into().unwrap()) as usize;
+                base_file
+                    .seek(SeekFrom::Start(offset))
+                    .map_err(|e| e.to_string())?;
+                while rem > 0 {
+                    let take = rem.min(buf.len());
+                    base_file
+                        .read_exact(&mut buf[..take])
+                        .map_err(|e| format!("Delta COPY out of bounds: {e}"))?;
+                    out_file
+                        .write_all(&buf[..take])
+                        .map_err(|e| e.to_string())?;
+                    out_hasher.update(&buf[..take]);
+                    written += take as u64;
+                    rem -= take;
+                }
+            }
+            OP_INSERT => {
+                let mut len_bytes = [0u8; 4];
+                gz.read_exact(&mut len_bytes)
+                    .map_err(|e| format!("Truncated INSERT op: {e}"))?;
+                let mut rem = u32::from_le_bytes(len_bytes) as usize;
+                while rem > 0 {
+                    let take = rem.min(buf.len());
+                    gz.read_exact(&mut buf[..take])
+                        .map_err(|e| format!("Truncated INSERT payload: {e}"))?;
+                    out_file
+                        .write_all(&buf[..take])
+                        .map_err(|e| e.to_string())?;
+                    out_hasher.update(&buf[..take]);
+                    written += take as u64;
+                    rem -= take;
+                }
+            }
+            other => return Err(format!("Unknown delta opcode: 0x{other:02x}")),
+        }
+    }
+
+    out_file.flush().map_err(|e| e.to_string())?;
+    drop(out_file);
+
+    if written != new_size {
+        return Err(format!(
+            "Delta output size mismatch: expected {new_size}, got {written}"
+        ));
+    }
+    let out_digest = out_hasher.finalize();
+    if out_digest.as_slice() != new_expected {
+        return Err("Delta output checksum mismatch.".to_owned());
+    }
+    Ok(out_digest.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 #[cfg(test)]
@@ -714,6 +942,85 @@ mod tests {
         assert!(err.contains("checksum mismatch"), "unexpected error: {err}");
         assert!(!dir_bad.path().join(format!("{asset_name}.part")).exists());
         assert!(!dir_bad.path().join(asset_name).exists());
+    }
+
+    #[test]
+    fn delta_asset_names_match_all_platforms() {
+        assert_eq!(
+            PlatformTarget::AndroidArm64
+                .delta_asset_name("NeoModern-0.13.1-android-arm64.apk", "0.13.0")
+                .as_deref(),
+            Some("NeoModern-0.13.1-android-arm64.from-0.13.0.nmd1")
+        );
+        assert_eq!(
+            PlatformTarget::LinuxAppImage
+                .delta_asset_name("NeoModern-0.13.1-linux-x86_64.AppImage", "0.13.0")
+                .as_deref(),
+            Some("NeoModern-0.13.1-linux-x86_64.from-0.13.0.nmd1")
+        );
+        assert_eq!(
+            PlatformTarget::WindowsX64
+                .delta_asset_name("NeoModern_0.13.1_x64-setup.exe", "v0.13.0")
+                .as_deref(),
+            Some("NeoModern_0.13.1_x64-setup.from-0.13.0.nmd1")
+        );
+    }
+
+    #[test]
+    fn apply_delta_reconstructs_bytes_and_rejects_wrong_base() {
+        use std::io::Write;
+
+        let dir = tempfile::tempdir().unwrap();
+        let old_path = dir.path().join("old.bin");
+        let patch_path = dir.path().join("patch.nmd1");
+        let out_path = dir.path().join("new.bin");
+
+        let old_data = b"HEADER_UNCHANGED_BLOCK_0123456789_TAIL_UNCHANGED_BLOCK";
+        let inserted = b"__UPDATED_MIDDLE__";
+        let mut new_data = Vec::new();
+        new_data.extend_from_slice(&old_data[0..22]);
+        new_data.extend_from_slice(inserted);
+        new_data.extend_from_slice(&old_data[33..]);
+
+        std::fs::write(&old_path, old_data).unwrap();
+
+        let old_sha = Sha256::digest(old_data);
+        let new_sha = Sha256::digest(&new_data);
+        let expected_hex: String = new_sha.iter().map(|b| format!("{b:02x}")).collect();
+
+        // Build NMD1 patch: COPY(0, 22) + INSERT(inserted) + COPY(33, old_data.len() - 33) + EOF
+        let mut raw = Vec::new();
+        raw.extend_from_slice(b"NMD1");
+        raw.extend_from_slice(&old_sha);
+        raw.extend_from_slice(&new_sha);
+        raw.extend_from_slice(&(new_data.len() as u64).to_le_bytes());
+        {
+            let mut gz = flate2::write::GzEncoder::new(&mut raw, flate2::Compression::default());
+            gz.write_all(&[0x01]).unwrap();
+            gz.write_all(&0u64.to_le_bytes()).unwrap();
+            gz.write_all(&22u32.to_le_bytes()).unwrap();
+            gz.write_all(&[0x02]).unwrap();
+            gz.write_all(&(inserted.len() as u32).to_le_bytes())
+                .unwrap();
+            gz.write_all(inserted).unwrap();
+            gz.write_all(&[0x01]).unwrap();
+            gz.write_all(&33u64.to_le_bytes()).unwrap();
+            gz.write_all(&((old_data.len() - 33) as u32).to_le_bytes())
+                .unwrap();
+            gz.write_all(&[0x00]).unwrap();
+            gz.finish().unwrap();
+        }
+        std::fs::write(&patch_path, &raw).unwrap();
+
+        let actual_hex = apply_delta(&old_path, &patch_path, &out_path).unwrap();
+        assert_eq!(actual_hex, expected_hex);
+        assert_eq!(std::fs::read(&out_path).unwrap(), new_data);
+
+        // Wrong base file must be rejected before copying.
+        let wrong_base = dir.path().join("wrong.bin");
+        std::fs::write(&wrong_base, b"completely different base").unwrap();
+        let err = apply_delta(&wrong_base, &patch_path, &out_path).unwrap_err();
+        assert!(err.contains("base package checksum"), "unexpected: {err}");
     }
 
     /// Hits the real GitHub API: `cargo test -- --ignored live_latest_release`.

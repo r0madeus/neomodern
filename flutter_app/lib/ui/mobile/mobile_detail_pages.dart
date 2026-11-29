@@ -1712,7 +1712,7 @@ class MobileSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return MobileSimplePage(
       title: t('Settings'),
-      child: SettingsView(controller: controller),
+      child: SettingsView(controller: controller, showTitle: false),
     );
   }
 }

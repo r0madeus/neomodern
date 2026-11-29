@@ -1456,10 +1456,17 @@ class _QueueSideState extends State<_QueueSide> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          snap.current!.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        HoverLinkText(
+                          text: snap.current!.title,
+                          onTap: widget.onOpenAlbum != null
+                              ? () async {
+                                  final albumId = await controller
+                                      .resolveAlbumIdForTrack(snap.current!);
+                                  if (albumId != null) {
+                                    widget.onOpenAlbum!(albumId);
+                                  }
+                                }
+                              : null,
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
@@ -1559,6 +1566,15 @@ class _QueueSideState extends State<_QueueSide> {
                         onPlay: () => controller.playIndex(queueIdx),
                         onRemove: () => controller.removeFromQueue(queueIdx),
                         onOpenArtist: widget.onOpenArtist,
+                        onOpenAlbum: widget.onOpenAlbum != null
+                            ? () async {
+                                final albumId = await controller
+                                    .resolveAlbumIdForTrack(item);
+                                if (albumId != null) {
+                                  widget.onOpenAlbum!(albumId);
+                                }
+                              }
+                            : null,
                       );
                     },
                   ),
@@ -1825,6 +1841,7 @@ class _QueueUpNextRow extends StatefulWidget {
     required this.onPlay,
     required this.onRemove,
     this.onOpenArtist,
+    this.onOpenAlbum,
   });
 
   final int dragIndex;
@@ -1833,6 +1850,7 @@ class _QueueUpNextRow extends StatefulWidget {
   final VoidCallback onPlay;
   final VoidCallback onRemove;
   final ValueChanged<String>? onOpenArtist;
+  final VoidCallback? onOpenAlbum;
 
   @override
   State<_QueueUpNextRow> createState() => _QueueUpNextRowState();
@@ -1885,10 +1903,9 @@ class _QueueUpNextRowState extends State<_QueueUpNextRow> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        item.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      HoverLinkText(
+                        text: item.title,
+                        onTap: widget.onOpenAlbum,
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,

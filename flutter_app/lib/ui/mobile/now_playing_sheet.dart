@@ -594,18 +594,45 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
-                                              Text(
-                                                current?.title ??
-                                                    t('Nothing playing'),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: AppTheme.displayStyle(
-                                                  fontSize: 26,
-                                                  fontWeight: FontWeight.w400,
-                                                  height: 1.15,
-                                                  color: hasTrack
-                                                      ? AppTheme.editorialPaper
-                                                      : AppTheme.zinc400,
+                                              GestureDetector(
+                                                onTap: current != null &&
+                                                        widget.onOpenAlbum !=
+                                                            null
+                                                    ? () async {
+                                                        final nav =
+                                                            Navigator.of(
+                                                          context,
+                                                        );
+                                                        final albumId = await ctrl
+                                                            .resolveAlbumIdForTrack(
+                                                          current,
+                                                        );
+                                                        if (albumId == null) {
+                                                          return;
+                                                        }
+                                                        if (nav.mounted) {
+                                                          nav.pop();
+                                                        }
+                                                        widget.onOpenAlbum!(
+                                                          albumId.toInt(),
+                                                        );
+                                                      }
+                                                    : null,
+                                                child: Text(
+                                                  current?.title ??
+                                                      t('Nothing playing'),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: AppTheme.displayStyle(
+                                                    fontSize: 26,
+                                                    fontWeight: FontWeight.w400,
+                                                    height: 1.15,
+                                                    color: hasTrack
+                                                        ? AppTheme
+                                                            .editorialPaper
+                                                        : AppTheme.zinc400,
+                                                  ),
                                                 ),
                                               ),
                                               const SizedBox(height: 2),

@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
+import 'package:neomodern/platform/android_audio_bridge.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_icons.dart';
@@ -13,6 +14,7 @@ import 'package:neomodern/ui/backup_settings_section.dart';
 import 'package:neomodern/ui/modules_settings_section.dart';
 import 'package:neomodern/ui/move_folder_dialog.dart';
 import 'package:neomodern/ui/sync_settings_section.dart';
+import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 import 'package:neomodern/ui/widgets/update_banner.dart';
 
@@ -73,9 +75,15 @@ class _SettingsViewState extends State<SettingsView> {
     });
   }
 
+  String _appIcon = 'default';
+  bool _switchingIcon = false;
+
   @override
   void initState() {
     super.initState();
+    if (AndroidPlatformBridge.isAndroid) {
+      unawaited(_loadAppIcon());
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final ctrl = widget.controller;
@@ -88,6 +96,28 @@ class _SettingsViewState extends State<SettingsView> {
       }
       unawaited(ctrl.libraryMissingFolders());
     });
+  }
+
+  Future<void> _loadAppIcon() async {
+    final current = await AndroidPlatformBridge.getAppIcon();
+    if (mounted) {
+      setState(() => _appIcon = current);
+    }
+  }
+
+  Future<void> _selectAppIcon(String iconId) async {
+    if (_switchingIcon || iconId == _appIcon) return;
+    setState(() => _switchingIcon = true);
+    try {
+      final ok = await AndroidPlatformBridge.setAppIcon(iconId);
+      if (ok && mounted) {
+        setState(() => _appIcon = iconId);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _switchingIcon = false);
+      }
+    }
   }
 
   Future<void> _openMoveFolderDialog(UiFolderInfo folder) async {
@@ -370,6 +400,44 @@ class _SettingsViewState extends State<SettingsView> {
         ),
 
         const SizedBox(height: 20),
+        if (AndroidPlatformBridge.isAndroid) ...[
+          _SettingsSection(
+            title: t('App Icon'),
+            subtitle: t('Choose the launcher icon style'),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        for (final option in _kAppIconOptions)
+                          _AppIconTile(
+                            option: option,
+                            selected: _appIcon == option.id,
+                            busy: _switchingIcon,
+                            onTap: () => _selectAppIcon(option.id),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      t('Your launcher may take a moment to refresh the icon.'),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppTheme.zinc500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+        ],
         ],
 
         // Library Folders Section
@@ -2142,6 +2210,128 @@ class _MissingFoldersBanner extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _AppIconOption {
+  const _AppIconOption({
+    required this.id,
+    required this.label,
+    required this.background,
+    required this.arch,
+    required this.needle,
+  });
+
+  final String id;
+  final String label;
+  final Color background;
+  final Color arch;
+  final Color needle;
+}
+
+const List<_AppIconOption> _kAppIconOptions = [
+  _AppIconOption(
+    id: 'default',
+    label: 'Ink',
+    background: AppTheme.editorialInk,
+    arch: AppTheme.editorialPaper,
+    needle: AppTheme.accent500,
+  ),
+  _AppIconOption(
+    id: 'paper',
+    label: 'Paper',
+    background: AppTheme.editorialPaper,
+    arch: AppTheme.editorialInk,
+    needle: AppTheme.accent600,
+  ),
+  _AppIconOption(
+    id: 'sage',
+    label: 'Sage',
+    background: AppTheme.accent700,
+    arch: AppTheme.editorialPaper,
+    needle: AppTheme.accent500,
+  ),
+  _AppIconOption(
+    id: 'terracotta',
+    label: 'Terracotta',
+    background: Color(0xFF1C1514),
+    arch: AppTheme.editorialPaper,
+    needle: AppTheme.danger,
+  ),
+  _AppIconOption(
+    id: 'mono',
+    label: 'Mono',
+    background: AppTheme.editorialInk,
+    arch: AppTheme.editorialPaper,
+    needle: AppTheme.editorialPaper,
+  ),
+];
+
+class _AppIconTile extends StatelessWidget {
+  const _AppIconTile({
+    required this.option,
+    required this.selected,
+    required this.busy,
+    required this.onTap,
+  });
+
+  final _AppIconOption option;
+  final bool selected;
+  final bool busy;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      key: ValueKey('app_icon_option_${option.id}'),
+      onTap: busy ? null : onTap,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 140),
+        opacity: busy && !selected ? 0.55 : 1.0,
+        child: SizedBox(
+          width: 68,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: option.background,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: selected
+                        ? AppTheme.accent500
+                        : AppTheme.hairlineStrong,
+                    width: selected ? 2 : 1,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: NeoModernLogo(
+                  size: 26,
+                  color: option.arch,
+                  accentColor: option.needle,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                t(option.label),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color: selected ? AppTheme.accent400 : AppTheme.zinc400,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

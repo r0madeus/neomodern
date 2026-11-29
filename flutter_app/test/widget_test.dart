@@ -5,6 +5,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
+import 'package:neomodern/platform/android_audio_bridge.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/state/system_tools.dart';
@@ -1272,5 +1273,59 @@ void main() {
     expect(find.text('Metadata & Artist Info'), findsOneWidget);
     expect(find.text('Party Queue (Jam)'), findsOneWidget);
     expect(find.byType(ExternalSourcesSettingsSection), findsOneWidget);
+  });
+
+  testWidgets(
+      'SettingsView shows Android App Icon picker and switches icon via platform bridge',
+      (WidgetTester tester) async {
+    AndroidPlatformBridge.debugIsAndroidOverride = true;
+    addTearDown(() => AndroidPlatformBridge.debugIsAndroidOverride = null);
+
+    String activeIcon = 'default';
+    final calls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(AndroidPlatformBridge.channel, (call) async {
+      switch (call.method) {
+        case 'getAppIcon':
+          return activeIcon;
+        case 'setAppIcon':
+          final args = call.arguments as Map<dynamic, dynamic>;
+          activeIcon = args['icon'] as String;
+          calls.add(activeIcon);
+          return true;
+        default:
+          return null;
+      }
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(AndroidPlatformBridge.channel, null);
+    });
+
+    final ctrl = PlayerController();
+    addTearDown(ctrl.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: SettingsView(controller: ctrl),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('App Icon'), findsOneWidget);
+    expect(find.byKey(const ValueKey('app_icon_option_default')), findsOneWidget);
+    expect(find.byKey(const ValueKey('app_icon_option_paper')), findsOneWidget);
+    expect(find.byKey(const ValueKey('app_icon_option_sage')), findsOneWidget);
+    expect(find.byKey(const ValueKey('app_icon_option_terracotta')), findsOneWidget);
+    expect(find.byKey(const ValueKey('app_icon_option_mono')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('app_icon_option_sage')));
+    await tester.pumpAndSettle();
+
+    expect(calls, ['sage']);
+    expect(activeIcon, 'sage');
   });
 }

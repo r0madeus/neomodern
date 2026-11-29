@@ -155,6 +155,15 @@ class AppStrings {
     '{n} tracks · {subtitle}': '{n} parça · {subtitle}',
     'Scan QR': 'QR Tara',
     'See all': 'Tümünü gör',
+    'App Icon': 'Uygulama Simgesi',
+    'Choose the launcher icon style': 'Başlatıcı simge stilini seç',
+    'Your launcher may take a moment to refresh the icon.':
+        'Başlatıcının simgeyi güncellemesi birkaç saniye sürebilir.',
+    'Ink': 'Mürekkep',
+    'Paper': 'Kağıt',
+    'Sage': 'Adaçayı',
+    'Terracotta': 'Toprak',
+    'Mono': 'Monokrom',
 
     // Songs view
     'Search songs, artists, albums...': 'Şarkı, sanatçı, albüm ara...',

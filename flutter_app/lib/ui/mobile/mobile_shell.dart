@@ -810,17 +810,11 @@ class _HomeTabState extends State<_HomeTab> {
               padding: EdgeInsets.fromLTRB(12, topInset + 10, 8, 8),
               child: Row(
                 children: [
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 124),
-                    child: Transform.translate(
-                      offset: const Offset(0, 6),
-                      child: ProfileBadgeButton(
-                        controller: ctrl,
-                        onTap: () => showProfilesDialog(context, ctrl),
-                      ),
-                    ),
+                  _CircularProfileButton(
+                    controller: ctrl,
+                    onTap: () => showProfilesDialog(context, ctrl),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: ShaderMask(
                       shaderCallback: (rect) => const LinearGradient(
@@ -1084,59 +1078,42 @@ class _HomeTabState extends State<_HomeTab> {
                   const SizedBox(height: 22),
                 ],
 
-                // Recently Played tracks
-                if (_filter == _HomeFilter.all &&
-                    feed != null &&
-                    feed.recentlyPlayedTracks.isNotEmpty) ...[
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
-                    child: Text(
-                      'Recently played tracks',
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.zinc50,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                  ),
-                  for (final item in feed.recentlyPlayedTracks.take(6))
-                    MobileTrackTile(
-                      controller: ctrl,
-                      track: item.track,
-                      onTap: () => ctrl.playTracks([item.track.path], 0),
-                      onOpenAlbum: widget.onOpenAlbum,
-                    ),
-                  const SizedBox(height: 16),
-                ],
-
                 // Favorites preview
                 if ((_filter == _HomeFilter.all ||
                         _filter == _HomeFilter.mixes) &&
                     ctrl.favoriteTracks.isNotEmpty) ...[
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            t('Favorites'),
-                            style: const TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.zinc50,
-                              letterSpacing: -0.3,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Container(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      decoration: const BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(color: AppTheme.hairline),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              t('Favorites'),
+                              style: AppTheme.displayStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w400,
+                                color: AppTheme.editorialPaper,
+                                letterSpacing: -0.2,
+                              ),
                             ),
                           ),
-                        ),
-                        TextButton(
-                          onPressed: widget.onOpenFavorites,
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppTheme.accent400,
+                          TextButton(
+                            onPressed: widget.onOpenFavorites,
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppTheme.accent400,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            child: const Text('See all'),
                           ),
-                          child: const Text('See all'),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   for (var i = 0;
@@ -1158,13 +1135,21 @@ class _HomeTabState extends State<_HomeTab> {
                     feed.recentlyAddedAlbums.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: Text(
-                      t('Recently Added'),
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.zinc50,
-                        letterSpacing: -0.3,
+                    child: Container(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      decoration: const BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(color: AppTheme.hairline),
+                        ),
+                      ),
+                      child: Text(
+                        t('Recently Added'),
+                        style: AppTheme.displayStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w400,
+                          color: AppTheme.editorialPaper,
+                          letterSpacing: -0.2,
+                        ),
                       ),
                     ),
                   ),
@@ -1280,7 +1265,7 @@ class _StickyHomeBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return child;
+    return SizedBox.expand(child: child);
   }
 
   @override
@@ -1335,6 +1320,57 @@ class _HomeChip extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CircularProfileButton extends StatelessWidget {
+  const _CircularProfileButton({
+    required this.controller,
+    required this.onTap,
+  });
+
+  final PlayerController controller;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = controller.activeProfile;
+    final name = (active?.name ?? 'Profile').trim();
+    final initial = name.isNotEmpty ? name.substring(0, 1).toUpperCase() : 'P';
+    final bgColor =
+        active != null ? parseProfileColor(active.color) : AppTheme.accent500;
+    final fgColor =
+        bgColor.computeLuminance() > 0.55 ? AppTheme.zinc950 : Colors.white;
+
+    return Tooltip(
+      message: name,
+      child: Material(
+        color: bgColor,
+        shape: CircleBorder(
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 34,
+            height: 34,
+            child: Center(
+              child: Text(
+                initial,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: fgColor,
+                  height: 1,
+                ),
+              ),
+            ),
           ),
         ),
       ),

@@ -450,20 +450,27 @@ class _MobileAlbumPageState extends State<MobileAlbumPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Row(
                       children: [
-                        IconButton(
-                          tooltip: ctrl.isPinned('album', detail.album.id)
-                              ? t('Unpin')
-                              : t('Pin'),
-                          icon: Icon(
-                            ctrl.isPinned('album', detail.album.id)
-                                ? AppIcons.pin
-                                : AppIcons.pin,
-                            color: ctrl.isPinned('album', detail.album.id)
-                                ? AppTheme.accent400
-                                : AppTheme.zinc300,
-                          ),
-                          onPressed: () =>
-                              ctrl.togglePinned('album', detail.album.id),
+                        Builder(
+                          builder: (context) {
+                            final pinned =
+                                ctrl.isPinned('album', detail.album.id);
+                            return IconButton(
+                              tooltip: pinned ? t('Unpin') : t('Pin'),
+                              style: pinned
+                                  ? IconButton.styleFrom(
+                                      backgroundColor: AppTheme.accent500
+                                          .withValues(alpha: 0.16),
+                                    )
+                                  : null,
+                              icon: AnimatedPinIcon(
+                                pinned: pinned,
+                                pinnedColor: AppTheme.accent400,
+                                unpinnedColor: AppTheme.zinc300,
+                              ),
+                              onPressed: () =>
+                                  ctrl.togglePinned('album', detail.album.id),
+                            );
+                          },
                         ),
                         IconButton(
                           tooltip: t('Shuffle'),
@@ -1196,19 +1203,26 @@ class _MobilePlaylistPageState extends State<MobilePlaylistPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
                     children: [
-                      IconButton(
-                        tooltip: ctrl.isPinned('playlist', pl.id)
-                            ? t('Unpin')
-                            : t('Pin'),
-                        icon: Icon(
-                          ctrl.isPinned('playlist', pl.id)
-                              ? AppIcons.pin
-                              : AppIcons.pin,
-                          color: ctrl.isPinned('playlist', pl.id)
-                              ? AppTheme.accent400
-                              : AppTheme.zinc300,
-                        ),
-                        onPressed: () => ctrl.togglePinned('playlist', pl.id),
+                      Builder(
+                        builder: (context) {
+                          final pinned = ctrl.isPinned('playlist', pl.id);
+                          return IconButton(
+                            tooltip: pinned ? t('Unpin') : t('Pin'),
+                            style: pinned
+                                ? IconButton.styleFrom(
+                                    backgroundColor: AppTheme.accent500
+                                        .withValues(alpha: 0.16),
+                                  )
+                                : null,
+                            icon: AnimatedPinIcon(
+                              pinned: pinned,
+                              pinnedColor: AppTheme.accent400,
+                              unpinnedColor: AppTheme.zinc300,
+                            ),
+                            onPressed: () =>
+                                ctrl.togglePinned('playlist', pl.id),
+                          );
+                        },
                       ),
                       IconButton(
                         tooltip: t('Shuffle'),

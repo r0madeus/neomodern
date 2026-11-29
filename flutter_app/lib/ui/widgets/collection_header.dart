@@ -3,6 +3,7 @@ import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/tinted_backdrop.dart';
+import 'package:neomodern/ui/widgets/motion_primitives.dart';
 
 /// Editorial Catalog collection header (K30).
 ///
@@ -256,9 +257,13 @@ class _CollectionHeaderState extends State<CollectionHeader> {
                                 width: 40,
                                 height: 40,
                                 decoration: BoxDecoration(
-                                  color: _pinHovered
-                                      ? Colors.white.withValues(alpha: 0.08)
-                                      : Colors.transparent,
+                                  color: widget.isPinned!
+                                      ? AppTheme.accent500.withValues(
+                                          alpha: _pinHovered ? 0.24 : 0.16,
+                                        )
+                                      : (_pinHovered
+                                          ? Colors.white.withValues(alpha: 0.08)
+                                          : Colors.transparent),
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: widget.isPinned!
@@ -267,16 +272,13 @@ class _CollectionHeaderState extends State<CollectionHeader> {
                                   ),
                                 ),
                                 alignment: Alignment.center,
-                                child: Icon(
-                                  widget.isPinned!
-                                      ? AppIcons.pin
-                                      : AppIcons.pin,
+                                child: AnimatedPinIcon(
+                                  pinned: widget.isPinned!,
                                   size: 19,
-                                  color: widget.isPinned!
-                                      ? AppTheme.accent400
-                                      : (_pinHovered
-                                          ? AppTheme.editorialPaper
-                                          : AppTheme.zinc400),
+                                  pinnedColor: AppTheme.accent400,
+                                  unpinnedColor: _pinHovered
+                                      ? AppTheme.editorialPaper
+                                      : AppTheme.zinc400,
                                 ),
                               ),
                             ),

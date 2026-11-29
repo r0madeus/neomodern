@@ -452,5 +452,101 @@ void main() {
       expect(find.text('Electronic Mix'), findsOneWidget);
       expect(find.byType(CollageCover), findsOneWidget);
     });
+
+    testWidgets('AnimatedPlayPauseIcon switches between play and pause icons',
+        (WidgetTester tester) async {
+      bool playing = false;
+      late StateSetter setOuterState;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              setOuterState = setState;
+              return Scaffold(
+                body: AnimatedPlayPauseIcon(
+                  playing: playing,
+                  size: 24,
+                  color: Colors.white,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+
+      expect(find.byIcon(AppIcons.play), findsOneWidget);
+      expect(find.byIcon(AppIcons.pause), findsNothing);
+
+      setOuterState(() => playing = true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byIcon(AppIcons.pause), findsOneWidget);
+
+      await tester.pumpAndSettle();
+      expect(find.byIcon(AppIcons.pause), findsOneWidget);
+      expect(find.byIcon(AppIcons.play), findsNothing);
+    });
+
+    testWidgets('AnimatedSkipButton fires onPressed and animates nudge on tap',
+        (WidgetTester tester) async {
+      int taps = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: AnimatedSkipButton(
+              icon: AppIcons.next,
+              size: 24,
+              color: Colors.white,
+              tooltip: 'Next',
+              nudgeDx: 6,
+              onPressed: () => taps++,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byIcon(AppIcons.next), findsOneWidget);
+      await tester.tap(find.byType(AnimatedSkipButton));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(taps, 1);
+      await tester.pumpAndSettle();
+      expect(find.byIcon(AppIcons.next), findsOneWidget);
+    });
+
+    testWidgets('AnimatedPinIcon switches between outline and filled pin icons',
+        (WidgetTester tester) async {
+      bool pinned = false;
+      late StateSetter setOuterState;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              setOuterState = setState;
+              return Scaffold(
+                body: AnimatedPinIcon(pinned: pinned),
+              );
+            },
+          ),
+        ),
+      );
+
+      expect(find.byIcon(AppIcons.pin), findsOneWidget);
+      expect(find.byIcon(Icons.push_pin_rounded), findsNothing);
+
+      setOuterState(() => pinned = true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byIcon(Icons.push_pin_rounded), findsOneWidget);
+
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.push_pin_rounded), findsOneWidget);
+      expect(find.byIcon(AppIcons.pin), findsNothing);
+    });
   });
 }

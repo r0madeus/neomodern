@@ -1117,6 +1117,7 @@ class _HomeTabState extends State<_HomeTab> {
                     MobileTrackTile(
                       controller: ctrl,
                       track: ctrl.favoriteTracks[i],
+                      showAlbumInSubtitle: false,
                       onTap: () => ctrl.playFavorites(i),
                       onOpenArtist: widget.onOpenArtist,
                       onOpenAlbum: widget.onOpenAlbum,

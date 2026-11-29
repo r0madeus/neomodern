@@ -18,6 +18,7 @@
         android:label="Neomodern"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
         android:enableOnBackInvokedCallback="true">
         <provider
             android:name="androidx.core.content.FileProvider"

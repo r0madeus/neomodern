@@ -1025,14 +1025,21 @@ void main() {
       }
     });
 
-    final ytdlpFile = File('${tempDir.path}${Platform.pathSeparator}yt-dlp.exe');
-    final ffmpegFile = File('${tempDir.path}${Platform.pathSeparator}ffmpeg.exe');
+    final isWin = Platform.isWindows;
+    final ytdlpName = isWin ? 'yt-dlp.exe' : 'yt-dlp';
+    final ffmpegName = isWin ? 'ffmpeg.exe' : 'ffmpeg';
+    final sep = isWin ? ';' : ':';
+    final ytdlpFile = File('${tempDir.path}${Platform.pathSeparator}$ytdlpName');
+    final ffmpegFile = File('${tempDir.path}${Platform.pathSeparator}$ffmpegName');
     await ytdlpFile.writeAsString('');
     await ffmpegFile.writeAsString('');
+    if (!isWin) {
+      await Process.run('chmod', ['+x', ytdlpFile.path, ffmpegFile.path]);
+    }
 
     final detected = detectSystemToolsOnPath(
-      pathEnv: '${tempDir.path};C:\\NonExistentDir',
-      isWindows: true,
+      pathEnv: '${tempDir.path}$sep/nonexistent_dir_neomodern',
+      isWindows: isWin,
       isAndroid: false,
     );
     expect(detected.ytdlpPath, ytdlpFile.path);

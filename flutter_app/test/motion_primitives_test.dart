@@ -516,5 +516,37 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byIcon(AppIcons.next), findsOneWidget);
     });
+
+    testWidgets('AnimatedPinIcon switches between outline and filled pin icons',
+        (WidgetTester tester) async {
+      bool pinned = false;
+      late StateSetter setOuterState;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              setOuterState = setState;
+              return Scaffold(
+                body: AnimatedPinIcon(pinned: pinned),
+              );
+            },
+          ),
+        ),
+      );
+
+      expect(find.byIcon(AppIcons.pin), findsOneWidget);
+      expect(find.byIcon(Icons.push_pin_rounded), findsNothing);
+
+      setOuterState(() => pinned = true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byIcon(Icons.push_pin_rounded), findsOneWidget);
+
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.push_pin_rounded), findsOneWidget);
+      expect(find.byIcon(AppIcons.pin), findsNothing);
+    });
   });
 }

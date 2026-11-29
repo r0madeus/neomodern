@@ -652,6 +652,61 @@ class AnimatedPlayPauseIcon extends StatelessWidget {
   }
 }
 
+/// Animated pin icon that transitions smoothly between outline unpinned and
+/// filled pinned states with a subtle pop and tilt-in motion.
+class AnimatedPinIcon extends StatelessWidget {
+  const AnimatedPinIcon({
+    super.key,
+    required this.pinned,
+    this.size = 22,
+    this.pinnedColor = AppTheme.accent400,
+    this.unpinnedColor = AppTheme.zinc300,
+  });
+
+  final bool pinned;
+  final double size;
+  final Color pinnedColor;
+  final Color unpinnedColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final icon = Icon(
+      pinned ? Icons.push_pin_rounded : AppIcons.pin,
+      key: ValueKey<bool>(pinned),
+      size: size,
+      color: pinned ? pinnedColor : unpinnedColor,
+    );
+    if (disableAnimations) return icon;
+
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 200),
+      switchInCurve: Curves.easeOutBack,
+      switchOutCurve: Curves.easeIn,
+      transitionBuilder: (child, animation) {
+        final isPinnedChild = child.key == const ValueKey<bool>(true);
+        final turns = Tween<double>(
+          begin: isPinnedChild ? -0.06 : 0.04,
+          end: 0.0,
+        ).animate(animation);
+        final scale = Tween<double>(begin: 0.72, end: 1.0).animate(animation);
+        return FadeTransition(
+          opacity: animation,
+          child: RotationTransition(
+            turns: turns,
+            child: ScaleTransition(
+              scale: scale,
+              child: child,
+            ),
+          ),
+        );
+      },
+      child: icon,
+    );
+  }
+}
+
 /// Previous / Next transport button with a directional micro-nudge and
 /// spring scale bounce when tapped.
 class AnimatedSkipButton extends StatefulWidget {

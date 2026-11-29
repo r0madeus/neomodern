@@ -3,6 +3,7 @@ import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/tinted_backdrop.dart';
+import 'package:neomodern/ui/widgets/motion_primitives.dart';
 
 /// Editorial Catalog collection header (K30).
 ///
@@ -271,16 +272,13 @@ class _CollectionHeaderState extends State<CollectionHeader> {
                                   ),
                                 ),
                                 alignment: Alignment.center,
-                                child: Icon(
-                                  widget.isPinned!
-                                      ? Icons.push_pin_rounded
-                                      : AppIcons.pin,
+                                child: AnimatedPinIcon(
+                                  pinned: widget.isPinned!,
                                   size: 19,
-                                  color: widget.isPinned!
-                                      ? AppTheme.accent400
-                                      : (_pinHovered
-                                          ? AppTheme.editorialPaper
-                                          : AppTheme.zinc400),
+                                  pinnedColor: AppTheme.accent400,
+                                  unpinnedColor: _pinHovered
+                                      ? AppTheme.editorialPaper
+                                      : AppTheme.zinc400,
                                 ),
                               ),
                             ),

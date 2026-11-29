@@ -150,6 +150,7 @@ class MobileTrackTile extends StatelessWidget {
     this.onOpenArtist,
     this.onOpenAlbum,
     this.showCover = true,
+    this.showAlbumInSubtitle = true,
     this.indexNumber,
   });
 
@@ -159,6 +160,7 @@ class MobileTrackTile extends StatelessWidget {
   final ValueChanged<String>? onOpenArtist;
   final ValueChanged<PlatformInt64>? onOpenAlbum;
   final bool showCover;
+  final bool showAlbumInSubtitle;
   final int? indexNumber;
 
   @override
@@ -166,7 +168,7 @@ class MobileTrackTile extends StatelessWidget {
     final isCurrent = controller.snapshot.current?.path == track.path;
     final subtitleParts = <String>[
       if (track.artist.isNotEmpty) track.artist,
-      if (track.album.isNotEmpty) track.album,
+      if (showAlbumInSubtitle && track.album.isNotEmpty) track.album,
     ];
     final subtitle = subtitleParts.join(' · ');
 
@@ -472,19 +474,38 @@ class _MobileAlbumPageState extends State<MobileAlbumPage> {
                             );
                           },
                         ),
-                        IconButton(
-                          tooltip: t('Shuffle'),
-                          icon: const Icon(
-                            AppIcons.shuffle,
-                            color: AppTheme.zinc300,
-                          ),
-                          onPressed: detail.tracks.isEmpty
-                              ? null
-                              : () => ctrl.playAlbum(
-                                    detail.album.id,
-                                    0,
-                                    shuffle: true,
-                                  ),
+                        Builder(
+                          builder: (context) {
+                            final shuffleOn = ctrl.snapshot.shuffle;
+                            return IconButton(
+                              tooltip: t('Shuffle'),
+                              style: shuffleOn
+                                  ? IconButton.styleFrom(
+                                      backgroundColor: AppTheme.accent500
+                                          .withValues(alpha: 0.16),
+                                    )
+                                  : null,
+                              icon: Icon(
+                                AppIcons.shuffle,
+                                color: shuffleOn
+                                    ? AppTheme.accent400
+                                    : AppTheme.zinc300,
+                              ),
+                              onPressed: detail.tracks.isEmpty
+                                  ? null
+                                  : () {
+                                      if (ctrl.snapshot.current != null) {
+                                        ctrl.toggleShuffle();
+                                      } else {
+                                        ctrl.playAlbum(
+                                          detail.album.id,
+                                          0,
+                                          shuffle: true,
+                                        );
+                                      }
+                                    },
+                            );
+                          },
                         ),
                         const Spacer(),
                         if (!_docked)
@@ -507,6 +528,7 @@ class _MobileAlbumPageState extends State<MobileAlbumPage> {
                       track: detail.tracks[i],
                       indexNumber: detail.tracks[i].trackNo ?? (i + 1),
                       showCover: false,
+                      showAlbumInSubtitle: false,
                       onTap: () => ctrl.playAlbum(detail.album.id, i),
                       onOpenArtist: widget.onOpenArtist,
                     ),
@@ -579,6 +601,8 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
     }
   }
 
+  String? _autoEnrichedArtist;
+
   Future<void> _load() async {
     try {
       final d = await widget.controller.fetchArtistDetail(widget.artistName);
@@ -587,6 +611,12 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
           _detail = d;
           _loading = false;
         });
+        if (d != null &&
+            d.fetchedAt == null &&
+            _autoEnrichedArtist != d.name) {
+          _autoEnrichedArtist = d.name;
+          unawaited(_enrichArtist());
+        }
       }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
@@ -1224,15 +1254,38 @@ class _MobilePlaylistPageState extends State<MobilePlaylistPage> {
                           );
                         },
                       ),
-                      IconButton(
-                        tooltip: t('Shuffle'),
-                        icon: const Icon(
-                          AppIcons.shuffle,
-                          color: AppTheme.zinc300,
-                        ),
-                        onPressed: _tracks.isEmpty
-                            ? null
-                            : () => ctrl.playPlaylist(pl.id, 0, shuffle: true),
+                      Builder(
+                        builder: (context) {
+                          final shuffleOn = ctrl.snapshot.shuffle;
+                          return IconButton(
+                            tooltip: t('Shuffle'),
+                            style: shuffleOn
+                                ? IconButton.styleFrom(
+                                    backgroundColor: AppTheme.accent500
+                                        .withValues(alpha: 0.16),
+                                  )
+                                : null,
+                            icon: Icon(
+                              AppIcons.shuffle,
+                              color: shuffleOn
+                                  ? AppTheme.accent400
+                                  : AppTheme.zinc300,
+                            ),
+                            onPressed: _tracks.isEmpty
+                                ? null
+                                : () {
+                                    if (ctrl.snapshot.current != null) {
+                                      ctrl.toggleShuffle();
+                                    } else {
+                                      ctrl.playPlaylist(
+                                        pl.id,
+                                        0,
+                                        shuffle: true,
+                                      );
+                                    }
+                                  },
+                          );
+                        },
                       ),
                       const Spacer(),
                       if (!_docked)
@@ -1251,6 +1304,7 @@ class _MobilePlaylistPageState extends State<MobilePlaylistPage> {
                   MobileTrackTile(
                     controller: ctrl,
                     track: _tracks[i],
+                    showAlbumInSubtitle: false,
                     onTap: () => ctrl.playPlaylist(pl.id, i),
                     onOpenArtist: widget.onOpenArtist,
                     onOpenAlbum: widget.onOpenAlbum,
@@ -1704,7 +1758,7 @@ class MobileSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return MobileSimplePage(
       title: t('Settings'),
-      child: SettingsView(controller: controller),
+      child: SettingsView(controller: controller, showTitle: false),
     );
   }
 }

@@ -26,9 +26,14 @@ enum _SettingsCategory {
 }
 
 class SettingsView extends StatefulWidget {
-  const SettingsView({super.key, required this.controller});
+  const SettingsView({
+    super.key,
+    required this.controller,
+    this.showTitle = true,
+  });
 
   final PlayerController controller;
+  final bool showTitle;
 
   @override
   State<SettingsView> createState() => _SettingsViewState();
@@ -54,9 +59,18 @@ class _SettingsViewState extends State<SettingsView> {
   bool _savingCachedLyrics = false;
   bool _sharingLyrics = false;
   _SettingsCategory _category = _SettingsCategory.all;
+  int _categoryDirection = 1;
 
   bool _show(_SettingsCategory cat) =>
       _category == _SettingsCategory.all || _category == cat;
+
+  void _selectCategory(_SettingsCategory next) {
+    if (next == _category) return;
+    setState(() {
+      _categoryDirection = next.index >= _category.index ? 1 : -1;
+      _category = next;
+    });
+  }
 
   @override
   void initState() {
@@ -221,67 +235,98 @@ class _SettingsViewState extends State<SettingsView> {
     final crossfade = _crossfadeDraft ?? snap.crossfadeSeconds;
 
     final isAndroid = Platform.isAndroid;
-    return SmoothScrollWrapper(
-      builder: (context, scrollController) => ListView(
-        controller: scrollController,
-        padding: EdgeInsets.fromLTRB(
-          isAndroid ? 16 : 24,
-          16,
-          isAndroid ? 16 : 24,
-          isAndroid ? 136 : 36,
-        ),
-        children: [
-          Text(
-            t('Settings'),
-            style: AppTheme.displayStyle(
-              fontSize: 26,
-              color: AppTheme.editorialPaper,
-            ),
+    final disableAnim =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final hPad = isAndroid ? 16.0 : 24.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            hPad,
+            widget.showTitle ? 16 : 8,
+            hPad,
+            12,
           ),
-          const SizedBox(height: 14),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final entry in const [
-                  (_SettingsCategory.all, 'All'),
-                  (_SettingsCategory.general, 'General'),
-                  (_SettingsCategory.audio, 'Audio'),
-                  (_SettingsCategory.library, 'Library'),
-                  (_SettingsCategory.modules, 'Modules'),
-                  (_SettingsCategory.sync, 'Sync'),
-                  (_SettingsCategory.system, 'System'),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(t(entry.$2)),
-                      selected: _category == entry.$1,
-                      showCheckmark: false,
-                      onSelected: (_) =>
-                          setState(() => _category = entry.$1),
-                      selectedColor: AppTheme.accent500,
-                      backgroundColor: AppTheme.zinc900,
-                      side: BorderSide(
-                        color: _category == entry.$1
-                            ? AppTheme.accent500
-                            : AppTheme.hairline,
-                      ),
-                      labelStyle: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: _category == entry.$1
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: _category == entry.$1
-                            ? AppTheme.zinc950
-                            : AppTheme.zinc200,
-                      ),
-                    ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (widget.showTitle) ...[
+                Text(
+                  t('Settings'),
+                  style: AppTheme.displayStyle(
+                    fontSize: 26,
+                    color: AppTheme.editorialPaper,
                   ),
+                ),
+                const SizedBox(height: 14),
               ],
-            ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final entry in const [
+                      (_SettingsCategory.all, 'All'),
+                      (_SettingsCategory.general, 'General'),
+                      (_SettingsCategory.audio, 'Audio'),
+                      (_SettingsCategory.library, 'Library'),
+                      (_SettingsCategory.modules, 'Modules'),
+                      (_SettingsCategory.sync, 'Sync'),
+                      (_SettingsCategory.system, 'System'),
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: _SettingsCategoryPill(
+                          label: t(entry.$2),
+                          selected: _category == entry.$1,
+                          onTap: () => _selectCategory(entry.$1),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 18),
+        ),
+        const Divider(height: 1, thickness: 1, color: AppTheme.hairline),
+        Expanded(
+          child: ClipRect(
+            child: AnimatedSwitcher(
+              duration: disableAnim
+                  ? Duration.zero
+                  : const Duration(milliseconds: 240),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                final isIncoming =
+                    child.key == ValueKey<_SettingsCategory>(_category);
+                final dx = isIncoming
+                    ? _categoryDirection * 0.06
+                    : -_categoryDirection * 0.04;
+                final slide = Tween<Offset>(
+                  begin: Offset(dx, 0),
+                  end: Offset.zero,
+                ).animate(animation);
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: slide,
+                    child: child,
+                  ),
+                );
+              },
+              child: KeyedSubtree(
+                key: ValueKey<_SettingsCategory>(_category),
+                child: SmoothScrollWrapper(
+                  builder: (context, scrollController) => ListView(
+                    controller: scrollController,
+                    padding: EdgeInsets.fromLTRB(
+                      hPad,
+                      16,
+                      hPad,
+                      isAndroid ? 136 : 36,
+                    ),
+                    children: [
 
         // Language Section
         if (_show(_SettingsCategory.general)) ...[
@@ -850,8 +895,14 @@ class _SettingsViewState extends State<SettingsView> {
         if (_show(_SettingsCategory.modules)) ...[
           ModulesSettingsSection(controller: ctrl),
         ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
-      ),
     );
   }
 
@@ -1535,6 +1586,71 @@ class _SettingsViewState extends State<SettingsView> {
     final mins = rem.inMinutes;
     final secs = rem.inSeconds % 60;
     return '${mins}m ${secs.toString().padLeft(2, '0')}s left';
+  }
+}
+
+class _SettingsCategoryPill extends StatefulWidget {
+  const _SettingsCategoryPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_SettingsCategoryPill> createState() => _SettingsCategoryPillState();
+}
+
+class _SettingsCategoryPillState extends State<_SettingsCategoryPill> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final disableAnim =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final dur = disableAnim
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) {
+        setState(() => _pressed = false);
+        widget.onTap();
+      },
+      onTapCancel: () => setState(() => _pressed = false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.94 : 1.0,
+        duration: disableAnim
+            ? Duration.zero
+            : const Duration(milliseconds: 110),
+        curve: Curves.easeOutCubic,
+        child: AnimatedContainer(
+          duration: dur,
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: widget.selected ? AppTheme.accent500 : AppTheme.zinc900,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: widget.selected ? AppTheme.accent500 : AppTheme.hairline,
+            ),
+          ),
+          child: AnimatedDefaultTextStyle(
+            duration: dur,
+            curve: Curves.easeOutCubic,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w500,
+              color: widget.selected ? AppTheme.zinc950 : AppTheme.zinc200,
+            ),
+            child: Text(widget.label),
+          ),
+        ),
+      ),
+    );
   }
 }
 

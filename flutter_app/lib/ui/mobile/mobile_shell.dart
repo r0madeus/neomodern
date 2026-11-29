@@ -322,11 +322,11 @@ class _MobileShellState extends State<MobileShell> {
           controller: ctrl,
           hasPermissionBanner: !_hasAudioPermission,
           onOpenAlbum: _openAlbum,
+          onOpenArtist: _openArtist,
           onOpenPlaylist: _openPlaylist,
           onOpenMix: _openMix,
           onOpenFavorites: _openFavorites,
           onOpenSongs: _openSongs,
-          onOpenRecap: _openRecap,
           onOpenSettings: _openSettings,
           onScanQr: AndroidPlatformBridge.isAndroid ? _scanQrCode : null,
         ),
@@ -336,6 +336,7 @@ class _MobileShellState extends State<MobileShell> {
           onOpenAlbum: _openAlbum,
           onOpenArtist: _openArtist,
           onOpenGenre: _openGenre,
+          onOpenRecap: _openRecap,
         ),
       MobileNavTab.library => _LibraryTab(
           controller: ctrl,
@@ -676,11 +677,11 @@ class _HomeTab extends StatefulWidget {
     required this.controller,
     required this.hasPermissionBanner,
     required this.onOpenAlbum,
+    required this.onOpenArtist,
     required this.onOpenPlaylist,
     required this.onOpenMix,
     required this.onOpenFavorites,
     required this.onOpenSongs,
-    required this.onOpenRecap,
     required this.onOpenSettings,
     this.onScanQr,
   });
@@ -688,11 +689,11 @@ class _HomeTab extends StatefulWidget {
   final PlayerController controller;
   final bool hasPermissionBanner;
   final ValueChanged<PlatformInt64> onOpenAlbum;
+  final ValueChanged<String> onOpenArtist;
   final ValueChanged<PlatformInt64> onOpenPlaylist;
   final ValueChanged<String> onOpenMix;
   final VoidCallback onOpenFavorites;
   final VoidCallback onOpenSongs;
-  final VoidCallback onOpenRecap;
   final VoidCallback onOpenSettings;
   final VoidCallback? onScanQr;
 
@@ -863,12 +864,6 @@ class _HomeTabState extends State<_HomeTab> {
                               label: t('Shuffle'),
                               icon: AppIcons.shuffle,
                               onTap: _shuffleAll,
-                            ),
-                            const SizedBox(width: 8),
-                            _HomeChip(
-                              label: t('Recap'),
-                              icon: AppIcons.recap,
-                              onTap: widget.onOpenRecap,
                             ),
                           ],
                         ),
@@ -1123,6 +1118,7 @@ class _HomeTabState extends State<_HomeTab> {
                       controller: ctrl,
                       track: ctrl.favoriteTracks[i],
                       onTap: () => ctrl.playFavorites(i),
+                      onOpenArtist: widget.onOpenArtist,
                       onOpenAlbum: widget.onOpenAlbum,
                     ),
                   const SizedBox(height: 16),
@@ -1529,6 +1525,7 @@ class _SearchTab extends StatefulWidget {
     required this.onOpenAlbum,
     required this.onOpenArtist,
     required this.onOpenGenre,
+    required this.onOpenRecap,
   });
 
   final PlayerController controller;
@@ -1536,6 +1533,7 @@ class _SearchTab extends StatefulWidget {
   final ValueChanged<PlatformInt64> onOpenAlbum;
   final ValueChanged<String> onOpenArtist;
   final ValueChanged<String> onOpenGenre;
+  final VoidCallback onOpenRecap;
 
   @override
   State<_SearchTab> createState() => _SearchTabState();
@@ -1797,14 +1795,57 @@ class _SearchTabState extends State<_SearchTab> {
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(16, topInset + 14, 16, 12),
-          child: Text(
-            t('Search'),
-            style: AppTheme.displayStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w400,
-              color: AppTheme.editorialPaper,
-              letterSpacing: -0.2,
-            ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  t('Search'),
+                  style: AppTheme.displayStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w400,
+                    color: AppTheme.editorialPaper,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+              ),
+              Material(
+                color: AppTheme.zinc900,
+                borderRadius: BorderRadius.circular(9999),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(9999),
+                  onTap: widget.onOpenRecap,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(9999),
+                      border: Border.all(color: AppTheme.hairline),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          AppIcons.recap,
+                          size: 15,
+                          color: AppTheme.accent400,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          t('Recap'),
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.editorialPaper,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         // Crisp light search input bar (#F3F4F6 bg, #1A1C23 text, 8px radius)

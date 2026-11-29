@@ -321,7 +321,13 @@ class _PlaylistsViewState extends State<PlaylistsView> {
                 }
               },
               shuffleActive: ctrl.snapshot.shuffle,
-              onShuffle: () => ctrl.playPlaylist(pl.id, 0, shuffle: true),
+              onShuffle: () {
+                if (ctrl.snapshot.current != null) {
+                  ctrl.toggleShuffle();
+                } else {
+                  ctrl.playPlaylist(pl.id, 0, shuffle: true);
+                }
+              },
               isPinned: isPinned,
               onTogglePin: () => ctrl.togglePinned('playlist', pl.id),
               extraActions: [

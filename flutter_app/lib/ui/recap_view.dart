@@ -63,6 +63,7 @@ class _RecapViewState extends State<RecapView> {
   bool _sortByPlays = false;
   bool _savingPlaylist = false;
   bool _clearing = false;
+  bool _showDetails = false;
 
   UiStatsSummary? _stats;
   bool _loading = true;
@@ -499,29 +500,18 @@ class _RecapViewState extends State<RecapView> {
                     ),
                     child: LayoutBuilder(
                       builder: (context, constraints) {
-                        final cols = constraints.maxWidth >= 780
-                            ? 6
-                            : (constraints.maxWidth >= 480 ? 3 : 2);
+                        const cols = 3;
                         const spacing = 14.0;
                         final itemW =
                             (constraints.maxWidth - spacing * (cols - 1)) /
                                 cols;
-                        final donePct = (s.completionRate * 100).round();
                         final metrics = [
                           (
                             t('Listening time'),
                             formatListeningDuration(s.totalListenedMs),
                           ),
                           (t('Plays'), '${s.playCount}'),
-                          (t('Unique tracks'), '${s.uniqueTracks}'),
                           (t('Unique artists'), '${s.uniqueArtists}'),
-                          (
-                            t('Longest streak'),
-                            s.longestStreakDays == BigInt.one
-                                ? t('{n} day', {'n': s.longestStreakDays})
-                                : t('{n} days', {'n': s.longestStreakDays}),
-                          ),
-                          (t('Completion rate'), '$donePct%'),
                         ];
                         return Wrap(
                           spacing: spacing,
@@ -844,9 +834,49 @@ class _RecapViewState extends State<RecapView> {
           ],
         );
 
-        return Column(
+        final donePct = (s.completionRate * 100).round();
+        final disableAnim =
+            MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+        final detailedBody = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const SizedBox(height: 16),
+            // Secondary KPI strip (moved out of hero for clarity)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppTheme.zinc900.withValues(alpha: 0.60),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppTheme.zinc800),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _CompactMetric(
+                      label: t('Unique tracks'),
+                      value: '${s.uniqueTracks}',
+                    ),
+                  ),
+                  Expanded(
+                    child: _CompactMetric(
+                      label: t('Longest streak'),
+                      value: s.longestStreakDays == BigInt.one
+                          ? t('{n} day', {'n': s.longestStreakDays})
+                          : t('{n} days', {'n': s.longestStreakDays}),
+                    ),
+                  ),
+                  Expanded(
+                    child: _CompactMetric(
+                      label: t('Completion rate'),
+                      value: '$donePct%',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
             // 3 Insight cards
             if (insightCols == 3)
               Row(
@@ -868,23 +898,6 @@ class _RecapViewState extends State<RecapView> {
                   insightCards[2],
                 ],
               ),
-            const SizedBox(height: 18),
-
-            // Top tracks & Top artists
-            if (wide)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: tracksCard),
-                  const SizedBox(width: 16),
-                  Expanded(child: artistsCard),
-                ],
-              )
-            else ...[
-              tracksCard,
-              const SizedBox(height: 16),
-              artistsCard,
-            ],
             const SizedBox(height: 16),
 
             // Top albums & Top genres
@@ -923,7 +936,306 @@ class _RecapViewState extends State<RecapView> {
             ),
           ],
         );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Fun, surprising highlights derived from real listening stats
+            _FunHighlightsStrip(
+              stats: s,
+              hourPersona: _hourPersona,
+            ),
+            const SizedBox(height: 18),
+
+            // Top tracks & Top artists (core at-a-glance)
+            if (wide)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: tracksCard),
+                  const SizedBox(width: 16),
+                  Expanded(child: artistsCard),
+                ],
+              )
+            else ...[
+              tracksCard,
+              const SizedBox(height: 16),
+              artistsCard,
+            ],
+            const SizedBox(height: 16),
+
+            // Expandable details toggle
+            Material(
+              color: AppTheme.zinc900.withValues(alpha: 0.70),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => setState(() => _showDetails = !_showDetails),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppTheme.hairline),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.insights_rounded,
+                        size: 18,
+                        color: AppTheme.accent400,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _showDetails
+                              ? t('Hide details')
+                              : t('Show more details'),
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.editorialPaper,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        _showDetails
+                            ? ''
+                            : t('Albums, genres, rhythm & activity'),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppTheme.zinc400,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      AnimatedRotation(
+                        turns: _showDetails ? 0.5 : 0.0,
+                        duration: disableAnim
+                            ? Duration.zero
+                            : const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        child: const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 20,
+                          color: AppTheme.zinc300,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            AnimatedCrossFade(
+              firstChild: const SizedBox.shrink(),
+              secondChild: detailedBody,
+              crossFadeState: _showDetails
+                  ? CrossFadeState.showSecond
+                  : CrossFadeState.showFirst,
+              duration: disableAnim
+                  ? Duration.zero
+                  : const Duration(milliseconds: 260),
+              sizeCurve: Curves.easeOutCubic,
+            ),
+          ],
+        );
       },
+    );
+  }
+}
+
+class _CompactMetric extends StatelessWidget {
+  const _CompactMetric({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label.toUpperCase(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.6,
+            color: AppTheme.zinc400,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.editorialPaper,
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FunHighlightsStrip extends StatelessWidget {
+  const _FunHighlightsStrip({
+    required this.stats,
+    required this.hourPersona,
+  });
+
+  final UiStatsSummary stats;
+  final String Function(int hour) hourPersona;
+
+  List<({IconData icon, String kicker, String headline, String detail})>
+      _buildCards() {
+    final cards =
+        <({IconData icon, String kicker, String headline, String detail})>[];
+
+    // 1. Listening Persona from peak hour
+    final peak = stats.peakHour;
+    if (peak != null) {
+      final hh = '${peak.toString().padLeft(2, '0')}:00';
+      cards.add((
+        icon: (peak >= 21 || peak <= 4)
+            ? Icons.nights_stay_rounded
+            : Icons.wb_sunny_rounded,
+        kicker: t('Your Vibe'),
+        headline: hourPersona(peak),
+        detail: t('Most active around {hour}', {'hour': hh}),
+      ));
+    }
+
+    // 2. Replay obsession from #1 track
+    if (stats.topTracks.isNotEmpty) {
+      final top = stats.topTracks.first;
+      cards.add((
+        icon: Icons.repeat_one_rounded,
+        kicker: t('On Repeat'),
+        headline: top.title,
+        detail: t('{plays} plays · {time} on one song', {
+          'plays': top.playCount,
+          'time': formatListeningDuration(top.listenedMs),
+        }),
+      ));
+    }
+
+    // 3. Superfan share from #1 artist
+    final totalMs = stats.totalListenedMs.toInt();
+    if (stats.topArtists.isNotEmpty && totalMs > 0) {
+      final topArtist = stats.topArtists.first;
+      final pct =
+          ((topArtist.listenedMs.toInt() / totalMs) * 100).round().clamp(1, 100);
+      cards.add((
+        icon: Icons.favorite_rounded,
+        kicker: t('Superfan'),
+        headline: '$pct% ${topArtist.artist}',
+        detail: t('Share of your total listening time'),
+      ));
+    }
+
+    // 4. Fun time equivalent (movies / flights)
+    final totalMins = totalMs ~/ 60000;
+    if (totalMins >= 120) {
+      final movies = (totalMins / 120).toStringAsFixed(1);
+      cards.add((
+        icon: Icons.movie_outlined,
+        kicker: t('Time Warp'),
+        headline: t('≈ {n} movies', {'n': movies}),
+        detail: t('Equivalent in back-to-back films'),
+      ));
+    } else if (totalMins > 0) {
+      final donePct = (stats.completionRate * 100).round();
+      final vibe = donePct >= 85
+          ? t('Album Purist')
+          : (donePct >= 60 ? t('Steady Listener') : t('Skip Explorer'));
+      cards.add((
+        icon: Icons.headphones_rounded,
+        kicker: t('Focus'),
+        headline: vibe,
+        detail: t('{pct}% tracks finished', {'pct': donePct}),
+      ));
+    }
+
+    return cards;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cards = _buildCards();
+    if (cards.isEmpty) return const SizedBox.shrink();
+
+    return SizedBox(
+      height: 118,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: cards.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final c = cards[index];
+          return Container(
+            width: 215,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppTheme.zinc900.withValues(alpha: 0.78),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: index == 0
+                    ? AppTheme.accent500.withValues(alpha: 0.35)
+                    : AppTheme.hairline,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(c.icon, size: 14, color: AppTheme.accent400),
+                    const SizedBox(width: 6),
+                    Text(
+                      c.kicker.toUpperCase(),
+                      style: AppTheme.monoStyle(
+                        fontSize: 10,
+                        color: AppTheme.accent400,
+                        letterSpacing: 0.9,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  c.headline,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.displayStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w400,
+                    color: AppTheme.editorialPaper,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  c.detail,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppTheme.zinc400,
+                    height: 1.25,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

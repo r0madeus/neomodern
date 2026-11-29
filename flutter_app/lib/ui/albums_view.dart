@@ -445,8 +445,13 @@ class _AlbumDetailView extends StatelessWidget {
               }
             },
             shuffleActive: controller.snapshot.shuffle,
-            onShuffle: () =>
-                controller.playAlbum(album.id, 0, shuffle: true),
+            onShuffle: () {
+              if (controller.snapshot.current != null) {
+                controller.toggleShuffle();
+              } else {
+                controller.playAlbum(album.id, 0, shuffle: true);
+              }
+            },
             isPinned: isPinned,
             onTogglePin: () => controller.togglePinned('album', album.id),
             extraActions: [

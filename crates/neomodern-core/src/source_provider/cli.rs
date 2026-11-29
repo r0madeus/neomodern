@@ -220,15 +220,29 @@ impl CliJsonProvider {
         payload: &[u8],
         timeout: Duration,
     ) -> Result<Vec<u8>, SourceProviderError> {
-        let mut child = Command::new(command)
-            .args(args)
+        let mut cmd = Command::new(command);
+        cmd.args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| {
-                SourceProviderError::Request(format!("failed to spawn '{command}': {e}"))
-            })?;
+            .stderr(Stdio::piped());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        #[cfg(target_os = "linux")]
+        match std::env::var_os("APPIMAGE_ORIG_LD_LIBRARY_PATH") {
+            Some(orig) if !orig.is_empty() => {
+                cmd.env("LD_LIBRARY_PATH", orig);
+            }
+            _ => {
+                cmd.env_remove("LD_LIBRARY_PATH");
+            }
+        }
+        let mut child = cmd.spawn().map_err(|e| {
+            SourceProviderError::Request(format!("failed to spawn '{command}': {e}"))
+        })?;
 
         if let Some(mut stdin) = child.stdin.take() {
             let _ = stdin.write_all(payload);

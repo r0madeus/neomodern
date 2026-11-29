@@ -671,14 +671,12 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                         ),
                                         onPressed: ctrl.toggleShuffle,
                                       ),
-                                      IconButton(
+                                      AnimatedSkipButton(
+                                        icon: AppIcons.previous,
+                                        size: 40,
+                                        color: Colors.white,
                                         tooltip: t('Previous'),
-                                        padding: const EdgeInsets.all(8),
-                                        icon: const Icon(
-                                          AppIcons.previous,
-                                          size: 40,
-                                          color: Colors.white,
-                                        ),
+                                        nudgeDx: -6,
                                         onPressed:
                                             hasTrack ? ctrl.previous : null,
                                       ),
@@ -691,14 +689,12 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                         ),
                                         onPressed: ctrl.togglePause,
                                       ),
-                                      IconButton(
+                                      AnimatedSkipButton(
+                                        icon: AppIcons.next,
+                                        size: 40,
+                                        color: Colors.white,
                                         tooltip: t('Next'),
-                                        padding: const EdgeInsets.all(8),
-                                        icon: const Icon(
-                                          AppIcons.next,
-                                          size: 40,
-                                          color: Colors.white,
-                                        ),
+                                        nudgeDx: 6,
                                         onPressed: hasTrack ? ctrl.next : null,
                                       ),
                                       _ActiveDotIconButton(
@@ -832,8 +828,8 @@ class _WhiteCirclePlayButtonState extends State<_WhiteCirclePlayButton> {
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
-            child: Icon(
-              widget.playing ? AppIcons.pause : AppIcons.play,
+            child: AnimatedPlayPauseIcon(
+              playing: widget.playing,
               size: widget.iconSize,
               color: AppTheme.zinc950,
             ),

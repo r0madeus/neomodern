@@ -345,7 +345,18 @@ void main() {
     expect(find.text('This Year'), findsOneWidget);
     expect(find.text('All Time'), findsOneWidget);
     expect(find.text('Custom'), findsOneWidget);
+    expect(find.text('Show more details'), findsOneWidget);
 
+    await tester.scrollUntilVisible(
+      find.text('Show more details'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show more details'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hide details'), findsOneWidget);
     expect(find.text('80%'), findsOneWidget);
     expect(find.text('21:00'), findsOneWidget);
     expect(find.text('Friday'), findsOneWidget);

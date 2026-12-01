@@ -915,6 +915,15 @@ class AppStrings {
     'Lyrics earlier': 'Sözleri öne al',
     'Lyrics later': 'Sözleri geciktir',
     'Reset timing': 'Zamanlamayı sıfırla',
+    'Copy error': 'Hatayı kopyala',
+    'Error copied': 'Hata panoya kopyalandı',
+    'Active and recent downloads appear here.':
+        'Devam eden ve son indirmeler burada görünür.',
+    'No failed downloads.': 'Hatalı indirme yok.',
+    'No completed downloads.': 'Tamamlanan indirme yok.',
+    '{n} active': '{n} aktif',
+    '{n} failed': '{n} hatalı',
+    '{n} done': '{n} tamamlandı',
   };
 }
 

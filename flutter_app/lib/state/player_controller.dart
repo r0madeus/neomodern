@@ -249,6 +249,11 @@ class PlayerController extends ChangeNotifier {
 
   UiOnlineStatus? get onlineStatus => _onlineStatus;
   List<UiDownloadJob> get downloads => _downloads;
+  int get activeDownloadCount => _downloads
+      .where((j) => j.state == 'queued' || j.state == 'downloading')
+      .length;
+  int get failedDownloadCount =>
+      _downloads.where((j) => j.state == 'failed').length;
   UiNetSettings? get netSettings => _netSettings;
   UiArtistScanProgress? get artistScanProgress => _artistScanProgress;
   UiUpdateInfo? get updateInfo => _updateInfo;

@@ -11,6 +11,7 @@ import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
+import 'package:neomodern/ui/downloads_view.dart';
 import 'package:neomodern/ui/folders_view.dart';
 import 'package:neomodern/ui/offline_cache_playlist_view.dart';
 import 'package:neomodern/ui/mobile/mini_player.dart';
@@ -35,7 +36,18 @@ enum MobileNavTab {
 
 enum _HomeFilter { all, mixes, albums }
 
-enum _LibraryFilter { all, playlists, albums, artists, songs, folders, offline, favorites, sources }
+enum _LibraryFilter {
+  all,
+  playlists,
+  albums,
+  artists,
+  songs,
+  folders,
+  offline,
+  downloads,
+  favorites,
+  sources,
+}
 
 enum _LibrarySort { recents, alpha }
 
@@ -2986,6 +2998,16 @@ class _LibraryTabState extends State<_LibraryTab> {
                     ),
                     const SizedBox(width: 8),
                     _HomeChip(
+                      label: ctrl.failedDownloadCount > 0
+                          ? '${t('Downloads')} (${ctrl.failedDownloadCount}!)'
+                          : ctrl.activeDownloadCount > 0
+                              ? '${t('Downloads')} (${ctrl.activeDownloadCount})'
+                              : t('Downloads'),
+                      active: _filter == _LibraryFilter.downloads,
+                      onTap: () => _toggleFilter(_LibraryFilter.downloads),
+                    ),
+                    const SizedBox(width: 8),
+                    _HomeChip(
                       label: t('Favorites'),
                       active: _filter == _LibraryFilter.favorites,
                       onTap: () => _toggleFilter(_LibraryFilter.favorites),
@@ -3127,6 +3149,13 @@ class _LibraryTabState extends State<_LibraryTab> {
         else if (_filter == _LibraryFilter.offline)
           Expanded(
             child: OfflineCachePlaylistView(
+              controller: ctrl,
+              compact: true,
+            ),
+          )
+        else if (_filter == _LibraryFilter.downloads)
+          Expanded(
+            child: DownloadsView(
               controller: ctrl,
               compact: true,
             ),

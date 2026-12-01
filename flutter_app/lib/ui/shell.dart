@@ -27,6 +27,7 @@ import 'package:neomodern/ui/sources_view.dart';
 import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/welcome_dialog.dart';
 import 'package:neomodern/ui/widgets/error_toast.dart';
+import 'package:neomodern/ui/downloads_view.dart';
 import 'package:neomodern/ui/folders_view.dart';
 import 'package:neomodern/ui/offline_cache_playlist_view.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
@@ -41,6 +42,7 @@ enum NavTab {
   artists,
   folders,
   offlineCache,
+  downloads,
   search,
   sources,
   recap,
@@ -332,6 +334,9 @@ class _AppShellState extends State<AppShell> {
           onOpenAlbum: _openAlbum,
         ),
       NavTab.offlineCache => OfflineCachePlaylistView(
+          controller: ctrl,
+        ),
+      NavTab.downloads => DownloadsView(
           controller: ctrl,
         ),
       NavTab.search => SearchView(
@@ -761,6 +766,56 @@ class _Sidebar extends StatelessWidget {
             collapsed: collapsed,
             active: selected == NavTab.offlineCache,
             onTap: () => onSelect(NavTab.offlineCache),
+          ),
+          const SizedBox(height: 2),
+          _NavItem(
+            icon: AppIcons.download,
+            label: t('Downloads'),
+            collapsed: collapsed,
+            active: selected == NavTab.downloads,
+            trailingWidget: controller.failedDownloadCount > 0
+                ? Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.danger.withAlpha(36),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: AppTheme.danger.withAlpha(110),
+                      ),
+                    ),
+                    child: Text(
+                      '${controller.failedDownloadCount}',
+                      style: AppTheme.monoStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.danger,
+                      ),
+                    ),
+                  )
+                : controller.activeDownloadCount > 0
+                    ? Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.accentMuted,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '${controller.activeDownloadCount}',
+                          style: AppTheme.monoStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.accent400,
+                          ),
+                        ),
+                      )
+                    : null,
+            onTap: () => onSelect(NavTab.downloads),
           ),
           const SizedBox(height: 2),
           _NavItem(

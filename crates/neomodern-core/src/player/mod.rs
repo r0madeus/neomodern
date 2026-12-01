@@ -355,19 +355,21 @@ impl Inner {
         let Some(d) = self.duration.filter(|d| d.is_finite()) else {
             return Ok(false);
         };
+        let remaining = (d - self.position).max(0.0);
         if self.crossfaded == Some(id)
             || !local
             || self.queue.repeat() == RepeatMode::One
             || d < cf * 2.0 + 1.0
-            || d - self.position > cf
+            || remaining > cf
         {
             return Ok(false);
         }
-        self.crossfaded = Some(id);
         let Some(next) = self.queue.next_index() else {
             return Ok(false);
         };
-        if !self.engine.begin_crossfade(cf)? {
+        self.crossfaded = Some(id);
+        let fade_secs = remaining.min(cf).max(0.25);
+        if !self.engine.begin_crossfade(fade_secs)? {
             return Ok(false);
         }
         // The track counts as finished; the next one starts now, fading in.
@@ -388,6 +390,7 @@ impl Inner {
         self.queue.set_current(Some(index));
         self.engine_next = None; // `load` clears the next slot
         self.eof_advance = false;
+        self.crossfaded = None;
         self.position = 0.0;
         self.duration = None;
         self.resume_position = None;
@@ -1032,6 +1035,9 @@ impl Player {
                 s.eof_advance = false;
                 s.resume_position = None;
                 s.pending_load_seek = None;
+                if s.duration.is_some_and(|d| d - seconds > s.crossfade) {
+                    s.crossfaded = None;
+                }
                 s.engine.seek(seconds)?;
                 s.position = seconds;
             }
@@ -2303,7 +2309,7 @@ mod tests {
         assert_eq!(
             calls.take(),
             [
-                Call::Crossfade(5.0),
+                Call::Crossfade(4.5),
                 Call::Load(pb("b.mp3")),
                 Call::Play,
                 Call::SetNext(Some(pb("c.mp3")))

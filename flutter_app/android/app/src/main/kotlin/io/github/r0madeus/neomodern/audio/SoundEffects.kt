@@ -5,9 +5,14 @@ import android.media.audiofx.Equalizer
 import android.os.Handler
 import android.os.SystemClock
 import android.util.Log
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.ln
 
 /**
@@ -74,35 +79,111 @@ class SoundEffects(private val context: Context, private val handler: Handler) {
 
     private var tail: ExoPlayer? = null
     private var tailToken = 0
+    private var tailReadyListener: Player.Listener? = null
+
+    private fun ensureTail(): ExoPlayer {
+        tail?.let { return it }
+        val attributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .build()
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                /* minBufferMs = */ 5_000,
+                /* maxBufferMs = */ 15_000,
+                /* bufferForPlaybackMs = */ 250,
+                /* bufferForPlaybackAfterRebufferMs = */ 500,
+            )
+            .build()
+        val created = ExoPlayer.Builder(context.applicationContext)
+            .setLoadControl(loadControl)
+            // Never request audio focus on the tail player so it never ducks
+            // or pauses the main MediaSession player.
+            .setAudioAttributes(attributes, /* handleAudioFocus = */ false)
+            .build()
+        tail = created
+        return created
+    }
 
     /**
-     * Plays the rest of `item` from `positionMs` on a second player and
-     * fades it out over `seconds`, while the main player moves on.
+     * Prepares and starts the outgoing track on the warm tail player, invoking
+     * `onReady` once the tail actually reaches `STATE_READY` (or after a short
+     * safety timeout) so the main player does not cut out prematurely.
      */
-    fun startTail(item: MediaItem, positionMs: Long, volume: Float, seconds: Double) {
+    fun prepareAndStartTail(
+        item: MediaItem,
+        positionMs: Long,
+        volume: Float,
+        onReady: () -> Unit,
+    ) {
         stopTail()
-        val player = ExoPlayer.Builder(context.applicationContext).build()
-        tail = player
+        val player = ensureTail()
+        val token = ++tailToken
+        var delivered = false
+        fun finishReady() {
+            if (delivered || token != tailToken) return
+            delivered = true
+            tailReadyListener?.let { player.removeListener(it) }
+            tailReadyListener = null
+            onReady()
+        }
+
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY || state == Player.STATE_ENDED) {
+                    finishReady()
+                }
+            }
+        }
+        tailReadyListener = listener
+        player.addListener(listener)
+
         player.setMediaItem(item)
-        player.seekTo(positionMs)
-        player.volume = volume
+        player.seekTo((positionMs + HANDOFF_LEAD_MS).coerceAtLeast(0L))
+        player.volume = volume.coerceIn(0f, 1f)
         player.prepare()
         player.play()
-        val token = ++tailToken
-        ramp(seconds, { token == tailToken }, { k -> player.volume = volume * (1f - k) }) {
+        handler.postDelayed({ finishReady() }, TAIL_READY_TIMEOUT_MS)
+    }
+
+    /**
+     * Fades the active tail player out using an equal-power cosine curve
+     * (`cos(k * pi/2)`) at ~60 Hz, then stops and clears it while keeping the
+     * ExoPlayer instance warm for future crossfades.
+     */
+    fun fadeTailOut(startVolume: Float, seconds: Double) {
+        val player = tail ?: return
+        val token = tailToken
+        val base = startVolume.coerceIn(0f, 1f)
+        ramp(seconds, { token == tailToken }, { k ->
+            val gain = cos(k.toDouble() * (PI / 2.0)).toFloat().coerceIn(0f, 1f)
+            player.volume = (base * gain).coerceIn(0f, 1f)
+        }) {
             stopTail()
         }
     }
 
     fun stopTail() {
         tailToken++
+        val p = tail ?: return
+        tailReadyListener?.let { p.removeListener(it) }
+        tailReadyListener = null
+        p.stop()
+        p.clearMediaItems()
+    }
+
+    fun release() {
+        stopTail()
         tail?.release()
         tail = null
+        equalizer?.release()
+        equalizer = null
+        equalizerSession = C.AUDIO_SESSION_ID_UNSET
     }
 
     /**
-     * Calls `step` with 0..1 over `seconds` (every 40 ms) while `alive`,
-     * then `done`.
+     * Calls `step` with 0..1 over `seconds` (every 16 ms / ~60 Hz) while
+     * `alive`, then `done`.
      */
     fun ramp(seconds: Double, alive: () -> Boolean, step: (Float) -> Unit, done: () -> Unit) {
         val start = SystemClock.uptimeMillis()
@@ -112,13 +193,16 @@ class SoundEffects(private val context: Context, private val handler: Handler) {
                 if (!alive()) return
                 val k = ((SystemClock.uptimeMillis() - start).toFloat() / total).coerceIn(0f, 1f)
                 step(k)
-                if (k >= 1f) done() else handler.postDelayed(this, 40)
+                if (k >= 1f) done() else handler.postDelayed(this, RAMP_STEP_MS)
             }
         })
     }
 
     companion object {
         private const val TAG = "NeoModernFx"
+        private const val RAMP_STEP_MS = 16L
+        private const val HANDOFF_LEAD_MS = 45L
+        private const val TAIL_READY_TIMEOUT_MS = 300L
         private val BANDS = doubleArrayOf(31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)
     }
 }

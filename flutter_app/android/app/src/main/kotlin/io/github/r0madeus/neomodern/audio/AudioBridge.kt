@@ -17,6 +17,8 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import kotlin.math.PI
+import kotlin.math.sin
 
 /**
  * Flutter platform bridge for Android Media3/ExoPlayer playback.
@@ -51,6 +53,10 @@ class AudioBridge(private val context: Context) :
     private var fadeToken = 0
     /** Fade-in length for the next `loadTrack`, armed by `beginCrossfade`. */
     private var pendingFadeIn: Double? = null
+    /** Outgoing volume of the tail player waiting for the incoming track to reach STATE_READY. */
+    private var pendingTailVolume: Float = 1f
+    /** Active crossfade duration waiting for incoming track STATE_READY. */
+    private var armedFadeIn: Double? = null
 
     /** Whether the Flutter UI is currently in the foreground. */
     private var inForeground = true
@@ -59,9 +65,32 @@ class AudioBridge(private val context: Context) :
         override fun run() {
             if (player.isPlaying) {
                 emitPosition(force = false)
-                val interval = if (inForeground) POSITION_INTERVAL_MS else BACKGROUND_POSITION_INTERVAL_MS
+                val duration = player.duration
+                val remaining = if (duration != C.TIME_UNSET) duration - player.currentPosition else Long.MAX_VALUE
+                // Tighten background polling near the end of a track so crossfade
+                // never overshoots its trigger window while the screen is off.
+                val interval = if (inForeground || remaining in 0..CROSSFADE_POLL_WINDOW_MS) {
+                    POSITION_INTERVAL_MS
+                } else {
+                    BACKGROUND_POSITION_INTERVAL_MS
+                }
                 handler.postDelayed(this, interval)
             }
+        }
+    }
+
+    private fun startArmedCrossfadeIfNeeded() {
+        val seconds = armedFadeIn ?: return
+        armedFadeIn = null
+        val tailVol = pendingTailVolume
+        val token = fadeToken
+        fx.fadeTailOut(tailVol, seconds)
+        fx.ramp(seconds, { token == fadeToken }, { k ->
+            fadeFactor = sin(k.toDouble() * (PI / 2.0)).toFloat().coerceIn(0f, 1f)
+            applyVolume()
+        }) {
+            fadeFactor = 1f
+            applyVolume()
         }
     }
 
@@ -86,7 +115,12 @@ class AudioBridge(private val context: Context) :
 
         override fun onPlaybackStateChanged(state: Int) {
             when (state) {
-                Player.STATE_READY -> emitDurationIfKnown()
+                Player.STATE_READY -> {
+                    emitDurationIfKnown()
+                    if (player.playWhenReady) {
+                        startArmedCrossfadeIfNeeded()
+                    }
+                }
                 Player.STATE_ENDED -> {
                     currentPath?.let { emitEnded(it, "eof") }
                     currentPath = null
@@ -144,6 +178,7 @@ class AudioBridge(private val context: Context) :
     fun detach() {
         handler.removeCallbacks(positionTick)
         player.removeListener(listener)
+        fx.release()
         if (PlayerHolder.onRemoteCommand != null) {
             PlayerHolder.onRemoteCommand = null
         }
@@ -180,17 +215,22 @@ class AudioBridge(private val context: Context) :
                 gain?.let { gains[path] = it.toFloat() }
                 durationSentFor = null
                 fadeToken++
+                armedFadeIn = null
                 val fadeIn = pendingFadeIn
                 pendingFadeIn = null
-                fadeFactor = if (fadeIn != null) 0f else 1f
-                applyVolume()
-                if (fadeIn != null) {
+                if (fadeIn == null) {
+                    fx.stopTail()
+                    fadeFactor = 1f
+                } else {
+                    fadeFactor = 0f
+                    armedFadeIn = fadeIn
                     val token = fadeToken
-                    fx.ramp(fadeIn, { token == fadeToken }, { k ->
-                        fadeFactor = k
-                        applyVolume()
-                    }) {}
+                    // Safety fallback so fade-in starts even if STATE_READY is delayed.
+                    handler.postDelayed({
+                        if (token == fadeToken) startArmedCrossfadeIfNeeded()
+                    }, FADE_IN_READY_TIMEOUT_MS)
                 }
+                applyVolume()
                 // `load` keeps a paused engine paused; Rust calls `play`.
                 player.setMediaItem(item(path))
                 player.prepare()
@@ -220,17 +260,30 @@ class AudioBridge(private val context: Context) :
                     player.prepare()
                 }
                 player.play()
+                if (player.playbackState == Player.STATE_READY) {
+                    startArmedCrossfadeIfNeeded()
+                }
                 result.success(null)
             }
 
             "pause" -> {
+                fadeToken++
+                armedFadeIn = null
+                pendingFadeIn = null
+                fadeFactor = 1f
                 fx.stopTail()
+                applyVolume()
                 player.pause()
                 result.success(null)
             }
 
             "stop" -> {
+                fadeToken++
+                armedFadeIn = null
+                pendingFadeIn = null
+                fadeFactor = 1f
                 fx.stopTail()
+                applyVolume()
                 val was = currentPath
                 currentPath = null
                 player.stop()
@@ -304,9 +357,12 @@ class AudioBridge(private val context: Context) :
                     result.success(false)
                     return
                 }
-                fx.startTail(item(path), player.currentPosition, player.volume, seconds)
+                val startVol = player.volume
+                pendingTailVolume = startVol
                 pendingFadeIn = seconds
-                result.success(true)
+                fx.prepareAndStartTail(item(path), player.currentPosition, startVol) {
+                    result.success(true)
+                }
             }
 
             "updateMetadata" -> {
@@ -449,5 +505,9 @@ class AudioBridge(private val context: Context) :
         private const val POSITION_INTERVAL_MS = 250L
         /** Coarser position updates while backgrounded to save battery. */
         private const val BACKGROUND_POSITION_INTERVAL_MS = 2000L
+        /** Switch to 250ms polling in the last 15 s of a track even when backgrounded. */
+        private const val CROSSFADE_POLL_WINDOW_MS = 15_000L
+        /** Fallback timeout before starting fade-in if STATE_READY is delayed. */
+        private const val FADE_IN_READY_TIMEOUT_MS = 300L
     }
 }

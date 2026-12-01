@@ -13,6 +13,8 @@ import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/backup_settings_section.dart';
 import 'package:neomodern/ui/modules_settings_section.dart';
 import 'package:neomodern/ui/move_folder_dialog.dart';
+import 'package:neomodern/ui/playlist_import_dialog.dart';
+import 'package:neomodern/ui/quality_duplicates_view.dart';
 import 'package:neomodern/ui/sync_settings_section.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
@@ -57,12 +59,26 @@ class _SettingsViewState extends State<SettingsView> {
   ];
 
   double? _crossfadeDraft;
+  double? _speedDraft;
   double? _preampDraft;
   List<double>? _gainsDraft;
+  List<UiAudioOutputDevice> _audioDevices = const [];
+  bool _loadingAudioDevices = false;
   bool _savingCachedLyrics = false;
   bool _sharingLyrics = false;
   _SettingsCategory _category = _SettingsCategory.all;
   int _categoryDirection = 1;
+
+  Future<void> _loadAudioDevices() async {
+    if (Platform.isAndroid || _loadingAudioDevices) return;
+    setState(() => _loadingAudioDevices = true);
+    final devices = await widget.controller.listAudioDevices();
+    if (!mounted) return;
+    setState(() {
+      _audioDevices = devices;
+      _loadingAudioDevices = false;
+    });
+  }
 
   bool _show(_SettingsCategory cat) =>
       _category == _SettingsCategory.all || _category == cat;
@@ -95,6 +111,9 @@ class _SettingsViewState extends State<SettingsView> {
         unawaited(ctrl.refreshLyricsShareStatus());
       }
       unawaited(ctrl.libraryMissingFolders());
+      if (!Platform.isAndroid) {
+        unawaited(_loadAudioDevices());
+      }
     });
   }
 
@@ -154,18 +173,10 @@ class _SettingsViewState extends State<SettingsView> {
   }
 
   Future<void> _importM3u() async {
-    final files = await FilePicker.pickFiles(
-      dialogTitle: t('Import M3U Playlist'),
-      type: FileType.custom,
-      allowedExtensions: const ['m3u', 'm3u8'],
+    final imported = await showPlaylistImportDialog(
+      context: context,
+      controller: widget.controller,
     );
-    if (files.isEmpty) return;
-    final path = files.first.path;
-    if (path == null || path.isEmpty) return;
-    final baseName = File(path).uri.pathSegments.last;
-    final dotIdx = baseName.lastIndexOf('.');
-    final stem = dotIdx > 0 ? baseName.substring(0, dotIdx) : baseName;
-    final imported = await widget.controller.importPlaylistM3u(path, stem);
     if (imported != null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -603,14 +614,34 @@ class _SettingsViewState extends State<SettingsView> {
 
         const SizedBox(height: 20),
 
-        // Playlists & M3U Section
+        // Library tools & playlist import
         _SettingsSection(
-          title: t('Playlists & M3U'),
+          title: t('Library tools'),
           children: [
             _SettingRow(
-              title: t('Import M3U Playlist'),
-              subtitle:
-                  t('Import an .m3u or .m3u8 playlist file into your library'),
+              title: t('Audio quality & duplicates'),
+              subtitle: t(
+                'Inspect audio quality scores and review or hide lower-quality duplicate tracks',
+              ),
+              trailing: OutlinedButton.icon(
+                onPressed: () => showQualityDuplicatesView(
+                  context: context,
+                  controller: ctrl,
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.zinc100,
+                  side: const BorderSide(color: AppTheme.zinc800),
+                ),
+                icon: const Icon(AppIcons.albums, size: 16),
+                label: Text(t('Inspect')),
+              ),
+            ),
+            const Divider(height: 1, color: AppTheme.zinc800),
+            _SettingRow(
+              title: t('Import playlist (M3U / CSV)'),
+              subtitle: t(
+                'Import .m3u, .m3u8, Spotify/Exportify or YouTube Music CSV playlists matched to your local library',
+              ),
               trailing: OutlinedButton.icon(
                 onPressed: _importM3u,
                 style: OutlinedButton.styleFrom(
@@ -618,7 +649,7 @@ class _SettingsViewState extends State<SettingsView> {
                   side: const BorderSide(color: AppTheme.zinc800),
                 ),
                 icon: const Icon(AppIcons.file, size: 16),
-                label: Text(t('Import M3U')),
+                label: Text(t('Import')),
               ),
             ),
           ],
@@ -739,6 +770,142 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
               ],
             ),
+            const Divider(height: 20, color: AppTheme.zinc800),
+            Builder(
+              builder: (context) {
+                final speed = (_speedDraft ?? snap.playbackSpeed).clamp(0.5, 2.0);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                t('Playback speed'),
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppTheme.zinc100,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                t('Adjust playback tempo with pitch preservation'),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.zinc400,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          '${speed.toStringAsFixed(2)}×',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.accent500,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    Slider(
+                      value: speed,
+                      min: 0.5,
+                      max: 2.0,
+                      divisions: 30,
+                      onChanged: (v) => setState(() => _speedDraft = v),
+                      onChangeEnd: (v) async {
+                        setState(() => _speedDraft = null);
+                        await ctrl.setPlaybackSpeed(v);
+                      },
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final preset in const [0.75, 1.0, 1.25, 1.5, 2.0])
+                          ChoiceChip(
+                            label: Text('$preset×'),
+                            selected: (speed - preset).abs() < 0.02,
+                            onSelected: (_) async {
+                              setState(() => _speedDraft = null);
+                              await ctrl.setPlaybackSpeed(preset);
+                            },
+                          ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
+            if (!isAndroid) ...[
+              const Divider(height: 20, color: AppTheme.zinc800),
+              _SettingRow(
+                title: t('Audio output device'),
+                subtitle: t('Choose which speaker, headphones, or DAC receives audio'),
+                stackOnNarrow: true,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 260),
+                      child: DropdownButton<String>(
+                        isExpanded: true,
+                        value: _audioDevices.any((d) => d.name == snap.audioDevice)
+                            ? snap.audioDevice
+                            : 'auto',
+                        dropdownColor: AppTheme.zinc900,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppTheme.zinc100,
+                        ),
+                        items: [
+                          if (!_audioDevices.any((d) => d.name == 'auto'))
+                            DropdownMenuItem(
+                              value: 'auto',
+                              child: Text(
+                                t('System default'),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          for (final d in _audioDevices)
+                            DropdownMenuItem(
+                              value: d.name,
+                              child: Text(
+                                d.name == 'auto'
+                                    ? t('System default')
+                                    : (d.description.isNotEmpty ? d.description : d.name),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            unawaited(ctrl.setAudioDevice(v));
+                          }
+                        },
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: t('Refresh devices'),
+                      icon: _loadingAudioDevices
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(AppIcons.refresh, size: 16, color: AppTheme.zinc400),
+                      onPressed: _loadingAudioDevices ? null : _loadAudioDevices,
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const Divider(height: 20, color: AppTheme.zinc800),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -42,6 +42,8 @@ sealed class UiAndroidAudioCmd with _$UiAndroidAudioCmd {
   }) = UiAndroidAudioCmd_SetEqualizer;
   const factory UiAndroidAudioCmd.setCrossfade({required double seconds}) =
       UiAndroidAudioCmd_SetCrossfade;
+  const factory UiAndroidAudioCmd.setPlaybackSpeed({required double speed}) =
+      UiAndroidAudioCmd_SetPlaybackSpeed;
 }
 
 @freezed

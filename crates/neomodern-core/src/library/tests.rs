@@ -137,7 +137,7 @@ fn schema_version_is_set() {
         .conn()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(v, 17);
+    assert_eq!(v, 18);
 }
 
 #[test]
@@ -692,7 +692,7 @@ fn migrates_a_v1_database_to_latest() {
         .conn()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(v, 17);
+    assert_eq!(v, 18);
     let tracks = lib.tracks_page(0, 10, SortOrder::Title).unwrap();
     assert_eq!(tracks.len(), 1, "existing data survives the migration");
     let pl = lib.create_playlist("Mix", &[tracks[0].id]).unwrap();
@@ -733,7 +733,7 @@ fn migrates_a_v2_database_and_keeps_a_folder_album_whole() {
         let v: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(v, 17);
+        assert_eq!(v, 18);
         let fk_issues = conn
             .prepare("PRAGMA foreign_key_check")
             .unwrap()
@@ -1769,7 +1769,7 @@ fn migrating_to_v8_merges_year_split_albums_and_resplits_artists() {
         .conn()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(v, 17);
+    assert_eq!(v, 18);
     let albums = lib.albums_page(0, 10).unwrap();
     assert_eq!(albums.len(), 1);
     assert_eq!((albums[0].year, albums[0].track_count), (Some(1994), 4));
@@ -1812,7 +1812,7 @@ fn migrating_a_v8_database_adds_tag_history() {
         .conn()
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(v, 17);
+    assert_eq!(v, 18);
     assert_eq!(lib.folders().unwrap().len(), 1);
     let cols: Vec<String> = lib
         .conn()
@@ -2649,4 +2649,73 @@ fn listening_stats_are_reused_until_the_history_changes() {
             .play_count,
         0
     );
+}
+
+#[test]
+fn daylist_and_hidden_duplicate_filtering() {
+    let e = env();
+    scanned_tracks(
+        &e,
+        &["Morning One", "Morning Two", "Morning Three", "Evening One"],
+    );
+    let tracks = e.lib.tracks_page(0, 10, SortOrder::Title).unwrap();
+    assert_eq!(tracks.len(), 4);
+
+    // Compute local morning (09:00) and local evening (19:00) unix timestamps
+    // through SQLite so the test is independent of the runner's timezone.
+    let (morning_ts, evening_ts): (i64, i64) = {
+        let conn = e.lib.conn();
+        let m: i64 = conn
+            .query_row(
+                "SELECT CAST(strftime('%s', '2026-05-04 09:00:00', 'utc') AS INTEGER) \
+                 - (CAST(strftime('%s', '2026-05-04 09:00:00', 'localtime') AS INTEGER) \
+                    - CAST(strftime('%s', '2026-05-04 09:00:00') AS INTEGER))",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let ev: i64 = m + 10 * 3600;
+        (m, ev)
+    };
+
+    for t in tracks.iter().filter(|t| t.title.starts_with("Morning")) {
+        e.lib
+            .record_listen_event(super::NewListenEvent {
+                path: t.path.clone(),
+                title: t.title.clone(),
+                artist: t.artist.clone(),
+                duration_ms: Some(120_000),
+                started_at: morning_ts - 86_400,
+                ended_at: morning_ts - 86_400 + 120,
+                listened_ms: 120_000,
+                completed: true,
+                skipped: false,
+            })
+            .unwrap();
+    }
+
+    let detail =
+        super::db::home_mix_detail(&e.lib.conn(), e.lib.active_profile(), "daylist", morning_ts)
+            .unwrap()
+            .expect("morning daylist should be available");
+    assert_eq!(detail.mix.id, "daylist");
+    assert_eq!(detail.mix.subject.as_deref(), Some("morning"));
+    assert_eq!(detail.tracks.len(), 3);
+
+    // Evening has no listens, so Daylist should not appear in evening slot.
+    let ev_detail =
+        super::db::home_mix_detail(&e.lib.conn(), e.lib.active_profile(), "daylist", evening_ts)
+            .unwrap();
+    assert!(ev_detail.is_none());
+
+    // Hiding a track removes it from tracks_page and from Daylist.
+    let hide_id = tracks[0].id;
+    e.lib.set_track_hidden(hide_id, true).unwrap();
+    let visible = e.lib.tracks_page(0, 10, SortOrder::Title).unwrap();
+    assert_eq!(visible.len(), 3);
+    assert!(visible.iter().all(|t| t.id != hide_id));
+
+    // Unhiding restores it.
+    e.lib.set_track_hidden(hide_id, false).unwrap();
+    assert_eq!(e.lib.tracks_page(0, 10, SortOrder::Title).unwrap().len(), 4);
 }

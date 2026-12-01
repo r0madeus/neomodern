@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 /// The newest schema this build knows; a newer database is refused.
-pub const SCHEMA_VERSION: i64 = 17;
+pub const SCHEMA_VERSION: i64 = 18;
 
 pub(super) const SCHEMA_V1: &str = "
 CREATE TABLE folders (
@@ -406,6 +406,29 @@ fn migrate_v17(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Schema v18: technical audio quality properties (codec, bitrate, sample rate,
+/// bit depth, channels, quality_score) and a reversible `hidden` flag for
+/// lower-quality duplicate tracks.
+fn migrate_v18(conn: &Connection) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    for (col, ty) in [
+        ("codec", "TEXT"),
+        ("bitrate_kbps", "INTEGER"),
+        ("sample_rate_hz", "INTEGER"),
+        ("bit_depth", "INTEGER"),
+        ("channels", "INTEGER"),
+        ("quality_score", "INTEGER"),
+        ("hidden", "INTEGER NOT NULL DEFAULT 0"),
+    ] {
+        if !has_column(&tx, "tracks", col)? {
+            tx.execute_batch(&format!("ALTER TABLE tracks ADD COLUMN {col} {ty};"))?;
+        }
+    }
+    tx.pragma_update(None, "user_version", 18)?;
+    tx.commit()?;
+    Ok(())
+}
+
 /// Schema v16: an optional PIN per profile (K25), stored salted and hashed
 /// (see `library::profiles`). Repeating it is harmless.
 fn migrate_v16(conn: &Connection) -> Result<()> {
@@ -597,6 +620,9 @@ pub fn init_with_first_profile(conn: &Connection, first_profile_name: &str) -> R
     }
     if version < 17 {
         migrate_v17(conn)?;
+    }
+    if version < 18 {
+        migrate_v18(conn)?;
     }
     // Indexes of the profile-scoped queries lead with `profile_id`.
     conn.execute_batch(
@@ -1022,12 +1048,18 @@ fn build_filter(query: &str, clause_for_param: impl Fn(usize) -> String) -> Filt
 }
 
 fn track_filter(query: &str) -> Filter {
-    build_filter(query, |i| {
+    let mut f = build_filter(query, |i| {
         format!(
             "(t.title LIKE ?{i} ESCAPE '\\' OR t.artist LIKE ?{i} ESCAPE '\\' \
              OR COALESCE(a.title, '') LIKE ?{i} ESCAPE '\\')"
         )
-    })
+    });
+    if f.where_sql.is_empty() {
+        f.where_sql = "WHERE COALESCE(t.hidden, 0) = 0".to_owned();
+    } else {
+        f.where_sql = format!("{} AND COALESCE(t.hidden, 0) = 0", f.where_sql);
+    }
+    f
 }
 
 fn album_filter(query: &str) -> Filter {
@@ -3258,6 +3290,7 @@ const SECS_PER_DAY: i64 = 86_400;
 const MIN_MIX_TRACKS: usize = 3;
 const MIX_LIMIT: i64 = 25;
 
+const MIX_DAYLIST: &str = "daylist";
 const MIX_WEEKLY_FAVORITES: &str = "weekly-favorites";
 const MIX_ON_REPEAT: &str = "on-repeat";
 const MIX_REDISCOVER: &str = "rediscover";
@@ -3713,6 +3746,109 @@ fn focus_mix_data(
     Ok(None)
 }
 
+fn daylist_slot(hour: i64) -> (&'static str, i64, i64, u64) {
+    match hour {
+        5..=11 => ("morning", 5, 11, 1),
+        12..=16 => ("afternoon", 12, 16, 2),
+        17..=21 => ("evening", 17, 21, 3),
+        _ => ("late_night", 22, 4, 4),
+    }
+}
+
+/// Time-of-day + weekday/weekend dynamic mix built from `listen_events.started_at`.
+///
+/// Events in the same local time-of-day window (Morning / Afternoon / Evening /
+/// Late Night) are scored by completion and listen time, with a 1.5x boost when
+/// the weekday/weekend class matches today.
+fn daylist_data(
+    conn: &Connection,
+    profile: ProfileId,
+    now: i64,
+) -> Result<Option<(&'static str, &'static str, Vec<TrackRow>)>> {
+    let (local_hour, local_dow): (i64, i64) = conn.query_row(
+        "SELECT CAST(strftime('%H', ?1, 'unixepoch', 'localtime') AS INTEGER),
+                CAST(strftime('%w', ?1, 'unixepoch', 'localtime') AS INTEGER)",
+        [now],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    let (slot_key, start_h, end_h, slot_seed) = daylist_slot(local_hour);
+    let is_weekend = local_dow == 0 || local_dow == 6;
+    let day_kind = if is_weekend { "weekend" } else { "weekday" };
+    let since = now.saturating_sub(180 * SECS_PER_DAY);
+    let pr = profile.0;
+
+    let hour_cond = if start_h <= end_h {
+        format!(
+            "CAST(strftime('%H', e.started_at, 'unixepoch', 'localtime') AS INTEGER) BETWEEN {start_h} AND {end_h}"
+        )
+    } else {
+        format!(
+            "(CAST(strftime('%H', e.started_at, 'unixepoch', 'localtime') AS INTEGER) >= {start_h} \
+             OR CAST(strftime('%H', e.started_at, 'unixepoch', 'localtime') AS INTEGER) <= {end_h})"
+        )
+    };
+    let weekend_expr =
+        "CAST(strftime('%w', e.started_at, 'unixepoch', 'localtime') AS INTEGER) IN (0, 6)";
+    let day_weight = if is_weekend {
+        format!("CASE WHEN {weekend_expr} THEN 1.5 ELSE 1.0 END")
+    } else {
+        format!("CASE WHEN {weekend_expr} THEN 1.0 ELSE 1.5 END")
+    };
+
+    let sql = format!(
+        "WITH matched AS (
+             SELECT COALESCE(e.track_id, tp.id) AS tid,
+                    ({day_weight}) * (e.completed * 2.0 + e.listened_ms / 30000.0) AS score
+             FROM listen_events e
+             LEFT JOIN tracks tp ON e.track_id IS NULL AND tp.path = e.path
+             WHERE e.profile_id = {pr}
+               AND e.started_at >= ?1
+               AND e.skipped = 0
+               AND {PLAY_EXPR} = 1
+               AND {hour_cond}
+               AND COALESCE(e.track_id, tp.id) IS NOT NULL
+         )
+         SELECT m.tid, SUM(m.score) AS total_score
+         FROM matched m
+         JOIN tracks t ON t.id = m.tid
+         WHERE COALESCE(t.hidden, 0) = 0
+         GROUP BY m.tid
+         ORDER BY total_score DESC
+         LIMIT ?2"
+    );
+    let mut st = conn.prepare(&sql)?;
+    let mut scored: Vec<(i64, f64)> = st
+        .query_map(rusqlite::params![since, MIX_LIMIT * 2], |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?))
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+
+    if scored.len() < MIN_MIX_TRACKS {
+        return Ok(None);
+    }
+
+    // Apply a light daily deterministic tie-breaker within similar score bands
+    // so the mix feels fresh each day without reshuffling on every home load.
+    let day_seed = now.div_euclid(SECS_PER_DAY) ^ (slot_seed as i64);
+    scored.sort_by(|(id_a, sc_a), (id_b, sc_b)| {
+        let band_a = (*sc_a * 2.0).round() as i64;
+        let band_b = (*sc_b * 2.0).round() as i64;
+        band_b
+            .cmp(&band_a)
+            .then_with(|| daily_rank(*id_a, day_seed).cmp(&daily_rank(*id_b, day_seed)))
+    });
+    let ids: Vec<i64> = scored
+        .into_iter()
+        .take(MIX_LIMIT as usize)
+        .map(|(id, _)| id)
+        .collect();
+    let tracks = tracks_by_ids_in_order(conn, profile, &ids)?;
+    if tracks.len() < MIN_MIX_TRACKS {
+        return Ok(None);
+    }
+    Ok(Some((slot_key, day_kind, tracks)))
+}
+
 fn mix_detail_for_id(
     conn: &Connection,
     profile: ProfileId,
@@ -3720,6 +3856,27 @@ fn mix_detail_for_id(
     now: i64,
 ) -> Result<Option<HomeMixDetail>> {
     match mix_id {
+        MIX_DAYLIST => {
+            let Some((slot_key, day_kind, tracks)) = daylist_data(conn, profile, now)? else {
+                return Ok(None);
+            };
+            let title = match slot_key {
+                "morning" => "Morning Daylist",
+                "afternoon" => "Afternoon Daylist",
+                "evening" => "Evening Daylist",
+                _ => "Late Night Daylist",
+            };
+            let mut mix = build_mix_meta(
+                MIX_DAYLIST,
+                MIX_DAYLIST,
+                title,
+                Some(slot_key.to_owned()),
+                "Based on what you usually play at this time",
+                &tracks,
+            );
+            mix.subject_kind = Some(day_kind.to_owned());
+            Ok(Some(HomeMixDetail { mix, tracks }))
+        }
         MIX_WEEKLY_FAVORITES => {
             let tracks = weekly_favorites_tracks(conn, profile, now)?;
             if tracks.len() < MIN_MIX_TRACKS {
@@ -3863,6 +4020,7 @@ pub fn home_feed(conn: &Connection, profile: ProfileId, now: i64) -> Result<Home
 
     let mut mixes = Vec::new();
     for id in [
+        MIX_DAYLIST,
         MIX_WEEKLY_FAVORITES,
         MIX_ON_REPEAT,
         MIX_REDISCOVER,
@@ -3882,4 +4040,198 @@ pub fn home_feed(conn: &Connection, profile: ProfileId, now: i64) -> Result<Home
         mixes,
         has_history,
     })
+}
+
+// ---------------------------------------------------------------------
+// Audio quality scoring, duplicates & playlist import helpers
+// ---------------------------------------------------------------------
+
+pub fn tracks_missing_quality(conn: &Connection, limit: u32) -> Result<Vec<(i64, String)>> {
+    let mut st = conn.prepare(
+        "SELECT id, path FROM tracks WHERE quality_score IS NULL ORDER BY id ASC LIMIT ?1",
+    )?;
+    let rows = st
+        .query_map([i64::from(limit)], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
+pub fn update_track_quality(
+    conn: &Connection,
+    track_id: i64,
+    info: &super::quality::AudioQualityInfo,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE tracks
+         SET codec = ?1,
+             bitrate_kbps = ?2,
+             sample_rate_hz = ?3,
+             bit_depth = ?4,
+             channels = ?5,
+             quality_score = ?6
+         WHERE id = ?7",
+        rusqlite::params![
+            info.codec,
+            info.bitrate_kbps.map(i64::from),
+            info.sample_rate_hz.map(i64::from),
+            info.bit_depth.map(i64::from),
+            info.channels.map(i64::from),
+            info.quality_score.map(i64::from),
+            track_id,
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn duplicate_candidates(conn: &Connection) -> Result<Vec<super::quality::DuplicateCandidate>> {
+    let mut st = conn.prepare(
+        "SELECT t.id, t.title, t.artist, COALESCE(a.title, ''), t.path, t.duration_ms,
+                t.size, t.codec, t.bitrate_kbps, t.sample_rate_hz, t.bit_depth,
+                t.quality_score, COALESCE(t.hidden, 0)
+         FROM tracks t
+         LEFT JOIN albums a ON a.id = t.album_id",
+    )?;
+    let rows = st
+        .query_map([], |r| {
+            Ok(super::quality::DuplicateCandidate {
+                id: r.get(0)?,
+                title: r.get(1)?,
+                artist: r.get(2)?,
+                album: r.get(3)?,
+                path: r.get(4)?,
+                duration_ms: r
+                    .get::<_, Option<i64>>(5)?
+                    .and_then(|v| u64::try_from(v).ok()),
+                file_size: r
+                    .get::<_, i64>(6)
+                    .ok()
+                    .and_then(|v| u64::try_from(v).ok())
+                    .unwrap_or(0),
+                codec: r.get(7)?,
+                bitrate_kbps: r
+                    .get::<_, Option<i64>>(8)?
+                    .and_then(|v| u32::try_from(v).ok()),
+                sample_rate_hz: r
+                    .get::<_, Option<i64>>(9)?
+                    .and_then(|v| u32::try_from(v).ok()),
+                bit_depth: r
+                    .get::<_, Option<i64>>(10)?
+                    .and_then(|v| u8::try_from(v).ok()),
+                quality_score: r
+                    .get::<_, Option<i64>>(11)?
+                    .and_then(|v| u8::try_from(v).ok()),
+                hidden: r.get::<_, i64>(12)? != 0,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
+pub fn quality_summary(conn: &Connection) -> Result<super::quality::QualitySummary> {
+    let mut summary = super::quality::QualitySummary::default();
+    let mut st = conn.prepare("SELECT quality_score FROM tracks")?;
+    let scores = st
+        .query_map([], |r| r.get::<_, Option<i64>>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    summary.total_tracks = scores.len() as u64;
+    for sc in scores {
+        match sc.and_then(|v| u8::try_from(v).ok()) {
+            None => summary.unanalyzed_tracks += 1,
+            Some(score) => {
+                summary.analyzed_tracks += 1;
+                match super::quality::quality_tier(score) {
+                    "hi_res" => summary.hi_res_count += 1,
+                    "lossless" => summary.lossless_count += 1,
+                    "high" => summary.high_count += 1,
+                    "standard" => summary.standard_count += 1,
+                    _ => summary.low_count += 1,
+                }
+            }
+        }
+    }
+
+    let groups = super::quality::group_duplicates(duplicate_candidates(conn)?);
+    summary.duplicate_groups = groups.len() as u64;
+    for g in &groups {
+        for t in g.tracks.iter().skip(1) {
+            summary.extra_duplicate_tracks += 1;
+            summary.reclaimable_bytes = summary.reclaimable_bytes.saturating_add(t.file_size);
+        }
+    }
+    Ok(summary)
+}
+
+pub fn set_track_hidden(conn: &Connection, track_id: i64, hidden: bool) -> Result<()> {
+    conn.execute(
+        "UPDATE tracks SET hidden = ?1 WHERE id = ?2",
+        rusqlite::params![i64::from(hidden), track_id],
+    )?;
+    Ok(())
+}
+
+pub fn delete_track_by_id(conn: &Connection, track_id: i64) -> Result<Option<String>> {
+    let path: Option<String> = conn
+        .query_row("SELECT path FROM tracks WHERE id = ?1", [track_id], |r| {
+            r.get(0)
+        })
+        .optional()?;
+    if path.is_some() {
+        conn.execute("DELETE FROM tracks WHERE id = ?1", [track_id])?;
+    }
+    Ok(path)
+}
+
+pub fn import_candidates(
+    conn: &Connection,
+) -> Result<Vec<super::playlist_import::ImportCandidate>> {
+    let mut st = conn.prepare(
+        "SELECT id, path, title, artist, duration_ms, codec, bitrate_kbps,
+                sample_rate_hz, bit_depth, quality_score, COALESCE(hidden, 0)
+         FROM tracks",
+    )?;
+    let rows = st
+        .query_map([], |r| {
+            let path: String = r.get(1)?;
+            let codec: Option<String> = r.get(5)?;
+            let bitrate_kbps = r
+                .get::<_, Option<i64>>(6)?
+                .and_then(|v| u32::try_from(v).ok());
+            let sample_rate_hz = r
+                .get::<_, Option<i64>>(7)?
+                .and_then(|v| u32::try_from(v).ok());
+            let bit_depth = r
+                .get::<_, Option<i64>>(8)?
+                .and_then(|v| u8::try_from(v).ok());
+            let score = r
+                .get::<_, Option<i64>>(9)?
+                .and_then(|v| u8::try_from(v).ok())
+                .unwrap_or_else(|| {
+                    let c = codec.unwrap_or_else(|| {
+                        Path::new(&path)
+                            .extension()
+                            .and_then(|e| e.to_str())
+                            .map(|e| e.to_ascii_uppercase())
+                            .unwrap_or_else(|| "AUDIO".to_owned())
+                    });
+                    super::quality::compute_quality_score(
+                        &c,
+                        bitrate_kbps,
+                        sample_rate_hz,
+                        bit_depth,
+                    )
+                });
+            Ok(super::playlist_import::ImportCandidate {
+                id: r.get(0)?,
+                path,
+                title: r.get(2)?,
+                artist: r.get(3)?,
+                duration_ms: r
+                    .get::<_, Option<i64>>(4)?
+                    .and_then(|v| u64::try_from(v).ok()),
+                quality_score: score,
+                hidden: r.get::<_, i64>(10)? != 0,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
 }

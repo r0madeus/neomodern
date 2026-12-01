@@ -248,6 +248,12 @@ pub struct SessionState {
     /// Crossfade length in seconds; 0 = off.
     #[serde(default)]
     pub crossfade_seconds: f64,
+    /// Playback speed multiplier (0.5..=2.0), pitch-preserved.
+    #[serde(default = "default_playback_speed")]
+    pub playback_speed: f64,
+    /// Selected desktop audio output device (`"auto"` for system default).
+    #[serde(default = "default_audio_device")]
+    pub audio_device: String,
     /// PC <-> phone sync (docs/SYNC.md): the desktop listens for paired
     /// phones only while this is on. Off by default. Owned by
     /// [`SessionStore`].
@@ -299,6 +305,8 @@ impl Default for SessionState {
             welcome_done: false,
             equalizer: crate::audio::Equalizer::default(),
             crossfade_seconds: 0.0,
+            playback_speed: default_playback_speed(),
+            audio_device: default_audio_device(),
             net_updates: true,
             allow_phone_connections: false,
             jam_enabled: false,
@@ -308,6 +316,14 @@ impl Default for SessionState {
             auto_backup: AutoBackup::default(),
         }
     }
+}
+
+fn default_playback_speed() -> f64 {
+    1.0
+}
+
+fn default_audio_device() -> String {
+    "auto".to_owned()
 }
 
 impl SessionState {
@@ -926,6 +942,8 @@ mod tests {
                 gains_db: [3.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 2.0, 3.0],
             },
             crossfade_seconds: 6.0,
+            playback_speed: 1.25,
+            audio_device: "auto".to_owned(),
             allow_phone_connections: true,
             jam_enabled: true,
             jam_guest_enabled: true,

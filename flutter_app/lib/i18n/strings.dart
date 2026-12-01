@@ -691,6 +691,68 @@ class AppStrings {
     '{n} songs were not found in the new location.':
         'Yeni konumda {n} şarkı bulunamadı.',
     'Moved folder ({n} tracks updated)': 'Klasör taşındı ({n} parça güncellendi)',
+    'Morning Daylist': 'Sabah Daylist\'i',
+    'Afternoon Daylist': 'Öğleden Sonra Daylist\'i',
+    'Evening Daylist': 'Akşam Daylist\'i',
+    'Late Night Daylist': 'Gece Daylist\'i',
+    'Based on what you usually play at this time':
+        'Bu saatlerde genelde dinlediklerinden',
+    'Library tools': 'Kütüphane araçları',
+    'Audio quality & duplicates': 'Ses kalitesi ve kopyalar',
+    'Inspect audio quality scores and review or hide lower-quality duplicate tracks':
+        'Ses kalitesi puanlarını incele, düşük kaliteli kopya şarkıları gizle veya yönet',
+    'Inspect': 'İncele',
+    'Import playlist (M3U / CSV)': 'Çalma listesi içe aktar (M3U / CSV)',
+    'Import .m3u, .m3u8, Spotify/Exportify or YouTube Music CSV playlists matched to your local library':
+        '.m3u, .m3u8, Spotify/Exportify veya YouTube Music CSV listelerini yerel kütüphanenle eşleştirerek içe aktar',
+    'Import playlist': 'Çalma listesi içe aktar',
+    '{matched} of {total} tracks matched in your library':
+        'Kütüphanende {total} şarkıdan {matched} tanesi eşleşti',
+    '{n} missing': '{n} eksik',
+    'Matched': 'Eşleşen',
+    'Every track was matched!': 'Tüm şarkılar eşleşti!',
+    'No matching tracks found in your local library.':
+        'Yerel kütüphanende eşleşen şarkı bulunamadı.',
+    'Import {n} tracks': '{n} şarkıyı içe aktar',
+    'Library quality breakdown': 'Kütüphane kalite dağılımı',
+    '{analyzed} of {total} tracks analyzed ({pending} pending)':
+        '{total} şarkıdan {analyzed} tanesi analiz edildi ({pending} bekliyor)',
+    '{total} tracks analyzed': '{total} şarkı analiz edildi',
+    'Analyzing': 'Analiz ediliyor',
+    'Analyze library': 'Kütüphaneyi analiz et',
+    'Analyzed {n} tracks': '{n} şarkı analiz edildi',
+    'All tracks are already analyzed': 'Tüm şarkılar zaten analiz edildi',
+    'Hi-Res': 'Hi-Res',
+    'Lossless': 'Kayıpsız',
+    'High': 'Yüksek',
+    'Standard': 'Standart',
+    'Low': 'Düşük',
+    'Duplicate tracks': 'Kopya şarkılar',
+    '{groups} groups · {extra} extra copies ({size})':
+        '{groups} grup · {extra} fazladan kopya ({size})',
+    'Hide lower-quality copies': 'Düşük kaliteli kopyaları gizle',
+    'Hidden {n} lower-quality copies (files kept on disk)':
+        '{n} düşük kaliteli kopya gizlendi (dosyalar diskte korundu)',
+    'All lower-quality copies are already hidden':
+        'Tüm düşük kaliteli kopyalar zaten gizli',
+    'No duplicate songs found in your library.':
+        'Kütüphanende kopya şarkı bulunamadı.',
+    'Recommended': 'Önerilen',
+    'Hidden': 'Gizli',
+    'Hide': 'Gizle',
+    'Unhide': 'Göster',
+    'Delete duplicate file?': 'Kopya dosya silinsin mi?',
+    'This permanently deletes the audio file from your device. You can hide it instead if you want to keep the file.':
+        'Bu işlem ses dosyasını cihazından kalıcı olarak siler. Dosyayı korumak istiyorsan bunun yerine gizleyebilirsin.',
+    'Delete file': 'Dosyayı sil',
+    'Playback speed': 'Oynatma hızı',
+    'Adjust playback tempo with pitch preservation':
+        'Ses perdesini koruyarak oynatma hızını ayarla',
+    'Audio output device': 'Ses çıkış cihazı',
+    'Choose which speaker, headphones, or DAC receives audio':
+        'Sesin hangi hoparlör, kulaklık veya DAC üzerinden verileceğini seç',
+    'System default': 'Sistem varsayılanı',
+    'Refresh devices': 'Cihazları yenile',
   };
 }
 

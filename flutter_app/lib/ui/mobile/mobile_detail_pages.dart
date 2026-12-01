@@ -251,7 +251,7 @@ class MobileTrackTile extends StatelessWidget {
                     Row(
                       children: [
                         if (subtitle.isNotEmpty)
-                          Expanded(
+                          Flexible(
                             child: Text(
                               subtitle,
                               maxLines: 1,
@@ -264,7 +264,14 @@ class MobileTrackTile extends StatelessWidget {
                           ),
                         if (controller.showFormatBadges &&
                             audioFormatFromPath(track.path) != null) ...[
-                          if (subtitle.isNotEmpty) const SizedBox(width: 6),
+                          if (subtitle.isNotEmpty)
+                            const Text(
+                              ' · ',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.zinc500,
+                              ),
+                            ),
                           AudioFormatBadge(path: track.path),
                         ],
                       ],

@@ -227,6 +227,9 @@ void main() {
       find.text('Audio playback, watched folders, and offline privacy'),
       findsNothing,
     );
+    expect(find.text('Language'), findsWidgets);
+    await tester.tap(find.text('Library'));
+    await tester.pumpAndSettle();
     expect(find.text('Library Folders'), findsOneWidget);
     await tester.tap(find.text('Audio'));
     await tester.pumpAndSettle();

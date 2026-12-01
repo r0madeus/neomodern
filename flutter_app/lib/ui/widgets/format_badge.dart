@@ -71,26 +71,17 @@ class AudioFormatBadge extends StatelessWidget {
     if (ext == null) return const SizedBox.shrink();
     final lossless = _isLossless(ext);
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-      decoration: BoxDecoration(
+    return Text(
+      ext,
+      maxLines: 1,
+      softWrap: false,
+      style: AppTheme.monoStyle(
+        fontSize: 10,
+        fontWeight: lossless ? FontWeight.w600 : FontWeight.w500,
+        letterSpacing: 0.45,
         color: lossless
-            ? AppTheme.accentMuted
-            : AppTheme.zinc900.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(3),
-        border: Border.all(
-          color: lossless
-              ? AppTheme.accent500.withValues(alpha: 0.35)
-              : AppTheme.hairline,
-        ),
-      ),
-      child: Text(
-        ext,
-        style: AppTheme.monoStyle(
-          fontSize: 9.5,
-          fontWeight: FontWeight.w600,
-          color: lossless ? AppTheme.accent400 : AppTheme.zinc400,
-        ),
+            ? AppTheme.accent400.withValues(alpha: 0.82)
+            : AppTheme.zinc500,
       ),
     );
   }

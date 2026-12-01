@@ -1752,6 +1752,10 @@ impl Library {
         Ok(removed)
     }
 
+    pub fn list_hidden_tracks(&self) -> Result<Vec<TrackRow>> {
+        db::list_hidden_tracks(&self.conn())
+    }
+
     pub fn browse_folder(&self, folder_path: Option<&str>) -> Result<FolderBrowsePage> {
         db::browse_folder(&self.conn(), folder_path)
     }

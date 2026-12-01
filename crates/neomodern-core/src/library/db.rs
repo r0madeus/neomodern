@@ -4660,6 +4660,45 @@ pub fn delete_trashed_track_row(conn: &Connection, trash_id: i64) -> Result<()> 
     Ok(())
 }
 
+pub fn list_hidden_tracks(conn: &Connection) -> Result<Vec<TrackRow>> {
+    let mut stmt = conn.prepare(
+        "SELECT t.id, t.title, t.artist, COALESCE(a.title, ''), t.album_id,
+                t.track_no, t.disc_no, t.year, t.duration_ms, t.path, a.cover
+         FROM tracks t
+         LEFT JOIN albums a ON a.id = t.album_id
+         WHERE COALESCE(t.hidden, 0) != 0
+         ORDER BY t.artist COLLATE NOCASE, t.title COLLATE NOCASE",
+    )?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(TrackRow {
+                id: r.get(0)?,
+                title: r.get(1)?,
+                artist: r.get(2)?,
+                album: r.get(3)?,
+                album_id: r.get(4)?,
+                track_no: r
+                    .get::<_, Option<i64>>(5)?
+                    .and_then(|v| u32::try_from(v).ok()),
+                disc_no: r
+                    .get::<_, Option<i64>>(6)?
+                    .and_then(|v| u32::try_from(v).ok()),
+                year: r
+                    .get::<_, Option<i64>>(7)?
+                    .and_then(|v| i32::try_from(v).ok()),
+                duration_ms: r
+                    .get::<_, Option<i64>>(8)?
+                    .and_then(|v| u64::try_from(v).ok()),
+                path: r.get(9)?,
+                cover: r.get(10)?,
+                plays: 0,
+                added_to_playlist: None,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
 #[cfg(test)]
 mod browse_folder_tests {
     use super::*;

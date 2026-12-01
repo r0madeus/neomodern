@@ -1249,3 +1249,68 @@ fn the_pairing_name_adds_the_profile_only_when_there_are_several() {
     let long = "x".repeat(300);
     assert!(name(&long, &long, 3).chars().count() <= 200);
 }
+
+#[test]
+fn wifi_transfer_searches_and_copies_track_byte_for_byte() {
+    rt(async {
+        let transfer_src = TempDir::new().unwrap();
+        let wav_path = transfer_src
+            .path()
+            .join("Transfer Artist - Transfer Demo.wav");
+        let spec = hound::WavSpec {
+            channels: 2,
+            sample_rate: 44100,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        {
+            let mut w = hound::WavWriter::create(&wav_path, spec).unwrap();
+            for i in 0..2048i16 {
+                w.write_sample(i).unwrap();
+                w.write_sample(-i).unwrap();
+            }
+            w.finalize().unwrap();
+        }
+        let original_bytes = std::fs::read(&wav_path).unwrap();
+        let src_dir_str = transfer_src.path().to_str().unwrap().to_owned();
+        let wav_path_str = crate::library::scan::display_path(&wav_path);
+
+        let pair = paired(|pc, _| {
+            let fid = pc.lib.add_folder(&src_dir_str).unwrap();
+            pc.lib.rescan_files(&[(wav_path_str.clone(), fid)]).unwrap();
+        })
+        .await;
+
+        let results = pair
+            .phone
+            .svc
+            .transfer_search("Transfer Demo".into(), 20)
+            .await
+            .unwrap();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].title, "Transfer Demo");
+        assert_eq!(results[0].artist, "Transfer Artist");
+        assert_eq!(results[0].size, original_bytes.len() as u64);
+
+        let phone_dest = TempDir::new().unwrap();
+        let saved_path = pair
+            .phone
+            .svc
+            .transfer_pull_track(results[0].track_id, phone_dest.path().to_path_buf())
+            .await
+            .unwrap();
+        let copied_bytes = std::fs::read(&saved_path).unwrap();
+        assert_eq!(copied_bytes, original_bytes);
+        assert!(
+            pair.phone
+                .lib
+                .track_id_by_path(&saved_path)
+                .unwrap()
+                .is_some(),
+            "copied track should be immediately indexed in the phone library"
+        );
+
+        pair.pc.svc.shutdown().await;
+        pair.phone.svc.shutdown().await;
+    });
+}

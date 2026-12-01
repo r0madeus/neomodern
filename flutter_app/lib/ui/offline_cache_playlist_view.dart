@@ -30,18 +30,42 @@ class _OfflineCachePlaylistViewState extends State<OfflineCachePlaylistView> {
   bool _loading = true;
   bool _busy = false;
   String? _error;
+  String? _lastTrackPath;
+  Timer? _autoRefreshTimer;
 
   @override
   void initState() {
     super.initState();
+    _lastTrackPath = widget.controller.snapshot.current?.path;
+    widget.controller.addListener(_onControllerChanged);
     unawaited(_load());
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  @override
+  void dispose() {
+    _autoRefreshTimer?.cancel();
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    final path = widget.controller.snapshot.current?.path;
+    if (path != _lastTrackPath) {
+      _lastTrackPath = path;
+      _autoRefreshTimer?.cancel();
+      _autoRefreshTimer = Timer(const Duration(seconds: 3), () {
+        if (mounted) unawaited(_load(silent: true));
+      });
+    }
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final st = await streamCacheStatus();
       if (!mounted) return;
@@ -53,7 +77,7 @@ class _OfflineCachePlaylistViewState extends State<OfflineCachePlaylistView> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = e.toString();
+        if (!silent) _error = e.toString();
       });
     }
   }

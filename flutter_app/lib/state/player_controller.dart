@@ -2272,15 +2272,77 @@ class PlayerController extends ChangeNotifier {
     );
   }
 
+  String? _loadingExternalKey;
+  int _externalPlaySeq = 0;
+
+  bool isLoadingExternalTrack(UiExternalTrack track) =>
+      _loadingExternalKey == '${track.providerId}:${track.externalId}';
+
   Future<void> playExternalTrack(UiExternalTrack track) async {
+    final key = '${track.providerId}:${track.externalId}';
+    // Ignore rapid duplicate taps on the exact same track while it is resolving.
+    if (_loadingExternalKey == key) return;
+    final seq = ++_externalPlaySeq;
+    _loadingExternalKey = key;
+    notifyListeners();
+    try {
+      await _runPlayerCmd(
+        () => sourceProviderPlay(
+          providerId: track.providerId,
+          externalId: track.externalId,
+          title: track.title,
+          artist: track.artist,
+        ),
+      );
+    } finally {
+      if (_externalPlaySeq == seq) {
+        _loadingExternalKey = null;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> playOfflineCache({
+    int startIndex = 0,
+    bool shuffle = false,
+  }) async {
     await _runPlayerCmd(
-      () => sourceProviderPlay(
-        providerId: track.providerId,
-        externalId: track.externalId,
-        title: track.title,
-        artist: track.artist,
-      ),
+      () => streamCachePlayAll(startIndex: startIndex, shuffle: shuffle),
     );
+  }
+
+  Future<int?> exportAllPlaylistsM3u(String destDir) async {
+    try {
+      return await libraryExportAllPlaylistsM3U(destDir: destDir);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<int?> writeAlbumTagsBatch({
+    required PlatformInt64 albumId,
+    String? album,
+    String? albumArtist,
+    String? artist,
+    int? year,
+    String? genre,
+  }) async {
+    try {
+      return await albumTagsWriteBatch(
+        albumId: albumId,
+        album: album,
+        albumArtist: albumArtist,
+        artist: artist,
+        year: year,
+        genre: genre,
+      );
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
   }
 
   // Cover Path & Color Cache

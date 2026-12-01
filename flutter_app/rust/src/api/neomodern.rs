@@ -4488,12 +4488,15 @@ pub async fn source_provider_search(
     Ok(tracks.into_iter().map(Into::into).collect())
 }
 
+static EXTERNAL_PLAY_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 pub async fn source_provider_play(
     provider_id: String,
     external_id: String,
     title: String,
     artist: String,
 ) -> Result<UiPlayerSnapshot, String> {
+    let my_gen = EXTERNAL_PLAY_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
     let state = core()?;
     // Offline-first: if this stream is already cached locally, play the local
     // file immediately without touching the network.
@@ -4519,6 +4522,12 @@ pub async fn source_provider_play(
         .await
         .map_err(|e| e.to_string())?;
     let stream_url = stream.url.clone();
+
+    // If the user already clicked another track while this stream was resolving,
+    // drop this stale result so it never restarts or overrides playback.
+    if EXTERNAL_PLAY_GEN.load(std::sync::atomic::Ordering::SeqCst) != my_gen {
+        return Ok(state.player.snapshot().into());
+    }
 
     // Populate offline stream cache in the background while playback starts
     // immediately from the resolved URL.
@@ -4570,6 +4579,35 @@ pub async fn source_provider_play(
     state
         .player
         .replace_queue_from(vec![track], 0, Some(format!("source:{provider_id}")))
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+}
+
+/// Plays all locally cached offline stream tracks as a dynamic playlist.
+pub fn stream_cache_play_all(start_index: u32, shuffle: bool) -> Result<UiPlayerSnapshot, String> {
+    let state = core()?;
+    let entries = state.stream_cache.status().entries;
+    let tracks: Vec<Track> = entries
+        .into_iter()
+        .filter_map(|e| {
+            let path = state.stream_cache.lookup(&e.source, &e.external_id)?;
+            Some(Track {
+                path,
+                title: (!e.title.trim().is_empty()).then_some(e.title),
+                artist: (!e.artist.trim().is_empty()).then_some(e.artist),
+            })
+        })
+        .collect();
+    if tracks.is_empty() {
+        return Err("no cached offline tracks".into());
+    }
+    if shuffle {
+        let _ = state.player.set_shuffle(true);
+    }
+    let idx = (start_index as usize).min(tracks.len().saturating_sub(1));
+    state
+        .player
+        .replace_queue_from(tracks, idx, Some("offline-cache".to_owned()))
         .map(Into::into)
         .map_err(|e| e.to_string())
 }
@@ -4799,6 +4837,73 @@ pub fn track_tags_read(path: String) -> Result<UiTrackTags, String> {
     tags::read_tags(Path::new(&path))
         .map(Into::into)
         .map_err(|e| e.to_string())
+}
+
+/// Exports all playlists + Favorites into `dest_dir` as standard `.m3u` files.
+pub fn library_export_all_playlists_m3u(dest_dir: String) -> Result<u32, String> {
+    core()?
+        .library
+        .export_all_playlists_m3u(Path::new(&dest_dir))
+        .map_err(|e| e.to_string())
+}
+
+/// Batch-updates selected tag fields across all tracks of an album with full
+/// undo history. `None` fields are left untouched.
+pub fn album_tags_write_batch(
+    album_id: i64,
+    album: Option<String>,
+    album_artist: Option<String>,
+    artist: Option<String>,
+    year: Option<i32>,
+    genre: Option<String>,
+) -> Result<u32, String> {
+    let state = core()?;
+    let rows = state
+        .library
+        .album_tracks(album_id)
+        .map_err(|e| e.to_string())?;
+    let mut ids = Vec::with_capacity(rows.len());
+    for tr in rows {
+        let path_str = tr.path.to_string_lossy();
+        if let Some(id) = state
+            .library
+            .track_id_by_path(&path_str)
+            .map_err(|e| e.to_string())?
+        {
+            ids.push(id);
+        }
+    }
+    if ids.is_empty() {
+        return Ok(0);
+    }
+    let clean = |opt: Option<String>| -> Option<Option<String>> {
+        opt.map(|s| {
+            let t = s.trim().to_owned();
+            if t.is_empty() { None } else { Some(t) }
+        })
+    };
+    let changes = tags::TagChanges {
+        album: clean(album),
+        album_artist: clean(album_artist),
+        artist: clean(artist),
+        year: year.map(|y| if y == 0 { None } else { Some(y) }),
+        genre: clean(genre),
+        ..tags::TagChanges::default()
+    };
+    let current = state.player.current_path();
+    let outcome = tags::write_for_tracks(&state.library, &ids, &changes, current.as_deref())
+        .map_err(|e| e.to_string())?;
+    refresh_player_meta(&state.library, &state.player, &outcome.updated);
+    if !outcome.failed.is_empty() {
+        let msg = outcome
+            .failed
+            .into_iter()
+            .map(|f| f.error)
+            .collect::<Vec<_>>()
+            .join("; ");
+        return Err(msg);
+    }
+    Ok(outcome.updated.len() as u32)
 }
 
 pub fn track_tags_write(path: String, new_tags: UiTrackTags) -> Result<(), String> {

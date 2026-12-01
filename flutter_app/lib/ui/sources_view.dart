@@ -650,15 +650,28 @@ class _SourcesViewState extends State<SourcesView> {
                                           ),
                                         ),
                                       const SizedBox(width: 8),
-                                      IconButton(
-                                        tooltip: 'Play stream',
-                                        icon: const Icon(
-                                          AppIcons.play,
-                                          color: AppTheme.accent500,
+                                      if (widget.controller
+                                          .isLoadingExternalTrack(track))
+                                        const Padding(
+                                          padding: EdgeInsets.all(10),
+                                          child: SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          ),
+                                        )
+                                      else
+                                        IconButton(
+                                          tooltip: 'Play stream',
+                                          icon: const Icon(
+                                            AppIcons.play,
+                                            color: AppTheme.accent500,
+                                          ),
+                                          onPressed: () => widget.controller
+                                              .playExternalTrack(track),
                                         ),
-                                        onPressed: () => widget.controller
-                                            .playExternalTrack(track),
-                                      ),
                                     ],
                                   ),
                                   onTap: () => widget.controller

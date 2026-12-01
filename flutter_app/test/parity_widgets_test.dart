@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_theme.dart';
+import 'package:neomodern/ui/album_batch_tag_dialog.dart';
 import 'package:neomodern/ui/folders_view.dart';
+import 'package:neomodern/ui/offline_cache_playlist_view.dart';
 import 'package:neomodern/ui/party_guest_sheet.dart';
 import 'package:neomodern/ui/problem_report_dialog.dart';
 import 'package:neomodern/ui/remote_control_sheet.dart';
@@ -138,5 +140,40 @@ void main() {
     expect(find.text('From PC'), findsOneWidget);
     expect(find.text('Send to PC'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
+  });
+
+  testWidgets('OfflineCachePlaylistView renders Offline header cleanly', (
+    tester,
+  ) async {
+    final ctrl = PlayerController();
+    addTearDown(ctrl.dispose);
+
+    await tester.pumpWidget(_wrap(OfflineCachePlaylistView(controller: ctrl)));
+    await tester.pump();
+
+    expect(find.text('Offline'), findsOneWidget);
+  });
+
+  testWidgets('AlbumBatchTagDialog renders fields and apply button', (
+    tester,
+  ) async {
+    final ctrl = PlayerController();
+    addTearDown(ctrl.dispose);
+
+    await tester.pumpWidget(
+      _wrap(
+        AlbumBatchTagDialog(
+          controller: ctrl,
+          albumId: 1,
+          currentAlbumTitle: 'Demo Album',
+          currentAlbumArtist: 'Demo Artist',
+          currentYear: 2024,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Edit Album Tags'), findsOneWidget);
+    expect(find.text('Apply to all tracks'), findsOneWidget);
   });
 }

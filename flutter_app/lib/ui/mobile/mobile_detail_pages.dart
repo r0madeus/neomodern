@@ -661,7 +661,7 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
         p,
         width: 164,
         height: 164,
-        cacheWidth: 328,
+        cacheWidth: 640,
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => const CoverArt(
           path: null,

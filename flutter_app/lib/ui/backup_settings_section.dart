@@ -160,14 +160,33 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
     if (widget.onPickOpenFile != null) {
       return widget.onPickOpenFile!();
     }
+    final isAndroid = Platform.isAndroid;
     final files = await FilePicker.pickFiles(
       dialogTitle: t('Select backup file'),
-      type: FileType.custom,
-      allowedExtensions: const ['nmbackup', 'zip'],
+      type: isAndroid ? FileType.any : FileType.custom,
+      allowedExtensions: isAndroid ? null : const ['nmbackup', 'zip'],
     );
     if (files.isEmpty) return null;
-    final path = files.first.path;
-    return (path == null || path.isEmpty) ? null : path;
+    final picked = files.first;
+    final rawPath = picked.path;
+    if (rawPath != null &&
+        rawPath.isNotEmpty &&
+        File(rawPath).existsSync()) {
+      return rawPath;
+    }
+    // On Android SAF, PlatformFile.uri uses content:// so picked.path is null;
+    // read the bytes via SAF and stage into a temp file for Rust to inspect/import.
+    final bytes = await picked.readAsBytes();
+    if (bytes.isNotEmpty) {
+      final safeName = picked.name.isNotEmpty ? picked.name : 'import.nmbackup';
+      final tempFile = File(
+        '${Directory.systemTemp.path}${Platform.pathSeparator}'
+        'neomodern_import_${DateTime.now().millisecondsSinceEpoch}_$safeName',
+      );
+      await tempFile.writeAsBytes(bytes, flush: true);
+      return tempFile.path;
+    }
+    return null;
   }
 
   Future<String?> _pickDirectoryPath() async {
@@ -184,8 +203,15 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
 
   Future<void> _handleExport() async {
     if (_exporting || _inspecting || _importing) return;
-    final destPath = await _pickSavePath(defaultBackupFileName());
-    if (destPath == null || !mounted) return;
+    final fileName = defaultBackupFileName();
+    final isAndroidNativeSave =
+        Platform.isAndroid && widget.onPickSaveFile == null;
+
+    String? destPath;
+    if (!isAndroidNativeSave) {
+      destPath = await _pickSavePath(fileName);
+      if (destPath == null || !mounted) return;
+    }
 
     setState(() {
       _exporting = true;
@@ -193,9 +219,29 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
       _errorMessage = null;
     });
 
+    File? stagedTemp;
     try {
       final exportFn = widget.onExport ?? widget.controller.backupExport;
-      final result = await exportFn(destPath);
+      if (isAndroidNativeSave) {
+        stagedTemp = File(
+          '${Directory.systemTemp.path}${Platform.pathSeparator}'
+          'neomodern_export_${DateTime.now().millisecondsSinceEpoch}_$fileName',
+        );
+        destPath = stagedTemp.path;
+      }
+      final result = await exportFn(destPath!);
+      if (isAndroidNativeSave && stagedTemp != null) {
+        final bytes = await stagedTemp.readAsBytes();
+        final savedUri = await FilePicker.saveFile(
+          dialogTitle: t('Export backup'),
+          fileName: fileName,
+          bytes: bytes,
+        );
+        if (savedUri == null) {
+          if (mounted) setState(() => _exporting = false);
+          return;
+        }
+      }
       if (!mounted) return;
       final message = t('Backup exported ({size}, {n} items)', {
         'size': formatBackupBytes(result.sizeBytes),
@@ -218,6 +264,12 @@ class _BackupSettingsSectionState extends State<BackupSettingsSection> {
         _exporting = false;
         _errorMessage = e.toString();
       });
+    } finally {
+      if (stagedTemp != null && stagedTemp.existsSync()) {
+        try {
+          stagedTemp.deleteSync();
+        } catch (_) {}
+      }
     }
   }
 

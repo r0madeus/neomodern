@@ -536,6 +536,19 @@ Future<UiPairingOpen> syncPairOpen() =>
 Future<UiSyncStatus> syncPairClose() =>
     RustLib.instance.api.crateApiNeomodernSyncPairClose();
 
+Future<UiSyncStatus> syncConnectPair({
+  required String address,
+  required String code,
+}) => RustLib.instance.api.crateApiNeomodernSyncConnectPair(
+  address: address,
+  code: code,
+);
+
+Future<UiSyncStatus> syncConnectPairLink({required String linkText}) => RustLib
+    .instance
+    .api
+    .crateApiNeomodernSyncConnectPairLink(linkText: linkText);
+
 Future<UiSyncStatus> syncRemovePeer({required String peerId}) =>
     RustLib.instance.api.crateApiNeomodernSyncRemovePeer(peerId: peerId);
 

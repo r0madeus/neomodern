@@ -164,6 +164,33 @@ class AppStrings {
     'Sage': 'Adaçayı',
     'Terracotta': 'Toprak',
     'Mono': 'Monokrom',
+    'Something went wrong. Please try again.':
+        'Bir sorun oluştu. Lütfen tekrar dene.',
+    'Offline mode is enabled. Turn it off in Settings to use online features.':
+        'Çevrimdışı mod açık. Çevrimiçi özellikler için Ayarlar\'dan kapat.',
+    'Could not reach the server. Check your connection or address and try again.':
+        'Sunucuya ulaşılamadı. Bağlantını veya adresi kontrol edip tekrar dene.',
+    'Access denied by the remote source (401/403). Check credentials or try again later.':
+        'Uzak kaynak erişimi reddetti (401/403). Bilgileri kontrol et veya sonra tekrar dene.',
+    'The requested track or resource could not be found.':
+        'İstenen parça veya kaynak bulunamadı.',
+    'Permission denied while accessing the file or folder.':
+        'Dosya veya klasöre erişim izni reddedildi.',
+    'Audio file could not be found on disk. Try rescanning your library.':
+        'Ses dosyası diskte bulunamadı. Kütüphaneyi yeniden taramayı dene.',
+    'The selected file is not a valid NeoModern backup archive.':
+        'Seçilen dosya geçerli bir NeoModern yedek arşivi değil.',
+    'Pairing code is invalid or expired. Generate a new code on your computer.':
+        'Eşleştirme kodu geçersiz veya süresi dolmuş. Bilgisayardan yeni kod üret.',
+    'This track could not be played. The file or stream may be unavailable.':
+        'Bu parça çalınamadı. Dosya veya akış erişilemiyor olabilir.',
+    'Connect to a Computer': 'Bilgisayara Bağlan',
+    'Enter your computer\'s IP:port and 6-digit pairing code, or scan its QR code.':
+        'Bilgisayarının IP:port adresini ve 6 haneli eşleştirme kodunu gir ya da QR kodunu tara.',
+    'Address (e.g. 192.168.1.20:47321)': 'Adres (örn. 192.168.1.20:47321)',
+    '6-digit code': '6 haneli kod',
+    'Connect': 'Bağlan',
+    'Paired successfully!': 'Eşleştirme başarılı!',
 
     // Songs view
     'Search songs, artists, albums...': 'Şarkı, sanatçı, albüm ara...',

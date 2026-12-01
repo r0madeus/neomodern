@@ -8,6 +8,7 @@ import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
+import 'package:neomodern/ui/album_batch_tag_dialog.dart';
 import 'package:neomodern/ui/metadata_match_dialog.dart';
 import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/widgets/collection_header.dart';
@@ -503,6 +504,16 @@ class _AlbumDetailView extends StatelessWidget {
                     if (updated == true) {
                       onReloadAlbum();
                     }
+                  } else if (value == 'edit_album_tags') {
+                    await showAlbumBatchTagDialog(
+                      context: context,
+                      controller: controller,
+                      albumId: album.id,
+                      currentAlbumTitle: album.title,
+                      currentAlbumArtist: album.albumArtist,
+                      currentYear: album.year,
+                    );
+                    onReloadAlbum();
                   }
                 },
                 itemBuilder: (_) => [
@@ -549,6 +560,20 @@ class _AlbumDetailView extends StatelessWidget {
                         ],
                       ),
                     ),
+                  PopupMenuItem<String>(
+                    value: 'edit_album_tags',
+                    child: Row(
+                      children: [
+                        const Icon(
+                          AppIcons.tag,
+                          size: 17,
+                          color: AppTheme.zinc400,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(t('Edit Album Tags')),
+                      ],
+                    ),
+                  ),
                   PopupMenuItem<String>(
                     value: 'match',
                     child: Row(

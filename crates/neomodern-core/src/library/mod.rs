@@ -1060,6 +1060,68 @@ impl Library {
         Ok(m3u::render(&rows))
     }
 
+    /// All favorite tracks of the active profile as extended M3U text.
+    pub fn export_favorites_m3u(&self) -> Result<String> {
+        let rows =
+            db::favorites_page(&self.conn(), self.active_profile(), 0, u32::MAX as u64)?.items;
+        Ok(m3u::render(&rows))
+    }
+
+    /// Exports every playlist of the active profile (plus `Favorites.m3u` if
+    /// non-empty) into `dest_dir` as standard `.m3u` files. Returns the number
+    /// of written `.m3u` files.
+    pub fn export_all_playlists_m3u(&self, dest_dir: &Path) -> Result<u32> {
+        std::fs::create_dir_all(dest_dir)?;
+        let mut written = 0u32;
+        let fav_rows =
+            db::favorites_page(&self.conn(), self.active_profile(), 0, u32::MAX as u64)?.items;
+        if !fav_rows.is_empty() {
+            let content = m3u::render(&fav_rows);
+            std::fs::write(dest_dir.join("Favorites.m3u"), content)?;
+            written += 1;
+        }
+        let playlists = self.playlists()?;
+        let mut used_names = std::collections::HashSet::new();
+        used_names.insert("favorites".to_owned());
+        for pl in playlists {
+            let rows = db::playlist_tracks(
+                &self.conn(),
+                self.active_profile(),
+                pl.id,
+                0,
+                u32::MAX as u64,
+            )?;
+            if rows.is_empty() {
+                continue;
+            }
+            let base: String = pl
+                .name
+                .trim()
+                .chars()
+                .map(|c| match c {
+                    '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+                    c if c.is_control() => '_',
+                    c => c,
+                })
+                .collect();
+            let base = if base.trim_matches(['.', ' ']).is_empty() {
+                format!("playlist_{}", pl.id)
+            } else {
+                base.trim_matches(['.', ' ']).chars().take(100).collect()
+            };
+            let mut candidate = base.clone();
+            let mut n = 2u32;
+            while !used_names.insert(candidate.to_lowercase()) {
+                candidate = format!("{base} ({n})");
+                n += 1;
+            }
+            let content = m3u::render(&rows);
+            std::fs::write(dest_dir.join(format!("{candidate}.m3u")), content)?;
+            written += 1;
+        }
+        Ok(written)
+    }
+
     /// Creates a playlist from M3U text, matching entries to this library
     /// (see [`m3u`]). Relative paths are resolved against `base`.
     pub fn import_m3u(
@@ -2016,5 +2078,36 @@ mod trash_tests {
         let remaining = lib.list_trashed_tracks().unwrap();
         assert_eq!(remaining.len(), 1);
         assert_eq!(remaining[0].title, "New");
+    }
+
+    #[test]
+    fn export_all_playlists_m3u_writes_favorites_and_playlists() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("library.sqlite3");
+        let covers = dir.path().join("covers");
+        let lib = Library::open(&db_path, &covers, Hooks::none()).unwrap();
+        let music_dir = dir.path().join("music");
+        std::fs::create_dir_all(&music_dir).unwrap();
+        let fid = lib.add_folder(music_dir.to_str().unwrap()).unwrap();
+        let track_id = {
+            let conn = lib.conn();
+            conn.execute(
+                "INSERT INTO tracks (folder_id, path, title, artist, mtime, size, added_at)
+                 VALUES (?1, '/music/song.flac', 'Song', 'Artist', 1, 100, 1)",
+                rusqlite::params![fid],
+            )
+            .unwrap();
+            conn.last_insert_rowid()
+        };
+        lib.set_favorites(&[track_id], true).unwrap();
+        lib.create_playlist("Road Trip", &[track_id]).unwrap();
+
+        let export_dir = dir.path().join("m3u_export");
+        let count = lib.export_all_playlists_m3u(&export_dir).unwrap();
+        assert_eq!(count, 2);
+        assert!(export_dir.join("Favorites.m3u").exists());
+        assert!(export_dir.join("Road Trip.m3u").exists());
+        let fav_text = std::fs::read_to_string(export_dir.join("Favorites.m3u")).unwrap();
+        assert!(fav_text.contains("/music/song.flac"));
     }
 }

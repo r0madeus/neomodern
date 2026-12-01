@@ -12,6 +12,7 @@ import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/folders_view.dart';
+import 'package:neomodern/ui/offline_cache_playlist_view.dart';
 import 'package:neomodern/ui/mobile/mini_player.dart';
 import 'package:neomodern/ui/mobile/mobile_detail_pages.dart';
 import 'package:neomodern/ui/mobile/mobile_sheet.dart';
@@ -34,7 +35,7 @@ enum MobileNavTab {
 
 enum _HomeFilter { all, mixes, albums }
 
-enum _LibraryFilter { all, playlists, albums, artists, songs, folders, favorites, sources }
+enum _LibraryFilter { all, playlists, albums, artists, songs, folders, offline, favorites, sources }
 
 enum _LibrarySort { recents, alpha }
 
@@ -2265,14 +2266,23 @@ class _SearchTabState extends State<_SearchTab> {
                     color: AppTheme.zinc400,
                   ),
                 ),
-                trailing: IconButton(
-                  tooltip: t('Play'),
-                  icon: const Icon(
-                    AppIcons.play,
-                    color: AppTheme.accent400,
-                  ),
-                  onPressed: () => ctrl.playExternalTrack(tr),
-                ),
+                trailing: ctrl.isLoadingExternalTrack(tr)
+                    ? const Padding(
+                        padding: EdgeInsets.all(10),
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : IconButton(
+                        tooltip: t('Play'),
+                        icon: const Icon(
+                          AppIcons.play,
+                          color: AppTheme.accent400,
+                        ),
+                        onPressed: () => ctrl.playExternalTrack(tr),
+                      ),
                 onTap: () => ctrl.playExternalTrack(tr),
               ),
         ],
@@ -2970,6 +2980,12 @@ class _LibraryTabState extends State<_LibraryTab> {
                     ),
                     const SizedBox(width: 8),
                     _HomeChip(
+                      label: t('Offline'),
+                      active: _filter == _LibraryFilter.offline,
+                      onTap: () => _toggleFilter(_LibraryFilter.offline),
+                    ),
+                    const SizedBox(width: 8),
+                    _HomeChip(
                       label: t('Favorites'),
                       active: _filter == _LibraryFilter.favorites,
                       onTap: () => _toggleFilter(_LibraryFilter.favorites),
@@ -3106,6 +3122,13 @@ class _LibraryTabState extends State<_LibraryTab> {
               compact: true,
               onOpenArtist: widget.onOpenArtist,
               onOpenAlbum: widget.onOpenAlbum,
+            ),
+          )
+        else if (_filter == _LibraryFilter.offline)
+          Expanded(
+            child: OfflineCachePlaylistView(
+              controller: ctrl,
+              compact: true,
             ),
           )
         else if (_filter == _LibraryFilter.sources && sourcesEnabled)

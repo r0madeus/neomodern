@@ -832,6 +832,15 @@ Future<UiPlayerSnapshot> sourceProviderPlay({
   artist: artist,
 );
 
+/// Plays all locally cached offline stream tracks as a dynamic playlist.
+Future<UiPlayerSnapshot> streamCachePlayAll({
+  required int startIndex,
+  required bool shuffle,
+}) => RustLib.instance.api.crateApiNeomodernStreamCachePlayAll(
+  startIndex: startIndex,
+  shuffle: shuffle,
+);
+
 Future<UiStreamCacheStatus> streamCacheStatus() =>
     RustLib.instance.api.crateApiNeomodernStreamCacheStatus();
 
@@ -891,6 +900,30 @@ Future<String> syncTransferPushTrack({required PlatformInt64 trackId}) =>
 
 Future<UiTrackTags> trackTagsRead({required String path}) =>
     RustLib.instance.api.crateApiNeomodernTrackTagsRead(path: path);
+
+/// Exports all playlists + Favorites into `dest_dir` as standard `.m3u` files.
+Future<int> libraryExportAllPlaylistsM3U({required String destDir}) => RustLib
+    .instance
+    .api
+    .crateApiNeomodernLibraryExportAllPlaylistsM3U(destDir: destDir);
+
+/// Batch-updates selected tag fields across all tracks of an album with full
+/// undo history. `None` fields are left untouched.
+Future<int> albumTagsWriteBatch({
+  required PlatformInt64 albumId,
+  String? album,
+  String? albumArtist,
+  String? artist,
+  int? year,
+  String? genre,
+}) => RustLib.instance.api.crateApiNeomodernAlbumTagsWriteBatch(
+  albumId: albumId,
+  album: album,
+  albumArtist: albumArtist,
+  artist: artist,
+  year: year,
+  genre: genre,
+);
 
 Future<void> trackTagsWrite({
   required String path,

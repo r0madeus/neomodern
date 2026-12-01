@@ -28,6 +28,7 @@ import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/welcome_dialog.dart';
 import 'package:neomodern/ui/widgets/error_toast.dart';
 import 'package:neomodern/ui/folders_view.dart';
+import 'package:neomodern/ui/offline_cache_playlist_view.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/open_audio_files.dart';
@@ -39,6 +40,7 @@ enum NavTab {
   albums,
   artists,
   folders,
+  offlineCache,
   search,
   sources,
   recap,
@@ -328,6 +330,9 @@ class _AppShellState extends State<AppShell> {
           controller: ctrl,
           onOpenArtist: _openArtist,
           onOpenAlbum: _openAlbum,
+        ),
+      NavTab.offlineCache => OfflineCachePlaylistView(
+          controller: ctrl,
         ),
       NavTab.search => SearchView(
           controller: ctrl,
@@ -748,6 +753,14 @@ class _Sidebar extends StatelessWidget {
             collapsed: collapsed,
             active: selected == NavTab.folders,
             onTap: () => onSelect(NavTab.folders),
+          ),
+          const SizedBox(height: 2),
+          _NavItem(
+            icon: AppIcons.download,
+            label: t('Offline'),
+            collapsed: collapsed,
+            active: selected == NavTab.offlineCache,
+            onTap: () => onSelect(NavTab.offlineCache),
           ),
           const SizedBox(height: 2),
           _NavItem(

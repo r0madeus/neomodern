@@ -892,6 +892,25 @@ class AppStrings {
     'Search songs on this device...': 'Bu cihazdaki şarkılarda ara...',
     'No matching songs on this device.': 'Bu cihazda eşleşen şarkı bulunamadı.',
     'Wi-Fi Transfer': 'Wi-Fi Aktarımı',
+    'Offline': 'Çevrimdışı',
+    'Streamed tracks are cached here automatically for offline playback.':
+        'Dinlenen çevrimiçi akışlar çevrimdışı oynatma için otomatik olarak burada önbelleğe alınır.',
+    'No offline cached tracks yet.': 'Henüz çevrimdışı önbelleğe alınmış şarkı yok.',
+    'Saved "{title}" to library': '"{title}" kütüphaneye kaydedildi',
+    'Edit Album Tags': 'Albüm Etiketlerini Düzenle',
+    'Leave a field blank to keep each track\'s existing value.':
+        'Boş bırakılan alanlar her şarkıdaki mevcut değerini korur.',
+    'Track Artist': 'Parça Sanatçısı',
+    'Unchanged if blank': 'Boş bırakılırsa değişmez',
+    'Apply to all tracks': 'Tüm parçalara uygula',
+    'Enter a valid 4-digit year.': 'Geçerli bir 4 haneli yıl gir.',
+    'Updated tags for {n} tracks': '{n} parçanın etiketi güncellendi',
+    'Could not update tags.': 'Etiketler güncellenemedi.',
+    'Export playlists & favorites (M3U)': 'Çalma listelerini ve favorileri dışa aktar (M3U)',
+    'Export all playlists and Favorites as standard .m3u files for other players':
+        'Tüm çalma listelerini ve Favorileri başka oynatıcılar için standart .m3u dosyaları olarak kaydeder',
+    'Exported {n} M3U playlists': '{n} adet M3U listesi dışa aktarıldı',
+    'No playlists or favorites to export.': 'Dışa aktarılacak çalma listesi veya favori yok.',
   };
 }
 

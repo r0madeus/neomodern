@@ -678,6 +678,45 @@ class _SettingsViewState extends State<SettingsView> {
             ),
             const Divider(height: 1, color: AppTheme.zinc800),
             _SettingRow(
+              title: t('Export playlists & favorites (M3U)'),
+              subtitle: t(
+                'Export all playlists and Favorites as standard .m3u files for other players',
+              ),
+              trailing: OutlinedButton.icon(
+                onPressed: () async {
+                  final uri = await FilePicker.pickDirectory(
+                    dialogTitle: t('Export playlists & favorites (M3U)'),
+                  );
+                  if (uri == null || !context.mounted) return;
+                  final dirPath = uri.scheme == 'file' ? uri.toFilePath() : uri.path;
+                  if (dirPath.isEmpty) return;
+                  final count = await ctrl.exportAllPlaylistsM3u(dirPath);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        count == null
+                            ? (ctrl.lastError ?? t('Could not export playlists.'))
+                            : count == 0
+                                ? t('No playlists or favorites to export.')
+                                : t(
+                                    'Exported {n} M3U playlists',
+                                    {'n': count.toString()},
+                                  ),
+                      ),
+                    ),
+                  );
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.zinc100,
+                  side: const BorderSide(color: AppTheme.zinc800),
+                ),
+                icon: const Icon(AppIcons.upload, size: 16),
+                label: Text(t('Export M3U')),
+              ),
+            ),
+            const Divider(height: 1, color: AppTheme.zinc800),
+            _SettingRow(
               title: t('Offline stream cache'),
               subtitle: t(
                 'Cache streamed tracks locally for offline listening or save them to your library',

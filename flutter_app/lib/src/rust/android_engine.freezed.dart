@@ -56,7 +56,7 @@ extension UiAndroidAudioCmdPatterns on UiAndroidAudioCmd {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( UiAndroidAudioCmd_Load value)?  load,TResult Function( UiAndroidAudioCmd_SetNext value)?  setNext,TResult Function( UiAndroidAudioCmd_ClearNext value)?  clearNext,TResult Function( UiAndroidAudioCmd_Play value)?  play,TResult Function( UiAndroidAudioCmd_Pause value)?  pause,TResult Function( UiAndroidAudioCmd_Stop value)?  stop,TResult Function( UiAndroidAudioCmd_Seek value)?  seek,TResult Function( UiAndroidAudioCmd_SetVolume value)?  setVolume,TResult Function( UiAndroidAudioCmd_SetReplayGain value)?  setReplayGain,TResult Function( UiAndroidAudioCmd_SetGapless value)?  setGapless,TResult Function( UiAndroidAudioCmd_SetEqualizer value)?  setEqualizer,TResult Function( UiAndroidAudioCmd_SetCrossfade value)?  setCrossfade,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( UiAndroidAudioCmd_Load value)?  load,TResult Function( UiAndroidAudioCmd_SetNext value)?  setNext,TResult Function( UiAndroidAudioCmd_ClearNext value)?  clearNext,TResult Function( UiAndroidAudioCmd_Play value)?  play,TResult Function( UiAndroidAudioCmd_Pause value)?  pause,TResult Function( UiAndroidAudioCmd_Stop value)?  stop,TResult Function( UiAndroidAudioCmd_Seek value)?  seek,TResult Function( UiAndroidAudioCmd_SetVolume value)?  setVolume,TResult Function( UiAndroidAudioCmd_SetReplayGain value)?  setReplayGain,TResult Function( UiAndroidAudioCmd_SetGapless value)?  setGapless,TResult Function( UiAndroidAudioCmd_SetEqualizer value)?  setEqualizer,TResult Function( UiAndroidAudioCmd_SetCrossfade value)?  setCrossfade,TResult Function( UiAndroidAudioCmd_SetPlaybackSpeed value)?  setPlaybackSpeed,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case UiAndroidAudioCmd_Load() when load != null:
@@ -71,7 +71,8 @@ return setVolume(_that);case UiAndroidAudioCmd_SetReplayGain() when setReplayGai
 return setReplayGain(_that);case UiAndroidAudioCmd_SetGapless() when setGapless != null:
 return setGapless(_that);case UiAndroidAudioCmd_SetEqualizer() when setEqualizer != null:
 return setEqualizer(_that);case UiAndroidAudioCmd_SetCrossfade() when setCrossfade != null:
-return setCrossfade(_that);case _:
+return setCrossfade(_that);case UiAndroidAudioCmd_SetPlaybackSpeed() when setPlaybackSpeed != null:
+return setPlaybackSpeed(_that);case _:
   return orElse();
 
 }
@@ -89,7 +90,7 @@ return setCrossfade(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( UiAndroidAudioCmd_Load value)  load,required TResult Function( UiAndroidAudioCmd_SetNext value)  setNext,required TResult Function( UiAndroidAudioCmd_ClearNext value)  clearNext,required TResult Function( UiAndroidAudioCmd_Play value)  play,required TResult Function( UiAndroidAudioCmd_Pause value)  pause,required TResult Function( UiAndroidAudioCmd_Stop value)  stop,required TResult Function( UiAndroidAudioCmd_Seek value)  seek,required TResult Function( UiAndroidAudioCmd_SetVolume value)  setVolume,required TResult Function( UiAndroidAudioCmd_SetReplayGain value)  setReplayGain,required TResult Function( UiAndroidAudioCmd_SetGapless value)  setGapless,required TResult Function( UiAndroidAudioCmd_SetEqualizer value)  setEqualizer,required TResult Function( UiAndroidAudioCmd_SetCrossfade value)  setCrossfade,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( UiAndroidAudioCmd_Load value)  load,required TResult Function( UiAndroidAudioCmd_SetNext value)  setNext,required TResult Function( UiAndroidAudioCmd_ClearNext value)  clearNext,required TResult Function( UiAndroidAudioCmd_Play value)  play,required TResult Function( UiAndroidAudioCmd_Pause value)  pause,required TResult Function( UiAndroidAudioCmd_Stop value)  stop,required TResult Function( UiAndroidAudioCmd_Seek value)  seek,required TResult Function( UiAndroidAudioCmd_SetVolume value)  setVolume,required TResult Function( UiAndroidAudioCmd_SetReplayGain value)  setReplayGain,required TResult Function( UiAndroidAudioCmd_SetGapless value)  setGapless,required TResult Function( UiAndroidAudioCmd_SetEqualizer value)  setEqualizer,required TResult Function( UiAndroidAudioCmd_SetCrossfade value)  setCrossfade,required TResult Function( UiAndroidAudioCmd_SetPlaybackSpeed value)  setPlaybackSpeed,}){
 final _that = this;
 switch (_that) {
 case UiAndroidAudioCmd_Load():
@@ -104,7 +105,8 @@ return setVolume(_that);case UiAndroidAudioCmd_SetReplayGain():
 return setReplayGain(_that);case UiAndroidAudioCmd_SetGapless():
 return setGapless(_that);case UiAndroidAudioCmd_SetEqualizer():
 return setEqualizer(_that);case UiAndroidAudioCmd_SetCrossfade():
-return setCrossfade(_that);}
+return setCrossfade(_that);case UiAndroidAudioCmd_SetPlaybackSpeed():
+return setPlaybackSpeed(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -118,7 +120,7 @@ return setCrossfade(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( UiAndroidAudioCmd_Load value)?  load,TResult? Function( UiAndroidAudioCmd_SetNext value)?  setNext,TResult? Function( UiAndroidAudioCmd_ClearNext value)?  clearNext,TResult? Function( UiAndroidAudioCmd_Play value)?  play,TResult? Function( UiAndroidAudioCmd_Pause value)?  pause,TResult? Function( UiAndroidAudioCmd_Stop value)?  stop,TResult? Function( UiAndroidAudioCmd_Seek value)?  seek,TResult? Function( UiAndroidAudioCmd_SetVolume value)?  setVolume,TResult? Function( UiAndroidAudioCmd_SetReplayGain value)?  setReplayGain,TResult? Function( UiAndroidAudioCmd_SetGapless value)?  setGapless,TResult? Function( UiAndroidAudioCmd_SetEqualizer value)?  setEqualizer,TResult? Function( UiAndroidAudioCmd_SetCrossfade value)?  setCrossfade,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( UiAndroidAudioCmd_Load value)?  load,TResult? Function( UiAndroidAudioCmd_SetNext value)?  setNext,TResult? Function( UiAndroidAudioCmd_ClearNext value)?  clearNext,TResult? Function( UiAndroidAudioCmd_Play value)?  play,TResult? Function( UiAndroidAudioCmd_Pause value)?  pause,TResult? Function( UiAndroidAudioCmd_Stop value)?  stop,TResult? Function( UiAndroidAudioCmd_Seek value)?  seek,TResult? Function( UiAndroidAudioCmd_SetVolume value)?  setVolume,TResult? Function( UiAndroidAudioCmd_SetReplayGain value)?  setReplayGain,TResult? Function( UiAndroidAudioCmd_SetGapless value)?  setGapless,TResult? Function( UiAndroidAudioCmd_SetEqualizer value)?  setEqualizer,TResult? Function( UiAndroidAudioCmd_SetCrossfade value)?  setCrossfade,TResult? Function( UiAndroidAudioCmd_SetPlaybackSpeed value)?  setPlaybackSpeed,}){
 final _that = this;
 switch (_that) {
 case UiAndroidAudioCmd_Load() when load != null:
@@ -133,7 +135,8 @@ return setVolume(_that);case UiAndroidAudioCmd_SetReplayGain() when setReplayGai
 return setReplayGain(_that);case UiAndroidAudioCmd_SetGapless() when setGapless != null:
 return setGapless(_that);case UiAndroidAudioCmd_SetEqualizer() when setEqualizer != null:
 return setEqualizer(_that);case UiAndroidAudioCmd_SetCrossfade() when setCrossfade != null:
-return setCrossfade(_that);case _:
+return setCrossfade(_that);case UiAndroidAudioCmd_SetPlaybackSpeed() when setPlaybackSpeed != null:
+return setPlaybackSpeed(_that);case _:
   return null;
 
 }
@@ -150,7 +153,7 @@ return setCrossfade(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String path,  double gain)?  load,TResult Function( String path,  double gain)?  setNext,TResult Function()?  clearNext,TResult Function()?  play,TResult Function()?  pause,TResult Function()?  stop,TResult Function( double seconds)?  seek,TResult Function( double percent)?  setVolume,TResult Function( String path,  double gain)?  setReplayGain,TResult Function( bool enabled)?  setGapless,TResult Function( bool enabled,  double preampDb,  Float64List gainsDb)?  setEqualizer,TResult Function( double seconds)?  setCrossfade,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String path,  double gain)?  load,TResult Function( String path,  double gain)?  setNext,TResult Function()?  clearNext,TResult Function()?  play,TResult Function()?  pause,TResult Function()?  stop,TResult Function( double seconds)?  seek,TResult Function( double percent)?  setVolume,TResult Function( String path,  double gain)?  setReplayGain,TResult Function( bool enabled)?  setGapless,TResult Function( bool enabled,  double preampDb,  Float64List gainsDb)?  setEqualizer,TResult Function( double seconds)?  setCrossfade,TResult Function( double speed)?  setPlaybackSpeed,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case UiAndroidAudioCmd_Load() when load != null:
 return load(_that.path,_that.gain);case UiAndroidAudioCmd_SetNext() when setNext != null:
@@ -164,7 +167,8 @@ return setVolume(_that.percent);case UiAndroidAudioCmd_SetReplayGain() when setR
 return setReplayGain(_that.path,_that.gain);case UiAndroidAudioCmd_SetGapless() when setGapless != null:
 return setGapless(_that.enabled);case UiAndroidAudioCmd_SetEqualizer() when setEqualizer != null:
 return setEqualizer(_that.enabled,_that.preampDb,_that.gainsDb);case UiAndroidAudioCmd_SetCrossfade() when setCrossfade != null:
-return setCrossfade(_that.seconds);case _:
+return setCrossfade(_that.seconds);case UiAndroidAudioCmd_SetPlaybackSpeed() when setPlaybackSpeed != null:
+return setPlaybackSpeed(_that.speed);case _:
   return orElse();
 
 }
@@ -182,7 +186,7 @@ return setCrossfade(_that.seconds);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String path,  double gain)  load,required TResult Function( String path,  double gain)  setNext,required TResult Function()  clearNext,required TResult Function()  play,required TResult Function()  pause,required TResult Function()  stop,required TResult Function( double seconds)  seek,required TResult Function( double percent)  setVolume,required TResult Function( String path,  double gain)  setReplayGain,required TResult Function( bool enabled)  setGapless,required TResult Function( bool enabled,  double preampDb,  Float64List gainsDb)  setEqualizer,required TResult Function( double seconds)  setCrossfade,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String path,  double gain)  load,required TResult Function( String path,  double gain)  setNext,required TResult Function()  clearNext,required TResult Function()  play,required TResult Function()  pause,required TResult Function()  stop,required TResult Function( double seconds)  seek,required TResult Function( double percent)  setVolume,required TResult Function( String path,  double gain)  setReplayGain,required TResult Function( bool enabled)  setGapless,required TResult Function( bool enabled,  double preampDb,  Float64List gainsDb)  setEqualizer,required TResult Function( double seconds)  setCrossfade,required TResult Function( double speed)  setPlaybackSpeed,}) {final _that = this;
 switch (_that) {
 case UiAndroidAudioCmd_Load():
 return load(_that.path,_that.gain);case UiAndroidAudioCmd_SetNext():
@@ -196,7 +200,8 @@ return setVolume(_that.percent);case UiAndroidAudioCmd_SetReplayGain():
 return setReplayGain(_that.path,_that.gain);case UiAndroidAudioCmd_SetGapless():
 return setGapless(_that.enabled);case UiAndroidAudioCmd_SetEqualizer():
 return setEqualizer(_that.enabled,_that.preampDb,_that.gainsDb);case UiAndroidAudioCmd_SetCrossfade():
-return setCrossfade(_that.seconds);}
+return setCrossfade(_that.seconds);case UiAndroidAudioCmd_SetPlaybackSpeed():
+return setPlaybackSpeed(_that.speed);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -210,7 +215,7 @@ return setCrossfade(_that.seconds);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String path,  double gain)?  load,TResult? Function( String path,  double gain)?  setNext,TResult? Function()?  clearNext,TResult? Function()?  play,TResult? Function()?  pause,TResult? Function()?  stop,TResult? Function( double seconds)?  seek,TResult? Function( double percent)?  setVolume,TResult? Function( String path,  double gain)?  setReplayGain,TResult? Function( bool enabled)?  setGapless,TResult? Function( bool enabled,  double preampDb,  Float64List gainsDb)?  setEqualizer,TResult? Function( double seconds)?  setCrossfade,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String path,  double gain)?  load,TResult? Function( String path,  double gain)?  setNext,TResult? Function()?  clearNext,TResult? Function()?  play,TResult? Function()?  pause,TResult? Function()?  stop,TResult? Function( double seconds)?  seek,TResult? Function( double percent)?  setVolume,TResult? Function( String path,  double gain)?  setReplayGain,TResult? Function( bool enabled)?  setGapless,TResult? Function( bool enabled,  double preampDb,  Float64List gainsDb)?  setEqualizer,TResult? Function( double seconds)?  setCrossfade,TResult? Function( double speed)?  setPlaybackSpeed,}) {final _that = this;
 switch (_that) {
 case UiAndroidAudioCmd_Load() when load != null:
 return load(_that.path,_that.gain);case UiAndroidAudioCmd_SetNext() when setNext != null:
@@ -224,7 +229,8 @@ return setVolume(_that.percent);case UiAndroidAudioCmd_SetReplayGain() when setR
 return setReplayGain(_that.path,_that.gain);case UiAndroidAudioCmd_SetGapless() when setGapless != null:
 return setGapless(_that.enabled);case UiAndroidAudioCmd_SetEqualizer() when setEqualizer != null:
 return setEqualizer(_that.enabled,_that.preampDb,_that.gainsDb);case UiAndroidAudioCmd_SetCrossfade() when setCrossfade != null:
-return setCrossfade(_that.seconds);case _:
+return setCrossfade(_that.seconds);case UiAndroidAudioCmd_SetPlaybackSpeed() when setPlaybackSpeed != null:
+return setPlaybackSpeed(_that.speed);case _:
   return null;
 
 }
@@ -907,6 +913,74 @@ class _$UiAndroidAudioCmd_SetCrossfadeCopyWithImpl<$Res>
 @pragma('vm:prefer-inline') $Res call({Object? seconds = null,}) {
   return _then(UiAndroidAudioCmd_SetCrossfade(
 seconds: null == seconds ? _self.seconds : seconds // ignore: cast_nullable_to_non_nullable
+as double,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class UiAndroidAudioCmd_SetPlaybackSpeed extends UiAndroidAudioCmd {
+  const UiAndroidAudioCmd_SetPlaybackSpeed({required this.speed}): super._();
+  
+
+ final  double speed;
+
+/// Create a copy of UiAndroidAudioCmd
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$UiAndroidAudioCmd_SetPlaybackSpeedCopyWith<UiAndroidAudioCmd_SetPlaybackSpeed> get copyWith => _$UiAndroidAudioCmd_SetPlaybackSpeedCopyWithImpl<UiAndroidAudioCmd_SetPlaybackSpeed>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is UiAndroidAudioCmd_SetPlaybackSpeed&&(identical(other.speed, speed) || other.speed == speed));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,speed);
+}
+
+@override
+String toString() {
+    return 'UiAndroidAudioCmd.setPlaybackSpeed(speed: $speed)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $UiAndroidAudioCmd_SetPlaybackSpeedCopyWith<$Res> implements $UiAndroidAudioCmdCopyWith<$Res> {
+  factory $UiAndroidAudioCmd_SetPlaybackSpeedCopyWith(UiAndroidAudioCmd_SetPlaybackSpeed value, $Res Function(UiAndroidAudioCmd_SetPlaybackSpeed) _then) = _$UiAndroidAudioCmd_SetPlaybackSpeedCopyWithImpl;
+@useResult
+$Res call({
+ double speed
+});
+
+
+
+
+}
+/// @nodoc
+class _$UiAndroidAudioCmd_SetPlaybackSpeedCopyWithImpl<$Res>
+    implements $UiAndroidAudioCmd_SetPlaybackSpeedCopyWith<$Res> {
+  _$UiAndroidAudioCmd_SetPlaybackSpeedCopyWithImpl(this._self, this._then);
+
+  final UiAndroidAudioCmd_SetPlaybackSpeed _self;
+  final $Res Function(UiAndroidAudioCmd_SetPlaybackSpeed) _then;
+
+/// Create a copy of UiAndroidAudioCmd
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? speed = null,}) {
+  return _then(UiAndroidAudioCmd_SetPlaybackSpeed(
+speed: null == speed ? _self.speed : speed // ignore: cast_nullable_to_non_nullable
 as double,
   ));
 }

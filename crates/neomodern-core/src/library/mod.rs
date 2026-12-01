@@ -18,7 +18,9 @@ pub mod autoplay;
 pub mod cover_color;
 pub mod db;
 pub mod m3u;
+pub mod playlist_import;
 pub mod profiles;
+pub mod quality;
 pub mod relocate;
 pub mod scan;
 pub mod tags;
@@ -32,9 +34,11 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 pub use db::{SortDir, SortOrder, SortSpec};
+pub use playlist_import::{ImportMatchRow, PlaylistImportPreview};
 pub use profiles::{
     DEFAULT_FIRST_PROFILE_NAME, MAX_PROFILES, PROFILE_COLORS, Profile, ProfileId, ProfileSummary,
 };
+pub use quality::{AudioQualityInfo, DuplicateGroup, DuplicateTrack, QualitySummary};
 pub use scan::ScanStats;
 
 #[derive(Debug, thiserror::Error)]
@@ -1510,6 +1514,114 @@ impl Library {
             }
         }
         self.bump();
+    }
+
+    // -----------------------------------------------------------------
+    // Audio quality scoring, duplicates & playlist import
+    // -----------------------------------------------------------------
+
+    /// Probes audio properties via `lofty` for tracks that do not yet have a
+    /// quality score stored (e.g. scanned before schema v18). Processes up to
+    /// `batch_limit` tracks per call and returns how many tracks were updated.
+    pub fn analyze_quality(&self, batch_limit: u32) -> Result<u32> {
+        let missing = db::tracks_missing_quality(&self.conn(), batch_limit)?;
+        if missing.is_empty() {
+            return Ok(0);
+        }
+        let probed: Vec<(i64, quality::AudioQualityInfo)> = missing
+            .into_iter()
+            .map(|(id, path)| (id, quality::probe_file(Path::new(&path))))
+            .collect();
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        for (id, info) in &probed {
+            db::update_track_quality(&tx, *id, info)?;
+        }
+        tx.commit()?;
+        self.bump();
+        Ok(u32::try_from(probed.len()).unwrap_or(u32::MAX))
+    }
+
+    pub fn quality_summary(&self) -> Result<QualitySummary> {
+        db::quality_summary(&self.conn())
+    }
+
+    pub fn find_duplicates(&self) -> Result<Vec<DuplicateGroup>> {
+        let candidates = db::duplicate_candidates(&self.conn())?;
+        Ok(quality::group_duplicates(candidates))
+    }
+
+    pub fn set_track_hidden(&self, track_id: i64, hidden: bool) -> Result<()> {
+        db::set_track_hidden(&self.conn(), track_id, hidden)?;
+        self.bump();
+        Ok(())
+    }
+
+    /// Safely hides all non-recommended (lower-quality) copies in duplicate
+    /// groups without touching any files on disk. Returns how many tracks were
+    /// newly hidden.
+    pub fn hide_lower_quality_duplicates(&self) -> Result<u32> {
+        let groups = self.find_duplicates()?;
+        let to_hide: Vec<i64> = groups
+            .into_iter()
+            .flat_map(|g| g.tracks.into_iter().skip(1))
+            .filter(|t| !t.hidden)
+            .map(|t| t.id)
+            .collect();
+        if to_hide.is_empty() {
+            return Ok(0);
+        }
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        for id in &to_hide {
+            db::set_track_hidden(&tx, *id, true)?;
+        }
+        tx.commit()?;
+        self.bump();
+        Ok(u32::try_from(to_hide.len()).unwrap_or(u32::MAX))
+    }
+
+    /// Deletes a duplicate track from the database and removes its audio file
+    /// from disk. Must only be called after explicit user confirmation.
+    pub fn delete_duplicate_track(&self, track_id: i64) -> Result<bool> {
+        let Some(path) = db::delete_track_by_id(&self.conn(), track_id)? else {
+            return Ok(false);
+        };
+        let p = Path::new(&path);
+        if p.exists() {
+            std::fs::remove_file(p)?;
+        }
+        self.bump();
+        Ok(true)
+    }
+
+    pub fn preview_playlist_import(
+        &self,
+        filename: &str,
+        text: &str,
+        base_dir: Option<&Path>,
+    ) -> Result<PlaylistImportPreview> {
+        let candidates = db::import_candidates(&self.conn())?;
+        Ok(playlist_import::preview_import(
+            filename,
+            text,
+            base_dir,
+            &candidates,
+        ))
+    }
+
+    pub fn commit_playlist_import(&self, name: &str, track_ids: &[i64]) -> Result<PlaylistInfo> {
+        let mut conn = self.conn();
+        let info = db::create_playlist(
+            &mut conn,
+            self.active_profile(),
+            name,
+            track_ids,
+            unix_now(),
+        )?;
+        drop(conn);
+        self.bump();
+        Ok(info)
     }
 }
 

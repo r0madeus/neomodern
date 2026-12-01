@@ -12,7 +12,7 @@ part 'neomodern.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `auto_backup_to_ui`, `build_net_settings`, `build_profiles_state`, `build_tracks`, `cache_album_proposals`, `cache_track_proposals`, `cached_cover_color_only`, `cadence_to_string`, `compute_and_cache_cover_color`, `core`, `current_online_status`, `find_track_id_for_path`, `generate_provider_id`, `genre_row_to_ui`, `load_ui_prefs`, `lyrics_for_track_inner`, `map_apply_outcome`, `map_field_diff`, `map_lyrics_result`, `map_share_status`, `map_source_configs`, `normalize_language`, `online_queue_entry`, `parse_cadence`, `parse_pinned_kind`, `playlist_cover_mode_and_value`, `prefer_turkish_bio`, `qr_parts`, `refresh_player_meta`, `rgb_to_argb`, `sanitize_width`, `save_ui_prefs`, `share_block_label`, `source_label`, `stats_to_ui`, `track_candidate_id`, `validate_and_normalize_ui_prefs`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CoreEventSink`, `CoreState`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `emit`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `emit`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 Future<UiPlayerSnapshot> initCore({
   required String dataDir,
@@ -91,6 +91,15 @@ Future<UiPlayerSnapshot> playerSetEqualizer({
 
 Future<UiPlayerSnapshot> playerSetCrossfade({required double seconds}) =>
     RustLib.instance.api.crateApiNeomodernPlayerSetCrossfade(seconds: seconds);
+
+Future<UiPlayerSnapshot> playerSetPlaybackSpeed({required double speed}) =>
+    RustLib.instance.api.crateApiNeomodernPlayerSetPlaybackSpeed(speed: speed);
+
+Future<List<UiAudioOutputDevice>> playerListAudioDevices() =>
+    RustLib.instance.api.crateApiNeomodernPlayerListAudioDevices();
+
+Future<UiPlayerSnapshot> playerSetAudioDevice({required String name}) =>
+    RustLib.instance.api.crateApiNeomodernPlayerSetAudioDevice(name: name);
 
 Future<UiPlayerSnapshot> playerSetSleepTimer({
   double? minutes,
@@ -316,6 +325,55 @@ Future<UiPlaylistInfo> playlistsImportM3U({
   srcPath: srcPath,
   name: name,
 );
+
+Future<UiPlaylistImportPreview> playlistsPreviewImportFile({
+  required String srcPath,
+}) => RustLib.instance.api.crateApiNeomodernPlaylistsPreviewImportFile(
+  srcPath: srcPath,
+);
+
+Future<UiPlaylistImportPreview> playlistsPreviewImportText({
+  required String filename,
+  required String content,
+}) => RustLib.instance.api.crateApiNeomodernPlaylistsPreviewImportText(
+  filename: filename,
+  content: content,
+);
+
+Future<UiPlaylistInfo> playlistsCommitImport({
+  required String name,
+  required Int64List trackIds,
+}) => RustLib.instance.api.crateApiNeomodernPlaylistsCommitImport(
+  name: name,
+  trackIds: trackIds,
+);
+
+Future<int> libraryAnalyzeQuality({required int batchLimit}) => RustLib
+    .instance
+    .api
+    .crateApiNeomodernLibraryAnalyzeQuality(batchLimit: batchLimit);
+
+Future<UiQualitySummary> libraryQualitySummary() =>
+    RustLib.instance.api.crateApiNeomodernLibraryQualitySummary();
+
+Future<List<UiDuplicateGroup>> libraryFindDuplicates() =>
+    RustLib.instance.api.crateApiNeomodernLibraryFindDuplicates();
+
+Future<void> librarySetTrackHidden({
+  required PlatformInt64 trackId,
+  required bool hidden,
+}) => RustLib.instance.api.crateApiNeomodernLibrarySetTrackHidden(
+  trackId: trackId,
+  hidden: hidden,
+);
+
+Future<int> libraryHideLowerQualityDuplicates() =>
+    RustLib.instance.api.crateApiNeomodernLibraryHideLowerQualityDuplicates();
+
+Future<bool> libraryDeleteDuplicateTrack({required PlatformInt64 trackId}) =>
+    RustLib.instance.api.crateApiNeomodernLibraryDeleteDuplicateTrack(
+      trackId: trackId,
+    );
 
 Future<UiPlayerSnapshot> playlistsPlay({
   required PlatformInt64 id,
@@ -1154,6 +1212,24 @@ class UiArtistTopTrack {
           listenedMs == other.listenedMs;
 }
 
+class UiAudioOutputDevice {
+  final String name;
+  final String description;
+
+  const UiAudioOutputDevice({required this.name, required this.description});
+
+  @override
+  int get hashCode => name.hashCode ^ description.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiAudioOutputDevice &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          description == other.description;
+}
+
 class UiAutoBackupStatus {
   final bool enabled;
   final String? folder;
@@ -1368,6 +1444,112 @@ class UiDownloadJob {
           currentTrack == other.currentTrack &&
           error == other.error &&
           outputDir == other.outputDir;
+}
+
+class UiDuplicateGroup {
+  final String key;
+  final String displayTitle;
+  final String displayArtist;
+  final List<UiDuplicateTrack> tracks;
+
+  const UiDuplicateGroup({
+    required this.key,
+    required this.displayTitle,
+    required this.displayArtist,
+    required this.tracks,
+  });
+
+  @override
+  int get hashCode =>
+      key.hashCode ^
+      displayTitle.hashCode ^
+      displayArtist.hashCode ^
+      tracks.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiDuplicateGroup &&
+          runtimeType == other.runtimeType &&
+          key == other.key &&
+          displayTitle == other.displayTitle &&
+          displayArtist == other.displayArtist &&
+          tracks == other.tracks;
+}
+
+class UiDuplicateTrack {
+  final PlatformInt64 id;
+  final String title;
+  final String artist;
+  final String album;
+  final String path;
+  final BigInt? durationMs;
+  final BigInt fileSize;
+  final String codec;
+  final int? bitrateKbps;
+  final int? sampleRateHz;
+  final int? bitDepth;
+  final int qualityScore;
+  final String qualityTier;
+  final bool recommendedKeep;
+  final bool hidden;
+
+  const UiDuplicateTrack({
+    required this.id,
+    required this.title,
+    required this.artist,
+    required this.album,
+    required this.path,
+    this.durationMs,
+    required this.fileSize,
+    required this.codec,
+    this.bitrateKbps,
+    this.sampleRateHz,
+    this.bitDepth,
+    required this.qualityScore,
+    required this.qualityTier,
+    required this.recommendedKeep,
+    required this.hidden,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      title.hashCode ^
+      artist.hashCode ^
+      album.hashCode ^
+      path.hashCode ^
+      durationMs.hashCode ^
+      fileSize.hashCode ^
+      codec.hashCode ^
+      bitrateKbps.hashCode ^
+      sampleRateHz.hashCode ^
+      bitDepth.hashCode ^
+      qualityScore.hashCode ^
+      qualityTier.hashCode ^
+      recommendedKeep.hashCode ^
+      hidden.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiDuplicateTrack &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          title == other.title &&
+          artist == other.artist &&
+          album == other.album &&
+          path == other.path &&
+          durationMs == other.durationMs &&
+          fileSize == other.fileSize &&
+          codec == other.codec &&
+          bitrateKbps == other.bitrateKbps &&
+          sampleRateHz == other.sampleRateHz &&
+          bitDepth == other.bitDepth &&
+          qualityScore == other.qualityScore &&
+          qualityTier == other.qualityTier &&
+          recommendedKeep == other.recommendedKeep &&
+          hidden == other.hidden;
 }
 
 class UiDynamicMix {
@@ -1650,6 +1832,37 @@ class UiHomeMixDetail {
           runtimeType == other.runtimeType &&
           mix == other.mix &&
           tracks == other.tracks;
+}
+
+class UiImportMatchRow {
+  final String sourceLabel;
+  final PlatformInt64 trackId;
+  final String matchedTitle;
+  final String matchedArtist;
+
+  const UiImportMatchRow({
+    required this.sourceLabel,
+    required this.trackId,
+    required this.matchedTitle,
+    required this.matchedArtist,
+  });
+
+  @override
+  int get hashCode =>
+      sourceLabel.hashCode ^
+      trackId.hashCode ^
+      matchedTitle.hashCode ^
+      matchedArtist.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiImportMatchRow &&
+          runtimeType == other.runtimeType &&
+          sourceLabel == other.sourceLabel &&
+          trackId == other.trackId &&
+          matchedTitle == other.matchedTitle &&
+          matchedArtist == other.matchedArtist;
 }
 
 class UiLyrics {
@@ -2369,6 +2582,8 @@ class UiPlayerSnapshot {
   final double eqPreampDb;
   final Float64List eqGainsDb;
   final double crossfadeSeconds;
+  final double playbackSpeed;
+  final String audioDevice;
   final PlatformInt64? sleepEndsAt;
   final bool sleepEndOfTrack;
   final UiTrackInfo? previousTrack;
@@ -2393,6 +2608,8 @@ class UiPlayerSnapshot {
     required this.eqPreampDb,
     required this.eqGainsDb,
     required this.crossfadeSeconds,
+    required this.playbackSpeed,
+    required this.audioDevice,
     this.sleepEndsAt,
     required this.sleepEndOfTrack,
     this.previousTrack,
@@ -2419,6 +2636,8 @@ class UiPlayerSnapshot {
       eqPreampDb.hashCode ^
       eqGainsDb.hashCode ^
       crossfadeSeconds.hashCode ^
+      playbackSpeed.hashCode ^
+      audioDevice.hashCode ^
       sleepEndsAt.hashCode ^
       sleepEndOfTrack.hashCode ^
       previousTrack.hashCode ^
@@ -2447,11 +2666,60 @@ class UiPlayerSnapshot {
           eqPreampDb == other.eqPreampDb &&
           eqGainsDb == other.eqGainsDb &&
           crossfadeSeconds == other.crossfadeSeconds &&
+          playbackSpeed == other.playbackSpeed &&
+          audioDevice == other.audioDevice &&
           sleepEndsAt == other.sleepEndsAt &&
           sleepEndOfTrack == other.sleepEndOfTrack &&
           previousTrack == other.previousTrack &&
           nextTrack == other.nextTrack &&
           context == other.context;
+}
+
+class UiPlaylistImportPreview {
+  final String suggestedName;
+  final String detectedFormat;
+  final int totalEntries;
+  final int matchedCount;
+  final int unmatchedCount;
+  final Int64List matchedTrackIds;
+  final List<UiImportMatchRow> matchedPreview;
+  final List<String> unmatchedSamples;
+
+  const UiPlaylistImportPreview({
+    required this.suggestedName,
+    required this.detectedFormat,
+    required this.totalEntries,
+    required this.matchedCount,
+    required this.unmatchedCount,
+    required this.matchedTrackIds,
+    required this.matchedPreview,
+    required this.unmatchedSamples,
+  });
+
+  @override
+  int get hashCode =>
+      suggestedName.hashCode ^
+      detectedFormat.hashCode ^
+      totalEntries.hashCode ^
+      matchedCount.hashCode ^
+      unmatchedCount.hashCode ^
+      matchedTrackIds.hashCode ^
+      matchedPreview.hashCode ^
+      unmatchedSamples.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPlaylistImportPreview &&
+          runtimeType == other.runtimeType &&
+          suggestedName == other.suggestedName &&
+          detectedFormat == other.detectedFormat &&
+          totalEntries == other.totalEntries &&
+          matchedCount == other.matchedCount &&
+          unmatchedCount == other.unmatchedCount &&
+          matchedTrackIds == other.matchedTrackIds &&
+          matchedPreview == other.matchedPreview &&
+          unmatchedSamples == other.unmatchedSamples;
 }
 
 class UiPlaylistInfo {
@@ -2607,6 +2875,65 @@ class UiProfilesState {
           colors == other.colors &&
           maxProfiles == other.maxProfiles &&
           locked == other.locked;
+}
+
+class UiQualitySummary {
+  final BigInt totalTracks;
+  final BigInt analyzedTracks;
+  final BigInt unanalyzedTracks;
+  final BigInt hiResCount;
+  final BigInt losslessCount;
+  final BigInt highCount;
+  final BigInt standardCount;
+  final BigInt lowCount;
+  final BigInt duplicateGroups;
+  final BigInt extraDuplicateTracks;
+  final BigInt reclaimableBytes;
+
+  const UiQualitySummary({
+    required this.totalTracks,
+    required this.analyzedTracks,
+    required this.unanalyzedTracks,
+    required this.hiResCount,
+    required this.losslessCount,
+    required this.highCount,
+    required this.standardCount,
+    required this.lowCount,
+    required this.duplicateGroups,
+    required this.extraDuplicateTracks,
+    required this.reclaimableBytes,
+  });
+
+  @override
+  int get hashCode =>
+      totalTracks.hashCode ^
+      analyzedTracks.hashCode ^
+      unanalyzedTracks.hashCode ^
+      hiResCount.hashCode ^
+      losslessCount.hashCode ^
+      highCount.hashCode ^
+      standardCount.hashCode ^
+      lowCount.hashCode ^
+      duplicateGroups.hashCode ^
+      extraDuplicateTracks.hashCode ^
+      reclaimableBytes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiQualitySummary &&
+          runtimeType == other.runtimeType &&
+          totalTracks == other.totalTracks &&
+          analyzedTracks == other.analyzedTracks &&
+          unanalyzedTracks == other.unanalyzedTracks &&
+          hiResCount == other.hiResCount &&
+          losslessCount == other.losslessCount &&
+          highCount == other.highCount &&
+          standardCount == other.standardCount &&
+          lowCount == other.lowCount &&
+          duplicateGroups == other.duplicateGroups &&
+          extraDuplicateTracks == other.extraDuplicateTracks &&
+          reclaimableBytes == other.reclaimableBytes;
 }
 
 class UiRecentListenEvent {

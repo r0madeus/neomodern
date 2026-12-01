@@ -30,8 +30,6 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 const POSITION_INTERVAL: Duration = Duration::from_millis(250);
-/// Volume steps of a fade.
-const FADE_STEP: Duration = Duration::from_millis(40);
 const OBS_PAUSE: u64 = 1;
 const OBS_DURATION: u64 = 2;
 const OBS_TIME_POS: u64 = 3;
@@ -66,17 +64,49 @@ struct Slots {
     next: Option<Slot>,
 }
 
-/// Settings a crossfade's tail player copies from the main one.
-#[derive(Debug, Clone)]
+/// Volume steps of a crossfade (~40 Hz for smooth ramps).
+const CROSSFADE_STEP: Duration = Duration::from_millis(25);
+/// Maximum time to wait for the incoming deck to start outputting audio
+/// before beginning the crossfade ramp.
+const CROSSFADE_READY_TIMEOUT: Duration = Duration::from_millis(400);
+
+/// One libmpv deck (active or standby) with its own event loop thread.
+struct Deck {
+    id: u64,
+    mpv: Arc<Mpv>,
+    slots: Arc<Mutex<Slots>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+struct DeckPair {
+    active: Deck,
+    standby: Option<Deck>,
+}
+
+/// Armed by `begin_crossfade` and consumed by the immediately following `load`.
+#[derive(Clone)]
+struct PendingCrossfade {
+    outgoing: Arc<Mpv>,
+    outgoing_vol: f64,
+    seconds: f64,
+}
+
+/// Settings shared between both decks and the crossfade ramp thread.
+#[derive(Clone)]
 struct Shared {
     /// Target volume (the user's volume; a fade-in ramps towards it).
     volume: f64,
     replaygain: ReplayGain,
+    gapless: bool,
+    /// Playback speed multiplier (`0.5..=2.0`) with pitch preservation.
+    speed: f64,
+    /// Selected mpv audio output device (`"auto"` for system default).
+    audio_device: String,
     /// Current `af` value (equalizer), empty when off.
     af: String,
     exclusive: bool,
-    /// Fade-in length for the next `load` (armed by `begin_crossfade`).
-    fade_in: Option<f64>,
+    /// Armed by `begin_crossfade` for the next `load`.
+    pending_crossfade: Option<PendingCrossfade>,
 }
 
 impl Default for Shared {
@@ -84,28 +114,29 @@ impl Default for Shared {
         Self {
             volume: 100.0,
             replaygain: ReplayGain::default(),
+            gapless: true,
+            speed: 1.0,
+            audio_device: "auto".to_owned(),
             af: String::new(),
             exclusive: false,
-            fade_in: None,
+            pending_crossfade: None,
         }
     }
 }
 
 pub struct MpvEngine {
-    mpv: Arc<Mpv>,
-    slots: Arc<Mutex<Slots>>,
+    decks: Mutex<DeckPair>,
+    active_deck_id: Arc<AtomicU64>,
+    tx: Sender<EngineEvent>,
     stop: Arc<AtomicBool>,
-    thread: Option<JoinHandle<()>>,
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     custom_ao: bool,
     options: MpvOptions,
     shared: Arc<Mutex<Shared>>,
-    /// Second instance that plays the end of the previous track during a
-    /// crossfade. Created on first use; holds one file at most.
-    tail: Mutex<Option<Arc<Mpv>>>,
-    /// Bumped to cancel a running fade (main and tail separately).
-    main_fade: Arc<AtomicU64>,
-    tail_fade: Arc<AtomicU64>,
+    /// Bumped to cancel a running crossfade ramp.
+    fade_token: Arc<AtomicU64>,
+    /// True while a crossfade ramp thread is actively controlling volume.
+    fade_active: Arc<AtomicBool>,
 }
 
 /// mpv `af` value for `eq`: one peaking filter per octave band plus the
@@ -131,42 +162,81 @@ fn shared_lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
     shared.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Moves `mpv`'s volume from `from` to the value `to()` returns, over
-/// `seconds`, unless `token` changes (a newer fade or a stop). Calls
-/// `done` when it finished without being cancelled.
-fn spawn_fade(
-    mpv: Arc<Mpv>,
+/// Converts a linear amplitude gain (`0.0..=1.0`) to mpv's cubic volume scale
+/// (`amplitude = (volume / 100)^3`), scaled by `base_vol`.
+pub(crate) fn mpv_equal_power_vol(base_vol: f64, linear_gain: f64) -> f64 {
+    let g = linear_gain.clamp(0.0, 1.0);
+    (base_vol * g.cbrt()).clamp(0.0, 100.0)
+}
+
+/// Synchronized dual-deck equal-power crossfade:
+/// waits briefly until `incoming` actually starts outputting audio (while
+/// `outgoing` continues playing uninterrupted), then ramps `outgoing` down
+/// along `cos(k * pi/2)` and `incoming` up along `sin(k * pi/2)` (both
+/// cubic-compensated for mpv's volume scale) at ~40 Hz, finally stopping
+/// `outgoing`.
+fn spawn_crossfade(
+    outgoing: Arc<Mpv>,
+    incoming: Arc<Mpv>,
+    shared: Arc<Mutex<Shared>>,
     token: Arc<AtomicU64>,
-    from: f64,
-    to: impl Fn() -> f64 + Send + 'static,
+    fade_active: Arc<AtomicBool>,
+    outgoing_vol: f64,
     seconds: f64,
-    done: impl FnOnce(&Mpv) + Send + 'static,
 ) {
     let mine = token.fetch_add(1, Ordering::SeqCst) + 1;
+    fade_active.store(true, Ordering::SeqCst);
+    let thread_active = Arc::clone(&fade_active);
     let spawned = std::thread::Builder::new()
-        .name("mpv-fade".into())
+        .name("mpv-crossfade".into())
         .spawn(move || {
-            let total = Duration::from_secs_f64(seconds.max(0.1));
+            // Wait until the incoming deck has opened the file and begun
+            // advancing time-pos so the outgoing track stays at full volume
+            // during open/decode latency.
+            let ready_deadline = Instant::now() + CROSSFADE_READY_TIMEOUT;
+            while Instant::now() < ready_deadline {
+                if token.load(Ordering::SeqCst) != mine {
+                    thread_active.store(false, Ordering::SeqCst);
+                    return;
+                }
+                let paused = incoming.get_property::<bool>("pause").unwrap_or(true);
+                let pos = incoming.get_property::<f64>("time-pos").ok();
+                if !paused && pos.is_some_and(|p| p.is_finite()) {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+
+            let total = Duration::from_secs_f64(seconds.max(0.15));
             let started = Instant::now();
             loop {
                 if token.load(Ordering::SeqCst) != mine {
+                    thread_active.store(false, Ordering::SeqCst);
                     return;
                 }
-                let k = (started.elapsed().as_secs_f64() / total.as_secs_f64()).min(1.0);
-                let target = to();
-                let v = from + (target - from) * k;
-                let _ = mpv.set_property("volume", v.clamp(0.0, 100.0));
+                let k = (started.elapsed().as_secs_f64() / total.as_secs_f64()).clamp(0.0, 1.0);
+                let angle = k * std::f64::consts::FRAC_PI_2;
+                let out_v = mpv_equal_power_vol(outgoing_vol, angle.cos());
+                let target_vol = shared_lock(&shared).volume;
+                let in_v = mpv_equal_power_vol(target_vol, angle.sin());
+                let _ = outgoing.set_property("volume", out_v);
+                let _ = incoming.set_property("volume", in_v);
                 if k >= 1.0 {
                     break;
                 }
-                std::thread::sleep(FADE_STEP);
+                std::thread::sleep(CROSSFADE_STEP);
             }
+
             if token.load(Ordering::SeqCst) == mine {
-                done(&mpv);
+                let target_vol = shared_lock(&shared).volume;
+                let _ = incoming.set_property("volume", target_vol.clamp(0.0, 100.0));
+                let _ = outgoing.command("stop", &[]);
             }
+            thread_active.store(false, Ordering::SeqCst);
         });
     if let Err(e) = spawned {
-        log::warn!("could not start a fade: {e}");
+        fade_active.store(false, Ordering::SeqCst);
+        log::warn!("could not start crossfade thread: {e}");
     }
 }
 
@@ -340,30 +410,64 @@ fn format_playback_error(path: Option<&Path>, reason: &str, detail: Option<&str>
 impl MpvEngine {
     pub fn new(options: MpvOptions, events: Sender<EngineEvent>) -> EngineResult<MpvEngine> {
         let custom_ao = options.audio_output.is_some();
-        let mpv = Self::create(&options, true)?;
+        let stop = Arc::new(AtomicBool::new(false));
+        let active_deck_id = Arc::new(AtomicU64::new(0));
+        let active = Self::create_deck(
+            0,
+            &options,
+            Arc::clone(&stop),
+            Arc::clone(&active_deck_id),
+            events.clone(),
+        )?;
+
+        Ok(MpvEngine {
+            decks: Mutex::new(DeckPair {
+                active,
+                standby: None,
+            }),
+            active_deck_id,
+            tx: events,
+            stop,
+            custom_ao,
+            options,
+            shared: Arc::new(Mutex::new(Shared::default())),
+            fade_token: Arc::new(AtomicU64::new(0)),
+            fade_active: Arc::new(AtomicBool::new(false)),
+        })
+    }
+
+    fn create_deck(
+        id: u64,
+        options: &MpvOptions,
+        stop: Arc<AtomicBool>,
+        active_deck_id: Arc<AtomicU64>,
+        tx: Sender<EngineEvent>,
+    ) -> EngineResult<Deck> {
+        let mpv = Self::create(options)?;
         let _ = mpv.set_property("access-references", "no");
         if let Err(e) = request_log_messages(&mpv, "warn") {
             log::warn!("{e}");
         }
 
-        for (name, format, id) in [
+        for (name, format, obs_id) in [
             ("pause", Format::Flag, OBS_PAUSE),
             ("duration", Format::Double, OBS_DURATION),
             ("time-pos", Format::Double, OBS_TIME_POS),
             ("idle-active", Format::Flag, OBS_IDLE),
         ] {
-            mpv.observe_property(name, format, id)
+            mpv.observe_property(name, format, obs_id)
                 .map_err(|e| EngineError::Init(format!("observe {name}: {e}")))?;
         }
 
         let mpv = Arc::new(mpv);
         let slots = Arc::new(Mutex::new(Slots::default()));
-        let stop = Arc::new(AtomicBool::new(false));
         let worker = EventLoop {
+            deck_id: id,
+            active_deck_id,
             mpv: mpv.clone(),
             slots: slots.clone(),
-            stop: stop.clone(),
-            tx: events,
+            stop,
+            tx,
             current_path: None,
             started_any: false,
             last_position: None,
@@ -371,27 +475,21 @@ impl MpvEngine {
             last_error_generic: false,
         };
         let thread = std::thread::Builder::new()
-            .name("mpv-events".into())
+            .name(format!("mpv-events-{id}"))
             .spawn(move || worker.run())
             .map_err(|e| EngineError::Init(e.to_string()))?;
 
-        Ok(MpvEngine {
+        Ok(Deck {
+            id,
             mpv,
             slots,
-            stop,
             thread: Some(thread),
-            custom_ao,
-            options,
-            shared: Arc::new(Mutex::new(Shared::default())),
-            tail: Mutex::new(None),
-            main_fade: Arc::new(AtomicU64::new(0)),
-            tail_fade: Arc::new(AtomicU64::new(0)),
         })
     }
 
-    /// A configured mpv instance. `main` is the queue player; the other one
-    /// only plays a crossfade's tail and needs no prefetching.
-    fn create(options: &MpvOptions, main: bool) -> EngineResult<Mpv> {
+    /// A configured mpv instance (both decks share identical playback setup so
+    /// either can act as the primary queue deck after a crossfade swap).
+    fn create(options: &MpvOptions) -> EngineResult<Mpv> {
         #[cfg(target_os = "windows")]
         let custom_ao = options.audio_output.is_some();
         Mpv::with_initializer(|i| {
@@ -399,10 +497,9 @@ impl MpvEngine {
             i.set_property("audio-display", "no")?;
             i.set_property("idle", "yes")?;
             i.set_property("keep-open", "no")?;
-            if main {
-                i.set_property("prefetch-playlist", "yes")?;
-            }
+            i.set_property("prefetch-playlist", "yes")?;
             i.set_property("gapless-audio", "weak")?;
+            i.set_property("audio-pitch-correction", "yes")?;
             #[cfg(target_os = "windows")]
             if !custom_ao {
                 i.set_property("audio-exclusive", "no")?;
@@ -437,40 +534,53 @@ impl MpvEngine {
         .map_err(|e| EngineError::Init(e.to_string()))
     }
 
-    /// The tail player, created on first use with the current settings.
-    fn tail(&self) -> EngineResult<Arc<Mpv>> {
-        let mut tail = self.tail.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(t) = tail.as_ref() {
-            return Ok(Arc::clone(t));
+    fn active_handles(&self) -> (Arc<Mpv>, Arc<Mutex<Slots>>) {
+        let decks = self.decks.lock().unwrap_or_else(|e| e.into_inner());
+        (
+            Arc::clone(&decks.active.mpv),
+            Arc::clone(&decks.active.slots),
+        )
+    }
+
+    /// Cancels any running crossfade, stops the standby deck, and restores the
+    /// active deck's volume to the user's configured volume.
+    fn cancel_crossfade(&self) {
+        self.fade_token.fetch_add(1, Ordering::SeqCst);
+        self.fade_active.store(false, Ordering::SeqCst);
+        let target_vol = {
+            let mut s = shared_lock(&self.shared);
+            s.pending_crossfade = None;
+            s.volume
+        };
+        let (active_mpv, standby_mpv) = {
+            let decks = self.decks.lock().unwrap_or_else(|e| e.into_inner());
+            (
+                Arc::clone(&decks.active.mpv),
+                decks.standby.as_ref().map(|d| Arc::clone(&d.mpv)),
+            )
+        };
+        if let Some(s) = standby_mpv {
+            let _ = s.command("stop", &[]);
         }
-        let created = Arc::new(Self::create(&self.options, false)?);
-        let _ = created.set_property("access-references", "no");
-        *tail = Some(Arc::clone(&created));
-        Ok(created)
+        let _ = active_mpv.set_property("volume", target_vol.clamp(0.0, 100.0));
     }
 
-    /// Stops a crossfade tail, if one is playing.
-    fn stop_tail(&self) {
-        self.tail_fade.fetch_add(1, Ordering::SeqCst);
-        let tail = self.tail.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        if let Some(t) = tail {
-            let _ = t.command("stop", &[]);
-        }
-    }
-
-    fn lock(&self) -> MutexGuard<'_, Slots> {
-        lock_slots(&self.slots)
-    }
-
-    fn command(&self, name: &str, args: &[&str]) -> EngineResult<()> {
-        self.mpv.command(name, args).map_err(|e| cmd_err(name, e))
+    fn command_on(mpv: &Mpv, name: &str, args: &[&str]) -> EngineResult<()> {
+        mpv.command(name, args).map_err(|e| cmd_err(name, e))
     }
 }
 
 impl Drop for MpvEngine {
     fn drop(&mut self) {
+        self.fade_token.fetch_add(1, Ordering::SeqCst);
         self.stop.store(true, Ordering::SeqCst);
-        if let Some(t) = self.thread.take() {
+        let mut decks = self.decks.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(t) = decks.active.thread.take() {
+            let _ = t.join();
+        }
+        if let Some(mut s) = decks.standby.take()
+            && let Some(t) = s.thread.take()
+        {
             let _ = t.join();
         }
     }
@@ -478,42 +588,50 @@ impl Drop for MpvEngine {
 
 impl AudioEngine for MpvEngine {
     fn load(&self, path: &Path) -> EngineResult<()> {
-        let mut slots = self.lock();
-        let fade_in = shared_lock(&self.shared).fade_in.take();
-        if fade_in.is_some() {
-            self.main_fade.fetch_add(1, Ordering::SeqCst);
-            let _ = self.mpv.set_property("volume", 0.0);
+        let pending_cf = shared_lock(&self.shared).pending_crossfade.take();
+        if pending_cf.is_none() {
+            // Manual load or track skip: stop any fading-out deck and restore
+            // full user volume on the active deck.
+            self.cancel_crossfade();
         }
-        self.command("loadfile", &[path_str(path)?, "replace"])?;
-        if let Some(seconds) = fade_in {
-            let shared = Arc::clone(&self.shared);
-            spawn_fade(
-                Arc::clone(&self.mpv),
-                Arc::clone(&self.main_fade),
-                0.0,
-                move || shared_lock(&shared).volume,
-                seconds,
-                |_| {},
-            );
+        let (mpv, slots_arc) = self.active_handles();
+        let mut slots = lock_slots(&slots_arc);
+        if pending_cf.is_some() {
+            let _ = mpv.set_property("volume", 0.0);
         }
+        Self::command_on(&mpv, "loadfile", &[path_str(path)?, "replace"])?;
         slots.next = None;
-        slots.current = last_entry_id(&self.mpv)?.map(|id| Slot {
+        slots.current = last_entry_id(&mpv)?.map(|id| Slot {
             id,
             path: path.to_path_buf(),
         });
+        drop(slots);
+
+        if let Some(cf) = pending_cf {
+            spawn_crossfade(
+                cf.outgoing,
+                Arc::clone(&mpv),
+                Arc::clone(&self.shared),
+                Arc::clone(&self.fade_token),
+                Arc::clone(&self.fade_active),
+                cf.outgoing_vol,
+                cf.seconds,
+            );
+        }
         Ok(())
     }
 
     fn set_next(&self, path: Option<&Path>) -> EngineResult<()> {
-        let mut slots = self.lock();
+        let (mpv, slots_arc) = self.active_handles();
+        let mut slots = lock_slots(&slots_arc);
         if let Some(Slot { id, .. }) = slots.next.take() {
             // The old next entry may already be playing (mpv advanced, but
             // the event thread has not handled StartFile yet): keep it then.
-            let playing = get_i64(&self.mpv, "playlist-playing-pos").unwrap_or(-1);
-            if let Some(index) = index_of_entry(&self.mpv, id)?
+            let playing = get_i64(&mpv, "playlist-playing-pos").unwrap_or(-1);
+            if let Some(index) = index_of_entry(&mpv, id)?
                 && index != playing
             {
-                self.command("playlist-remove", &[&index.to_string()])?;
+                Self::command_on(&mpv, "playlist-remove", &[&index.to_string()])?;
             }
         }
         let Some(path) = path else { return Ok(()) };
@@ -521,8 +639,8 @@ impl AudioEngine for MpvEngine {
             // Nothing loaded, so there is nothing to play after it.
             return Ok(());
         }
-        self.command("loadfile", &[path_str(path)?, "append"])?;
-        slots.next = last_entry_id(&self.mpv)?.map(|id| Slot {
+        Self::command_on(&mpv, "loadfile", &[path_str(path)?, "append"])?;
+        slots.next = last_entry_id(&mpv)?.map(|id| Slot {
             id,
             path: path.to_path_buf(),
         });
@@ -530,51 +648,107 @@ impl AudioEngine for MpvEngine {
     }
 
     fn play(&self) -> EngineResult<()> {
-        self.mpv
-            .set_property("pause", false)
+        let (mpv, _) = self.active_handles();
+        let was_paused = mpv.get_property::<bool>("pause").unwrap_or(false);
+        let idle = mpv.get_property::<bool>("idle-active").unwrap_or(true);
+        let do_micro_fade = !self.options.untimed
+            && was_paused
+            && !idle
+            && !self.fade_active.load(Ordering::SeqCst);
+        if do_micro_fade {
+            let target_vol = shared_lock(&self.shared).volume;
+            let _ = mpv.set_property("volume", 0.0);
+            mpv.set_property("pause", false)
+                .map_err(|e| cmd_err("pause", e))?;
+            let mine = self.fade_token.fetch_add(1, Ordering::SeqCst) + 1;
+            let token = Arc::clone(&self.fade_token);
+            let mpv_clone = Arc::clone(&mpv);
+            let _ = std::thread::Builder::new()
+                .name("mpv-microfade".into())
+                .spawn(move || {
+                    for step in 1..=6 {
+                        if token.load(Ordering::SeqCst) != mine {
+                            return;
+                        }
+                        let k = step as f64 / 6.0;
+                        let _ =
+                            mpv_clone.set_property("volume", mpv_equal_power_vol(target_vol, k));
+                        std::thread::sleep(Duration::from_millis(7));
+                    }
+                    if token.load(Ordering::SeqCst) == mine {
+                        let _ = mpv_clone.set_property("volume", target_vol.clamp(0.0, 100.0));
+                    }
+                });
+            return Ok(());
+        }
+        mpv.set_property("pause", false)
             .map_err(|e| cmd_err("pause", e))
     }
 
     fn pause(&self) -> EngineResult<()> {
-        // A paused player should be silent: drop a crossfade tail too.
-        self.stop_tail();
-        self.mpv
-            .set_property("pause", true)
+        // A paused player should be silent: drop any crossfade tail too.
+        self.cancel_crossfade();
+        let (mpv, _) = self.active_handles();
+        let already_paused = mpv.get_property::<bool>("pause").unwrap_or(true);
+        let idle = mpv.get_property::<bool>("idle-active").unwrap_or(true);
+        if !self.options.untimed && !already_paused && !idle {
+            let start_vol = mpv
+                .get_property::<f64>("volume")
+                .unwrap_or_else(|_| shared_lock(&self.shared).volume);
+            for step in 1..=6 {
+                let k = 1.0 - (step as f64 / 6.0);
+                let _ = mpv.set_property("volume", mpv_equal_power_vol(start_vol, k));
+                std::thread::sleep(Duration::from_millis(7));
+            }
+            let res = mpv
+                .set_property("pause", true)
+                .map_err(|e| cmd_err("pause", e));
+            let restore_vol = shared_lock(&self.shared).volume;
+            let _ = mpv.set_property("volume", restore_vol.clamp(0.0, 100.0));
+            return res;
+        }
+        mpv.set_property("pause", true)
             .map_err(|e| cmd_err("pause", e))
     }
 
     fn stop(&self) -> EngineResult<()> {
-        self.stop_tail();
-        let mut slots = self.lock();
+        self.cancel_crossfade();
+        let (mpv, slots_arc) = self.active_handles();
+        let mut slots = lock_slots(&slots_arc);
         *slots = Slots::default();
-        self.command("stop", &[])
+        Self::command_on(&mpv, "stop", &[])
     }
 
     fn seek(&self, seconds: f64) -> EngineResult<()> {
-        self.command("seek", &[&seconds.max(0.0).to_string(), "absolute"])
+        let (mpv, _) = self.active_handles();
+        Self::command_on(&mpv, "seek", &[&seconds.max(0.0).to_string(), "absolute"])
     }
 
     fn set_volume(&self, percent: f64) -> EngineResult<()> {
         let percent = percent.clamp(0.0, 100.0);
         shared_lock(&self.shared).volume = percent;
-        // A running fade-in ends at the new volume; otherwise set it now.
-        self.main_fade.fetch_add(1, Ordering::SeqCst);
-        self.mpv
-            .set_property("volume", percent)
-            .map_err(|e| cmd_err("volume", e))
+        // When a crossfade is running, its 40 Hz loop picks up the new target
+        // volume smoothly without jumping the incoming track straight to 100%.
+        if !self.fade_active.load(Ordering::SeqCst) {
+            let (mpv, _) = self.active_handles();
+            mpv.set_property("volume", percent)
+                .map_err(|e| cmd_err("volume", e))?;
+        }
+        Ok(())
     }
 
     fn set_replaygain(&self, mode: ReplayGain) -> EngineResult<()> {
         shared_lock(&self.shared).replaygain = mode;
-        self.mpv
-            .set_property("replaygain", mode.mpv_value())
+        let (mpv, _) = self.active_handles();
+        mpv.set_property("replaygain", mode.mpv_value())
             .map_err(|e| cmd_err("replaygain", e))
     }
 
     fn set_gapless(&self, enabled: bool) -> EngineResult<()> {
+        shared_lock(&self.shared).gapless = enabled;
         let value = if enabled { "weak" } else { "no" };
-        self.mpv
-            .set_property("gapless-audio", value)
+        let (mpv, _) = self.active_handles();
+        mpv.set_property("gapless-audio", value)
             .map_err(|e| cmd_err("gapless-audio", e))
     }
 
@@ -583,17 +757,17 @@ impl AudioEngine for MpvEngine {
         #[cfg(target_os = "windows")]
         if !self.custom_ao {
             let value = if enabled { "yes" } else { "no" };
-            self.mpv
-                .set_property("audio-exclusive", value)
+            let (mpv, _) = self.active_handles();
+            mpv.set_property("audio-exclusive", value)
                 .map_err(|e| cmd_err("audio-exclusive", e))?;
             // Reload the audio output immediately when actively playing so the
             // user hears the switch without waiting for the next track; while
             // idle or paused the updated option applies on the next open.
-            let idle = self.mpv.get_property::<bool>("idle-active").unwrap_or(true);
-            let paused = self.mpv.get_property::<bool>("pause").unwrap_or(true);
+            let idle = mpv.get_property::<bool>("idle-active").unwrap_or(true);
+            let paused = mpv.get_property::<bool>("pause").unwrap_or(true);
             if !idle
                 && !paused
-                && let Err(e) = self.command("ao-reload", &[])
+                && let Err(e) = Self::command_on(&mpv, "ao-reload", &[])
             {
                 log::warn!("ao-reload after audio-exclusive={value} failed: {e}");
             }
@@ -606,56 +780,115 @@ impl AudioEngine for MpvEngine {
     fn set_equalizer(&self, eq: &Equalizer) -> EngineResult<()> {
         let af = equalizer_af(eq);
         shared_lock(&self.shared).af = af.clone();
-        self.mpv
-            .set_property("af", af.as_str())
+        let (mpv, _) = self.active_handles();
+        mpv.set_property("af", af.as_str())
             .map_err(|e| cmd_err("af", e))
+    }
+
+    fn set_playback_speed(&self, speed: f64) -> EngineResult<()> {
+        let speed = if speed.is_finite() {
+            speed.clamp(0.5, 2.0)
+        } else {
+            1.0
+        };
+        shared_lock(&self.shared).speed = speed;
+        let (mpv, _) = self.active_handles();
+        mpv.set_property("speed", speed)
+            .map_err(|e| cmd_err("speed", e))
+    }
+
+    fn list_audio_devices(&self) -> EngineResult<Vec<super::AudioOutputDevice>> {
+        let (mpv, _) = self.active_handles();
+        let raw = mpv
+            .get_property::<String>("audio-device-list")
+            .unwrap_or_else(|_| "[]".to_owned());
+        let parsed: Vec<super::AudioOutputDevice> = serde_json::from_str(&raw).unwrap_or_default();
+        Ok(parsed)
+    }
+
+    fn set_audio_device(&self, name: &str) -> EngineResult<()> {
+        let dev = if name.trim().is_empty() {
+            "auto"
+        } else {
+            name.trim()
+        };
+        shared_lock(&self.shared).audio_device = dev.to_owned();
+        let (mpv, _) = self.active_handles();
+        mpv.set_property("audio-device", dev)
+            .map_err(|e| cmd_err("audio-device", e))
     }
 
     fn begin_crossfade(&self, seconds: f64) -> EngineResult<bool> {
         let settings = shared_lock(&self.shared).clone();
         // Exclusive output allows one stream only.
-        if settings.exclusive || seconds.is_nan() || seconds <= 0.0 {
+        if settings.exclusive || !seconds.is_finite() || seconds <= 0.0 {
             return Ok(false);
         }
-        let Some(path) = self.lock().current.as_ref().map(|s| s.path.clone()) else {
+
+        // Cancel any previous crossfade ramp before swapping decks.
+        self.fade_token.fetch_add(1, Ordering::SeqCst);
+        self.fade_active.store(false, Ordering::SeqCst);
+
+        let mut decks = self.decks.lock().unwrap_or_else(|e| e.into_inner());
+        if lock_slots(&decks.active.slots).current.is_none() {
             return Ok(false);
-        };
-        let Ok(position) = self.mpv.get_property::<f64>("time-pos") else {
-            return Ok(false);
-        };
-        let tail = self.tail()?;
-        self.tail_fade.fetch_add(1, Ordering::SeqCst);
-        let volume = self
+        }
+        let outgoing_vol = decks
+            .active
             .mpv
             .get_property::<f64>("volume")
             .unwrap_or(settings.volume);
-        let set =
-            |name: &str, value: &str| tail.set_property(name, value).map_err(|e| cmd_err(name, e));
-        tail.set_property("volume", volume)
-            .map_err(|e| cmd_err("volume", e))?;
-        set("replaygain", settings.replaygain.mpv_value())?;
-        set("af", settings.af.as_str())?;
-        set("start", &format!("{position:.3}"))?;
-        set("pause", "no")?;
-        tail.command("loadfile", &[path_str(&path)?, "replace"])
-            .map_err(|e| cmd_err("loadfile", e))?;
-        let _ = tail.set_property("start", "none");
-        spawn_fade(
-            Arc::clone(&tail),
-            Arc::clone(&self.tail_fade),
-            volume,
-            || 0.0,
+
+        // Lazily spin up the second deck on the first crossfade.
+        if decks.standby.is_none() {
+            let next_id = if decks.active.id == 0 { 1 } else { 0 };
+            decks.standby = Some(Self::create_deck(
+                next_id,
+                &self.options,
+                Arc::clone(&self.stop),
+                Arc::clone(&self.active_deck_id),
+                self.tx.clone(),
+            )?);
+        }
+
+        let mut new_active = decks.standby.take().expect("standby initialized above");
+        let _ = new_active.mpv.command("stop", &[]);
+        *lock_slots(&new_active.slots) = Slots::default();
+
+        // Sync current audio settings onto the incoming deck before swapping.
+        let gapless_val = if settings.gapless { "weak" } else { "no" };
+        let _ = new_active
+            .mpv
+            .set_property("replaygain", settings.replaygain.mpv_value());
+        let _ = new_active.mpv.set_property("af", settings.af.as_str());
+        let _ = new_active.mpv.set_property("gapless-audio", gapless_val);
+        let _ = new_active.mpv.set_property("speed", settings.speed);
+        let _ = new_active
+            .mpv
+            .set_property("audio-device", settings.audio_device.as_str());
+        let _ = new_active.mpv.set_property("volume", 0.0);
+
+        // Swap decks: the outgoing track keeps playing UNINTERRUPTED on
+        // `old_active` (now `standby`), while `load()` loads the next track on
+        // `new_active` and starts the synchronized equal-power ramp.
+        std::mem::swap(&mut decks.active, &mut new_active);
+        let outgoing_mpv = Arc::clone(&new_active.mpv);
+        decks.standby = Some(new_active);
+        self.active_deck_id.store(decks.active.id, Ordering::SeqCst);
+        drop(decks);
+
+        shared_lock(&self.shared).pending_crossfade = Some(PendingCrossfade {
+            outgoing: outgoing_mpv,
+            outgoing_vol,
             seconds,
-            |mpv| {
-                let _ = mpv.command("stop", &[]);
-            },
-        );
-        shared_lock(&self.shared).fade_in = Some(seconds);
+        });
         Ok(true)
     }
 }
 
 struct EventLoop {
+    deck_id: u64,
+    active_deck_id: Arc<AtomicU64>,
     mpv: Arc<Mpv>,
     slots: Arc<Mutex<Slots>>,
     stop: Arc<AtomicBool>,
@@ -669,6 +902,9 @@ struct EventLoop {
 
 impl EventLoop {
     fn send(&self, ev: EngineEvent) {
+        if self.active_deck_id.load(Ordering::SeqCst) != self.deck_id {
+            return;
+        }
         // The receiver going away just means nobody listens any more.
         let _ = self.tx.send(ev);
     }
@@ -914,5 +1150,23 @@ mod tests {
             "Could not play https://rr1.googlevideo.com/videoplayback: the file could not be loaded (ffmpeg: https: HTTP error 403 Forbidden)"
         );
         assert!(!err.contains("expire="));
+    }
+
+    #[test]
+    fn equal_power_mpv_curve_preserves_constant_power() {
+        for step in 0..=10 {
+            let k = step as f64 / 10.0;
+            let angle = k * std::f64::consts::FRAC_PI_2;
+            let v_out = mpv_equal_power_vol(100.0, angle.cos());
+            let v_in = mpv_equal_power_vol(100.0, angle.sin());
+            // mpv applies volume cubically: amplitude = (v / 100)^3.
+            let amp_out = (v_out / 100.0).powi(3);
+            let amp_in = (v_in / 100.0).powi(3);
+            let total_power = amp_out * amp_out + amp_in * amp_in;
+            assert!(
+                (total_power - 1.0).abs() < 1e-6,
+                "k={k}: total_power={total_power} (v_out={v_out}, v_in={v_in})"
+            );
+        }
     }
 }

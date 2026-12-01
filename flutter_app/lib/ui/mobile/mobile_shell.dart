@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +16,7 @@ import 'package:neomodern/ui/mobile/mobile_detail_pages.dart';
 import 'package:neomodern/ui/mobile/mobile_sheet.dart';
 import 'package:neomodern/ui/mobile/now_playing_sheet.dart';
 import 'package:neomodern/ui/online_album_dialog.dart';
+import 'package:neomodern/ui/playlist_import_dialog.dart';
 import 'package:neomodern/ui/profiles_dialog.dart';
 import 'package:neomodern/ui/sources_view.dart';
 import 'package:neomodern/ui/track_menu.dart';
@@ -2725,18 +2724,10 @@ class _LibraryTabState extends State<_LibraryTab> {
   }
 
   Future<void> _importM3u() async {
-    final files = await FilePicker.pickFiles(
-      dialogTitle: t('Import M3U Playlist'),
-      type: FileType.custom,
-      allowedExtensions: const ['m3u', 'm3u8'],
+    final imported = await showPlaylistImportDialog(
+      context: context,
+      controller: widget.controller,
     );
-    if (files.isEmpty) return;
-    final path = files.first.path;
-    if (path == null || path.isEmpty) return;
-    final baseName = File(path).uri.pathSegments.last;
-    final dotIdx = baseName.lastIndexOf('.');
-    final stem = dotIdx > 0 ? baseName.substring(0, dotIdx) : baseName;
-    final imported = await widget.controller.importPlaylistM3u(path, stem);
     if (imported != null && mounted) {
       widget.onOpenPlaylist(imported.id);
     }

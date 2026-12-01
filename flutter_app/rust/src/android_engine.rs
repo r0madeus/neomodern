@@ -58,6 +58,9 @@ pub enum UiAndroidAudioCmd {
     SetCrossfade {
         seconds: f64,
     },
+    SetPlaybackSpeed {
+        speed: f64,
+    },
 }
 
 /// Events sent from Kotlin ExoPlayer / MediaSession to Rust via Dart.
@@ -397,6 +400,15 @@ impl AudioEngine for AndroidBridgeEngine {
             preamp_db: clamped.preamp_db,
             gains_db: clamped.gains_db.to_vec(),
         })
+    }
+
+    fn set_playback_speed(&self, speed: f64) -> EngineResult<()> {
+        let speed = if speed.is_finite() {
+            speed.clamp(0.5, 2.0)
+        } else {
+            1.0
+        };
+        self.send_cmd(UiAndroidAudioCmd::SetPlaybackSpeed { speed })
     }
 
     fn begin_crossfade(&self, seconds: f64) -> EngineResult<bool> {

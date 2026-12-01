@@ -894,7 +894,8 @@ class MixCoverArt extends StatelessWidget {
 
   String get _resolvedKind {
     if (kind != null && kind!.isNotEmpty) return kind!;
-    if (mix.id == 'weekly-favorites' ||
+    if (mix.id == 'daylist' ||
+        mix.id == 'weekly-favorites' ||
         mix.id == 'on-repeat' ||
         mix.id == 'rediscover' ||
         mix.id == 'focus-mix') {
@@ -947,6 +948,9 @@ class MixCoverArt extends StatelessWidget {
     final third = covers.length > 2 ? covers[2] : second;
     final resolvedKind = _resolvedKind;
 
+    if (resolvedKind == 'daylist') {
+      return _buildDaylist(w, first);
+    }
     if (resolvedKind == 'weekly-favorites') {
       return _buildWeeklyFavorites(w, first);
     }
@@ -968,6 +972,111 @@ class MixCoverArt extends StatelessWidget {
       coverPaths: covers,
       size: w,
       borderRadius: 0,
+    );
+  }
+
+  Widget _buildDaylist(double w, String? first) {
+    final lower = mix.title.toLowerCase();
+    final List<Color> colors;
+    final String badge;
+    if (lower.contains('morning') || lower.contains('sabah')) {
+      colors = const [Color(0xFFD98A3C), Color(0xFF8F4D1E), Color(0xFF2F190D)];
+      badge = 'AM';
+    } else if (lower.contains('afternoon') || lower.contains('öğleden')) {
+      colors = const [Color(0xFFC86D4A), Color(0xFF7C3A27), Color(0xFF2B140E)];
+      badge = 'PM';
+    } else if (lower.contains('evening') || lower.contains('akşam')) {
+      colors = const [Color(0xFF4B7A67), Color(0xFF244339), Color(0xFF111E1A)];
+      badge = 'EVE';
+    } else {
+      colors = const [Color(0xFF3B4C73), Color(0xFF1E2740), Color(0xFF0D111C)];
+      badge = '24H';
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: const Alignment(-0.8, -1.0),
+              end: const Alignment(0.8, 1.0),
+              stops: const [0.0, 0.55, 1.0],
+              colors: colors,
+            ),
+          ),
+        ),
+        Positioned(
+          top: -0.04 * w,
+          left: 0.04 * w,
+          child: Text(
+            badge,
+            style: TextStyle(
+              fontSize: 0.36 * w,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -0.02 * w,
+              height: 1.0,
+              color: Colors.white.withValues(alpha: 0.16),
+            ),
+          ),
+        ),
+        if (first != null)
+          Positioned(
+            top: 0.14 * w,
+            right: 0.09 * w,
+            child: Transform.rotate(
+              angle: -5 * math.pi / 180,
+              child: Container(
+                width: 0.52 * w,
+                height: 0.52 * w,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(0.03 * w),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.45),
+                      blurRadius: 0.10 * w,
+                      offset: Offset(0, 0.04 * w),
+                    ),
+                  ],
+                ),
+                child: CoverArt(
+                  path: first,
+                  size: 0.52 * w,
+                  borderRadius: 0.03 * w,
+                  iconSize: 0.18 * w,
+                ),
+              ),
+            ),
+          ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Container(
+            padding: EdgeInsets.fromLTRB(0.07 * w, 0.14 * w, 0.07 * w, 0.07 * w),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.transparent,
+                  Colors.black.withValues(alpha: 0.65),
+                ],
+              ),
+            ),
+            child: Text(
+              'DAYLIST',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: (0.095 * w).clamp(9.0, 22.0),
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.4,
+                color: Colors.white.withValues(alpha: 0.92),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

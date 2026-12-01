@@ -272,6 +272,10 @@ class AndroidPlatformBridge {
       'beginCrossfade',
       <String, Object?>{'seconds': seconds},
     ),
+    UiAndroidAudioCmd_SetPlaybackSpeed(:final speed) => (
+      'setPlaybackSpeed',
+      <String, Object?>{'speed': speed},
+    ),
   };
 }
 

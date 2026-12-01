@@ -145,6 +145,14 @@ pub enum EngineError {
 
 pub type EngineResult<T> = Result<T, EngineError>;
 
+/// An available audio output device reported by the backend (desktop).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioOutputDevice {
+    pub name: String,
+    pub description: String,
+}
+
 /// Playback backend. Implementations must be cheap to call from any thread.
 pub trait AudioEngine: Send + Sync {
     /// Replace whatever is playing with `path` and start playing it.
@@ -170,6 +178,20 @@ pub trait AudioEngine: Send + Sync {
     /// Apply the equalizer to the current and later tracks.
     fn set_equalizer(&self, eq: &Equalizer) -> EngineResult<()> {
         let _ = eq;
+        Ok(())
+    }
+    /// Set playback speed multiplier (`0.5..=2.0`) with pitch preservation.
+    fn set_playback_speed(&self, speed: f64) -> EngineResult<()> {
+        let _ = speed;
+        Ok(())
+    }
+    /// List available audio output devices (desktop only; empty on mobile).
+    fn list_audio_devices(&self) -> EngineResult<Vec<AudioOutputDevice>> {
+        Ok(Vec::new())
+    }
+    /// Switch the audio output device by backend identifier (`"auto"` for default).
+    fn set_audio_device(&self, name: &str) -> EngineResult<()> {
+        let _ = name;
         Ok(())
     }
     /// Crossfade: keep the rest of the current track playing on its own,
@@ -249,6 +271,18 @@ impl AudioEngine for NetGuardedEngine {
 
     fn set_equalizer(&self, eq: &Equalizer) -> EngineResult<()> {
         self.inner.set_equalizer(eq)
+    }
+
+    fn set_playback_speed(&self, speed: f64) -> EngineResult<()> {
+        self.inner.set_playback_speed(speed)
+    }
+
+    fn list_audio_devices(&self) -> EngineResult<Vec<AudioOutputDevice>> {
+        self.inner.list_audio_devices()
+    }
+
+    fn set_audio_device(&self, name: &str) -> EngineResult<()> {
+        self.inner.set_audio_device(name)
     }
 
     fn begin_crossfade(&self, seconds: f64) -> EngineResult<bool> {

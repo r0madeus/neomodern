@@ -642,6 +642,7 @@ class _LyricsSideState extends State<_LyricsSide> {
     if (!_follow && !force) return;
     if (idx < 0 || idx >= _lineKeys.length) return;
     if (!force && idx == _lastActiveIdx) return;
+    final isInitial = _lastActiveIdx == -1;
     _lastActiveIdx = idx;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -650,10 +651,36 @@ class _LyricsSideState extends State<_LyricsSide> {
         Scrollable.ensureVisible(
           ctx,
           alignment: 0.35,
-          duration: const Duration(milliseconds: 240),
+          duration: isInitial
+              ? Duration.zero
+              : const Duration(milliseconds: 240),
           curve: Curves.easeOutCubic,
         );
+        return;
       }
+      // Line is outside ListView.builder's viewport (e.g. opening Lyrics mid-song):
+      // jump to an estimated offset first so Flutter builds the item, then refine.
+      if (!_scrollCtrl.hasClients || _lineKeys.isEmpty) return;
+      final pos = _scrollCtrl.position;
+      final approxExtent = pos.maxScrollExtent > 0
+          ? (pos.maxScrollExtent * (idx / _lineKeys.length))
+          : (idx * 56.0);
+      final target = (approxExtent - pos.viewportDimension * 0.25).clamp(
+        pos.minScrollExtent,
+        pos.maxScrollExtent,
+      );
+      _scrollCtrl.jumpTo(target);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || idx >= _lineKeys.length) return;
+        final builtCtx = _lineKeys[idx].currentContext;
+        if (builtCtx != null) {
+          Scrollable.ensureVisible(
+            builtCtx,
+            alignment: 0.35,
+            duration: Duration.zero,
+          );
+        }
+      });
     });
   }
 

@@ -1684,24 +1684,58 @@ class _FullScreenLyricsPageState extends State<FullScreenLyricsPage> {
     if (!_follow && !force) return;
     if (idx < 0 || idx >= _lineKeys.length) return;
     if (!force && idx == _lastActiveIdx) return;
+    final isInitial = _lastActiveIdx == -1;
     _lastActiveIdx = idx;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollCtrl.hasClients) return;
       final ctx = _lineKeys[idx].currentContext;
       final renderObj = ctx?.findRenderObject();
-      if (renderObj == null) return;
-      final viewport = RenderAbstractViewport.maybeOf(renderObj);
-      if (viewport == null) return;
-      final reveal = viewport.getOffsetToReveal(renderObj, 1.0 / 3.0);
-      final target = reveal.offset.clamp(
-        _scrollCtrl.position.minScrollExtent,
-        _scrollCtrl.position.maxScrollExtent,
+      if (renderObj != null) {
+        final viewport = RenderAbstractViewport.maybeOf(renderObj);
+        if (viewport == null) return;
+        final reveal = viewport.getOffsetToReveal(renderObj, 1.0 / 3.0);
+        final target = reveal.offset.clamp(
+          _scrollCtrl.position.minScrollExtent,
+          _scrollCtrl.position.maxScrollExtent,
+        );
+        if (isInitial) {
+          _scrollCtrl.jumpTo(target);
+        } else {
+          _scrollCtrl.animateTo(
+            target,
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+          );
+        }
+        return;
+      }
+      // Line is outside ListView.builder's viewport (e.g. opening Lyrics mid-song):
+      // jump to an estimated offset first so Flutter builds the item, then refine.
+      if (_lineKeys.isEmpty) return;
+      final pos = _scrollCtrl.position;
+      final approxExtent = pos.maxScrollExtent > 0
+          ? (pos.maxScrollExtent * (idx / _lineKeys.length))
+          : (idx * 64.0);
+      final target = (approxExtent - pos.viewportDimension * 0.25).clamp(
+        pos.minScrollExtent,
+        pos.maxScrollExtent,
       );
-      _scrollCtrl.animateTo(
-        target,
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic,
-      );
+      _scrollCtrl.jumpTo(target);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scrollCtrl.hasClients || idx >= _lineKeys.length) {
+          return;
+        }
+        final builtObj = _lineKeys[idx].currentContext?.findRenderObject();
+        if (builtObj == null) return;
+        final viewport = RenderAbstractViewport.maybeOf(builtObj);
+        if (viewport == null) return;
+        final reveal = viewport.getOffsetToReveal(builtObj, 1.0 / 3.0);
+        final refined = reveal.offset.clamp(
+          _scrollCtrl.position.minScrollExtent,
+          _scrollCtrl.position.maxScrollExtent,
+        );
+        _scrollCtrl.jumpTo(refined);
+      });
     });
   }
 

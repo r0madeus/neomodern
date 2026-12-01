@@ -7,6 +7,7 @@ import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/state/system_tools.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
+import 'package:neomodern/ui/widgets/online_queue_menu.dart';
 
 class ExternalSourcesSettingsSection extends StatefulWidget {
   const ExternalSourcesSettingsSection({
@@ -662,7 +663,7 @@ class _SourcesViewState extends State<SourcesView> {
                                             ),
                                           ),
                                         )
-                                      else
+                                      else ...[
                                         IconButton(
                                           tooltip: 'Play stream',
                                           icon: const Icon(
@@ -672,6 +673,11 @@ class _SourcesViewState extends State<SourcesView> {
                                           onPressed: () => widget.controller
                                               .playExternalTrack(track),
                                         ),
+                                        OnlineTrackQueueMenu.external(
+                                          controller: widget.controller,
+                                          track: track,
+                                        ),
+                                      ],
                                     ],
                                   ),
                                   onTap: () => widget.controller

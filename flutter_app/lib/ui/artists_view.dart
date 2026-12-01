@@ -12,6 +12,7 @@ import 'package:neomodern/ui/online_album_dialog.dart';
 import 'package:neomodern/ui/tinted_backdrop.dart';
 import 'package:neomodern/ui/widgets/custom_cover_picker.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
+import 'package:neomodern/ui/widgets/online_queue_menu.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 import 'package:neomodern/ui/widgets/track_row.dart';
 
@@ -1079,13 +1080,22 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : IconButton(
-                            tooltip: t('Play'),
-                            icon: const Icon(
-                              AppIcons.play,
-                              color: AppTheme.accent400,
-                            ),
-                            onPressed: () => ctrl.playExternalTrack(tr),
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: t('Play'),
+                                icon: const Icon(
+                                  AppIcons.play,
+                                  color: AppTheme.accent400,
+                                ),
+                                onPressed: () => ctrl.playExternalTrack(tr),
+                              ),
+                              OnlineTrackQueueMenu.external(
+                                controller: ctrl,
+                                track: tr,
+                              ),
+                            ],
                           ),
                     onTap: () => ctrl.playExternalTrack(tr),
                   ),

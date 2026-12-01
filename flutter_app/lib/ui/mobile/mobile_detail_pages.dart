@@ -20,6 +20,7 @@ import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/widgets/custom_cover_picker.dart';
 import 'package:neomodern/ui/widgets/format_badge.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
+import 'package:neomodern/ui/widgets/online_queue_menu.dart';
 
 double mobileBottomClearance(BuildContext context, PlayerController ctrl) {
   final bottomInset = MediaQuery.paddingOf(context).bottom;
@@ -1203,13 +1204,22 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
                               height: 18,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : IconButton(
-                              tooltip: t('Play'),
-                              icon: const Icon(
-                                AppIcons.play,
-                                color: AppTheme.accent400,
-                              ),
-                              onPressed: () => ctrl.playExternalTrack(tr),
+                          : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: t('Play'),
+                                  icon: const Icon(
+                                    AppIcons.play,
+                                    color: AppTheme.accent400,
+                                  ),
+                                  onPressed: () => ctrl.playExternalTrack(tr),
+                                ),
+                                OnlineTrackQueueMenu.external(
+                                  controller: ctrl,
+                                  track: tr,
+                                ),
+                              ],
                             ),
                       onTap: () => ctrl.playExternalTrack(tr),
                     ),

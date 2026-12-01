@@ -924,6 +924,10 @@ class AppStrings {
     '{n} active': '{n} aktif',
     '{n} failed': '{n} hatalı',
     '{n} done': '{n} tamamlandı',
+    'Play next': 'Sıradaki olarak çal',
+    'Playing next': 'Sıradaki olarak eklendi',
+    'Add to queue': 'Sıraya ekle',
+    'Added to queue': 'Sıraya eklendi',
   };
 }
 

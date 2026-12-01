@@ -832,6 +832,22 @@ Future<UiPlayerSnapshot> sourceProviderPlay({
   artist: artist,
 );
 
+/// Resolves an external source track (preferring local offline cache) and
+/// appends it to the queue or inserts it right after the current track.
+Future<UiPlayerSnapshot> sourceProviderEnqueue({
+  required String providerId,
+  required String externalId,
+  required String title,
+  required String artist,
+  required bool playNext,
+}) => RustLib.instance.api.crateApiNeomodernSourceProviderEnqueue(
+  providerId: providerId,
+  externalId: externalId,
+  title: title,
+  artist: artist,
+  playNext: playNext,
+);
+
 /// Plays all locally cached offline stream tracks as a dynamic playlist.
 Future<UiPlayerSnapshot> streamCachePlayAll({
   required int startIndex,
@@ -991,6 +1007,16 @@ Future<UiPlayerSnapshot> onlinePlayTracks({
 }) => RustLib.instance.api.crateApiNeomodernOnlinePlayTracks(
   tracks: tracks,
   startIndex: startIndex,
+);
+
+/// Resolves an online search/album track (preferring local offline cache) and
+/// appends it to the queue or inserts it right after the current track.
+Future<UiPlayerSnapshot> onlineEnqueueTrack({
+  required UiOnlineTrack track,
+  required bool playNext,
+}) => RustLib.instance.api.crateApiNeomodernOnlineEnqueueTrack(
+  track: track,
+  playNext: playNext,
 );
 
 Future<UiDownloadJob> onlineDownloadTrack({required UiOnlineTrack track}) =>

@@ -70,11 +70,38 @@ class _RecapViewState extends State<RecapView> {
   bool _loading = true;
   String? _error;
   int _statsGeneration = 0;
+  int _lastArtworkRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    _lastArtworkRevision = widget.controller.artworkRevision;
+    widget.controller.addListener(_onControllerChanged);
     unawaited(_load());
+  }
+
+  @override
+  void didUpdateWidget(covariant RecapView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      _lastArtworkRevision = widget.controller.artworkRevision;
+      widget.controller.addListener(_onControllerChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    final rev = widget.controller.artworkRevision;
+    if (rev != _lastArtworkRevision) {
+      _lastArtworkRevision = rev;
+      unawaited(_load(silent: true));
+    }
   }
 
   (int?, int?) _rangeBounds() {
@@ -99,7 +126,7 @@ class _RecapViewState extends State<RecapView> {
     }
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool silent = false}) async {
     final gen = ++_statsGeneration;
     if (widget.onFetchStatsRange == null && !widget.controller.initialized) {
       setState(() {
@@ -109,10 +136,12 @@ class _RecapViewState extends State<RecapView> {
       return;
     }
 
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     final (fromMs, toMs) = _rangeBounds();
     try {
       final fetcher =

@@ -2269,6 +2269,115 @@ impl Drop for StatsScratch<'_> {
     }
 }
 
+/// Resolves the freshest available cover art for a Recap track entry:
+/// 1. Album cover joined via `listen_events.track_id`
+/// 2. Album cover joined via exact `tracks.path` (handles re-scanned track IDs)
+/// 3. Album cover joined via case-insensitive `(artist, title)` match (handles
+///    moved files or online streams later saved to the local library)
+pub(super) fn resolve_track_cover(
+    conn: &Connection,
+    path: &str,
+    artist: &str,
+    title: &str,
+    event_cover: Option<String>,
+) -> Result<Option<String>> {
+    if let Some(c) = event_cover.filter(|s| !s.trim().is_empty()) {
+        return Ok(Some(c));
+    }
+    if !path.trim().is_empty() {
+        let by_path: Option<String> = conn
+            .query_row(
+                "SELECT a.cover
+                 FROM tracks t
+                 JOIN albums a ON a.id = t.album_id
+                 WHERE t.path = ?1 AND a.cover IS NOT NULL AND TRIM(a.cover) != ''
+                 LIMIT 1",
+                [path],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if by_path.is_some() {
+            return Ok(by_path);
+        }
+    }
+    let by_meta: Option<String> = conn
+        .query_row(
+            "SELECT a.cover
+             FROM tracks t
+             JOIN albums a ON a.id = t.album_id
+             WHERE LOWER(t.artist) = LOWER(?1)
+               AND LOWER(t.title) = LOWER(?2)
+               AND a.cover IS NOT NULL AND TRIM(a.cover) != ''
+             LIMIT 1",
+            rusqlite::params![artist, title],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(by_meta)
+}
+
+/// Resolves the freshest available portrait/artwork for a Recap artist entry:
+/// 1. Artist portrait in `artists_meta.image` (fetched or custom)
+/// 2. Album cover joined via `listen_events`
+/// 3. Any album cover in `albums` matching the artist name case-insensitively
+pub(super) fn resolve_artist_artwork(
+    conn: &Connection,
+    artist: &str,
+    event_cover: Option<String>,
+) -> Result<Option<String>> {
+    let portrait: Option<String> = conn
+        .query_row(
+            "SELECT image
+             FROM artists_meta
+             WHERE name_key = ?1 AND image IS NOT NULL AND TRIM(image) != ''
+             LIMIT 1",
+            [artist],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if portrait.is_some() {
+        return Ok(portrait);
+    }
+    if let Some(c) = event_cover.filter(|s| !s.trim().is_empty()) {
+        return Ok(Some(c));
+    }
+    let by_album: Option<String> = conn
+        .query_row(
+            "SELECT cover
+             FROM albums
+             WHERE LOWER(album_artist) = LOWER(?1)
+               AND cover IS NOT NULL AND TRIM(cover) != ''
+             LIMIT 1",
+            [artist],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(by_album)
+}
+
+/// Resolves the freshest available cover art for a Recap album entry.
+pub(super) fn resolve_album_cover(
+    conn: &Connection,
+    album: &str,
+    event_cover: Option<String>,
+) -> Result<Option<String>> {
+    if let Some(c) = event_cover.filter(|s| !s.trim().is_empty()) {
+        return Ok(Some(c));
+    }
+    let by_title: Option<String> = conn
+        .query_row(
+            "SELECT cover
+             FROM albums
+             WHERE LOWER(title) = LOWER(?1)
+               AND cover IS NOT NULL AND TRIM(cover) != ''
+             LIMIT 1",
+            [album],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(by_title)
+}
+
 pub fn listening_stats(
     conn: &Connection,
     profile: ProfileId,
@@ -2338,7 +2447,7 @@ pub fn listening_stats(
          FROM listen_events e
          LEFT JOIN tracks t ON t.id = e.track_id
          LEFT JOIN albums a ON a.id = t.album_id
-         WHERE {range} AND e.artist = ?1 AND e.title = ?2"
+         WHERE {range} AND LOWER(e.artist) = LOWER(?1) AND LOWER(e.title) = LOWER(?2)"
     ))?;
     let mut top_tracks = |order_by_time: bool| -> Result<Vec<TopTrackStat>> {
         let (order, having) = if order_by_time {
@@ -2368,10 +2477,11 @@ pub fn listening_stats(
             .collect::<rusqlite::Result<Vec<_>>>()?;
         let mut out = Vec::with_capacity(rows.len());
         for (track_id, title, artist, album, play_count, listened_ms, skip_count) in rows {
-            let (path, cover): (String, Option<String>) = detail_st
+            let (path, event_cover): (String, Option<String>) = detail_st
                 .query_row(rusqlite::params![&artist, &title], |r| {
                     Ok((r.get(0)?, r.get(1)?))
                 })?;
+            let cover = resolve_track_cover(conn, &path, &artist, &title, event_cover)?;
             out.push(TopTrackStat {
                 track_id,
                 path,
@@ -2394,7 +2504,7 @@ pub fn listening_stats(
          FROM listen_events e
          LEFT JOIN tracks t ON t.id = e.track_id
          LEFT JOIN albums a ON a.id = t.album_id
-         WHERE {range} AND e.artist = ?1"
+         WHERE {range} AND LOWER(e.artist) = LOWER(?1)"
     ))?;
     let mut artist_st = conn.prepare(
         "SELECT MAX(artist COLLATE NOCASE), SUM(plays) AS plays, SUM(total_ms) AS total_ms,
@@ -2419,7 +2529,8 @@ pub fn listening_stats(
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let mut top_artists_by_time = Vec::with_capacity(artist_rows.len());
     for mut a in artist_rows {
-        a.cover = cover_st.query_row([&a.artist], |r| r.get(0))?;
+        let event_cover: Option<String> = cover_st.query_row([&a.artist], |r| r.get(0))?;
+        a.cover = resolve_artist_artwork(conn, &a.artist, event_cover)?;
         top_artists_by_time.push(a);
     }
 
@@ -2429,7 +2540,7 @@ pub fn listening_stats(
          ORDER BY total_ms DESC, plays DESC, album COLLATE NOCASE
          LIMIT ?1",
     )?;
-    let top_albums_by_time = album_st
+    let album_rows = album_st
         .query_map([limit as i64], |r| {
             Ok(TopAlbumStat {
                 album: r.get(0)?,
@@ -2441,6 +2552,11 @@ pub fn listening_stats(
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut top_albums_by_time = Vec::with_capacity(album_rows.len());
+    for mut al in album_rows {
+        al.cover = resolve_album_cover(conn, &al.album, al.cover)?;
+        top_albums_by_time.push(al);
+    }
 
     let genre_sql = "SELECT MAX(genre), SUM(plays) AS plays, SUM(total_ms) AS total_ms
          FROM temp.stats_fine

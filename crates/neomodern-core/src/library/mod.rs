@@ -1303,7 +1303,9 @@ impl Library {
         image: Option<&str>,
         bio: Option<&str>,
     ) -> Result<ArtistMeta> {
-        db::save_artist_meta(&self.conn(), name, image, bio, unix_now())
+        let meta = db::save_artist_meta(&self.conn(), name, image, bio, unix_now())?;
+        self.bump();
+        Ok(meta)
     }
 
     /// Library file paths (and their folder ids) for the given track ids, in

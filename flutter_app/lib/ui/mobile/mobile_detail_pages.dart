@@ -21,6 +21,7 @@ import 'package:neomodern/ui/widgets/custom_cover_picker.dart';
 import 'package:neomodern/ui/widgets/format_badge.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/online_queue_menu.dart';
+import 'package:neomodern/ui/widgets/swipe_track_action.dart';
 
 double mobileBottomClearance(BuildContext context, PlayerController ctrl) {
   final bottomInset = MediaQuery.paddingOf(context).bottom;
@@ -176,10 +177,12 @@ class MobileTrackTile extends StatelessWidget {
     ];
     final subtitle = subtitleParts.join(' · ');
 
-    return InkWell(
-      onTap: onTap,
-      onLongPress: () => _showMenu(context, Offset.zero),
-      child: Padding(
+    return SwipeToQueueTile(
+      onAddToQueue: () => controller.enqueueTracks([track.path]),
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: () => _showMenu(context, Offset.zero),
+        child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           children: [
@@ -306,6 +309,7 @@ class MobileTrackTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -1171,57 +1175,62 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
                     ),
                   ),
                   for (final tr in _externalTracks)
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                      ),
-                      leading: const Icon(
-                        AppIcons.songs,
-                        size: 18,
-                        color: AppTheme.accent400,
-                      ),
-                      title: Text(
-                        tr.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: AppTheme.zinc100,
+                    SwipeToQueueTile(
+                      onAddToQueue: () => ctrl.enqueueExternalTrack(tr),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
                         ),
-                      ),
-                      subtitle: Text(
-                        tr.artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppTheme.zinc400,
+                        leading: const Icon(
+                          AppIcons.songs,
+                          size: 18,
+                          color: AppTheme.accent400,
                         ),
-                      ),
-                      trailing: ctrl.isLoadingExternalTrack(tr)
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  tooltip: t('Play'),
-                                  icon: const Icon(
-                                    AppIcons.play,
-                                    color: AppTheme.accent400,
+                        title: Text(
+                          tr.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: AppTheme.zinc100,
+                          ),
+                        ),
+                        subtitle: Text(
+                          tr.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.zinc400,
+                          ),
+                        ),
+                        trailing: ctrl.isLoadingExternalTrack(tr)
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: t('Play'),
+                                    icon: const Icon(
+                                      AppIcons.play,
+                                      color: AppTheme.accent400,
+                                    ),
+                                    onPressed: () => ctrl.playExternalTrack(tr),
                                   ),
-                                  onPressed: () => ctrl.playExternalTrack(tr),
-                                ),
-                                OnlineTrackQueueMenu.external(
-                                  controller: ctrl,
-                                  track: tr,
-                                ),
-                              ],
-                            ),
-                      onTap: () => ctrl.playExternalTrack(tr),
+                                  OnlineTrackQueueMenu.external(
+                                    controller: ctrl,
+                                    track: tr,
+                                  ),
+                                ],
+                              ),
+                        onTap: () => ctrl.playExternalTrack(tr),
+                      ),
                     ),
                 ],
               ],

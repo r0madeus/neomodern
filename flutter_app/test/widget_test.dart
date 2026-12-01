@@ -30,6 +30,7 @@ import 'package:neomodern/ui/welcome_dialog.dart';
 import 'package:neomodern/ui/widgets/lyrics_timing_control.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
+import 'package:neomodern/ui/widgets/swipe_track_action.dart';
 import 'package:neomodern/ui/widgets/track_row.dart';
 
 void main() {
@@ -1475,5 +1476,57 @@ void main() {
     expect(find.text('Hypnotize'), findsOneWidget);
     expect(find.text('Random Access Memories'), findsNothing);
     expect(find.text('Bal Sultan'), findsNothing);
+  });
+
+  testWidgets(
+      'SwipeToQueueTile triggers on right swipe past threshold and SwipeToRemoveTile removes on left swipe',
+      (tester) async {
+    var queued = 0;
+    var removed = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: Column(
+            children: [
+              SwipeToQueueTile(
+                onAddToQueue: () => queued++,
+                child: const SizedBox(
+                  height: 60,
+                  width: double.infinity,
+                  child: Center(child: Text('Track Row')),
+                ),
+              ),
+              SwipeToRemoveTile(
+                dismissKey: const ValueKey('queue-item-1'),
+                onRemove: () => removed++,
+                child: const SizedBox(
+                  height: 60,
+                  width: double.infinity,
+                  child: Center(child: Text('Queued Row')),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    // Short right drag below threshold should NOT trigger.
+    await tester.dragFrom(const Offset(100, 30), const Offset(30, 0));
+    await tester.pumpAndSettle();
+    expect(queued, 0);
+
+    // Right drag past 68px threshold triggers onAddToQueue and keeps the row.
+    await tester.dragFrom(const Offset(100, 30), const Offset(110, 0));
+    await tester.pumpAndSettle();
+    expect(queued, 1);
+    expect(find.text('Track Row'), findsOneWidget);
+
+    // Left swipe on queued row triggers onRemove.
+    await tester.drag(find.text('Queued Row'), const Offset(-350, 0));
+    await tester.pumpAndSettle();
+    expect(removed, 1);
   });
 }

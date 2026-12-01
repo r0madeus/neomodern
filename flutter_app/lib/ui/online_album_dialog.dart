@@ -8,6 +8,7 @@ import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/widgets/online_queue_menu.dart';
+import 'package:neomodern/ui/widgets/swipe_track_action.dart';
 
 /// Opens a responsive modal showing an online album's details, track list,
 /// playback, and download actions.
@@ -479,7 +480,9 @@ class _OnlineAlbumModalBodyState extends State<_OnlineAlbumModalBody> {
         final track = tracks[index];
         final trackNumber = track.trackNo ?? (index + 1);
         final downloading = _downloadingTrackIds.contains(track.id);
-        return ListTile(
+        return SwipeToQueueTile(
+          onAddToQueue: () => widget.controller.enqueueOnlineTrack(track),
+          child: ListTile(
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 18,
             vertical: 2,
@@ -553,6 +556,7 @@ class _OnlineAlbumModalBodyState extends State<_OnlineAlbumModalBody> {
           onTap: () => unawaited(
             widget.controller.playOnlineTracks(tracks, startIndex: index),
           ),
+        ),
         );
       },
     );

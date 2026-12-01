@@ -27,6 +27,7 @@ import 'package:neomodern/ui/songs_view.dart';
 import 'package:neomodern/ui/sources_view.dart';
 import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/welcome_dialog.dart';
+import 'package:neomodern/ui/widgets/error_toast.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/update_banner.dart';
@@ -411,38 +412,6 @@ class _AppShellState extends State<AppShell> {
                   children: [
                     Column(
                       children: [
-                        if (ctrl.lastError != null)
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            color: AppTheme.danger.withValues(alpha: 0.14),
-                            child: Row(
-                              children: [
-                                const Icon(AppIcons.warning,
-                                    size: 16, color: AppTheme.danger),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    ctrl.lastError!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      color: AppTheme.zinc100,
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  iconSize: 16,
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
-                                  icon: const Icon(AppIcons.close),
-                                  onPressed: ctrl.clearError,
-                                ),
-                              ],
-                            ),
-                          ),
                         UpdateBanner(controller: ctrl),
                         Expanded(
                           child: Row(
@@ -520,6 +489,11 @@ class _AppShellState extends State<AppShell> {
                           onOpenAlbum: _openAlbum,
                         ),
                       ],
+                    ),
+                    ErrorToastOverlay(
+                      message: ctrl.lastError,
+                      onDismiss: ctrl.clearError,
+                      bottomOffset: 96,
                     ),
                     if (ctrl.isProfileLocked)
                       ProfileLockOverlay(controller: ctrl),

@@ -138,6 +138,8 @@ class PlayerController extends ChangeNotifier {
     welcomeDismissed: false,
     sidebarWidth: 224.0,
     rightPanelWidth: 340.0,
+    scanOnStartup: true,
+    showFormatBadges: true,
   );
   final Map<String, Color?> _coverColorCache = {};
   final Set<String> _coverColorLoading = {};
@@ -160,6 +162,8 @@ class PlayerController extends ChangeNotifier {
   bool get welcomeDismissed => _uiPrefs.welcomeDismissed;
   double get sidebarWidth => _uiPrefs.sidebarWidth;
   double get rightPanelWidth => _uiPrefs.rightPanelWidth;
+  bool get scanOnStartup => _uiPrefs.scanOnStartup;
+  bool get showFormatBadges => _uiPrefs.showFormatBadges;
   List<UiPinnedItem> get pinnedItems => _pinnedItems;
   bool get isPlaying => _snapshot.status == 'playing';
   bool get isScanning => _isScanning;
@@ -292,6 +296,9 @@ class PlayerController extends ChangeNotifier {
       unawaited(refreshArtistEnrichStatus());
       unawaited(_refreshAutoBackupQuietly());
       unawaited(_checkForUpdateQuietly());
+      if (_uiPrefs.scanOnStartup && _folders.isNotEmpty && !_isScanning) {
+        unawaited(rescanLibrary());
+      }
     } catch (e) {
       _initError = e.toString();
       notifyListeners();
@@ -1705,6 +1712,37 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  /// Pairs this device with a host running NeoModern on the same LAN using
+  /// its `IP:port` address and 6-digit pairing code. Returns `null` on success
+  /// or an error string on failure.
+  Future<String?> connectPair(String address, String code) async {
+    try {
+      _syncStatus = await syncConnectPair(address: address, code: code);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      final err = e.toString();
+      _lastError = err;
+      notifyListeners();
+      return err;
+    }
+  }
+
+  /// Pairs this device using a scanned QR pairing link payload. Returns `null`
+  /// on success or an error string on failure.
+  Future<String?> connectPairLink(String linkText) async {
+    try {
+      _syncStatus = await syncConnectPairLink(linkText: linkText);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      final err = e.toString();
+      _lastError = err;
+      notifyListeners();
+      return err;
+    }
+  }
+
   Future<void> setPartyEnabled(bool enabled) async {
     try {
       _partyStatus = await partySetEnabled(enabled: enabled);
@@ -1880,28 +1918,36 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  UiPrefs _copyUiPrefs({
+    String? language,
+    bool? welcomeDismissed,
+    double? sidebarWidth,
+    double? rightPanelWidth,
+    bool? scanOnStartup,
+    bool? showFormatBadges,
+  }) {
+    return UiPrefs(
+      language: language ?? _uiPrefs.language,
+      welcomeDismissed: welcomeDismissed ?? _uiPrefs.welcomeDismissed,
+      sidebarWidth: sidebarWidth ?? _uiPrefs.sidebarWidth,
+      rightPanelWidth: rightPanelWidth ?? _uiPrefs.rightPanelWidth,
+      scanOnStartup: scanOnStartup ?? _uiPrefs.scanOnStartup,
+      showFormatBadges: showFormatBadges ?? _uiPrefs.showFormatBadges,
+    );
+  }
+
   // UI Preferences & Welcome
   void previewSidebarWidth(double width) {
     final clamped = width.clamp(176.0, 380.0);
     if ((_uiPrefs.sidebarWidth - clamped).abs() < 0.5) return;
-    _uiPrefs = UiPrefs(
-      language: _uiPrefs.language,
-      welcomeDismissed: _uiPrefs.welcomeDismissed,
-      sidebarWidth: clamped,
-      rightPanelWidth: _uiPrefs.rightPanelWidth,
-    );
+    _uiPrefs = _copyUiPrefs(sidebarWidth: clamped);
     notifyListeners();
   }
 
   void previewRightPanelWidth(double width) {
     final clamped = width.clamp(270.0, 480.0);
     if ((_uiPrefs.rightPanelWidth - clamped).abs() < 0.5) return;
-    _uiPrefs = UiPrefs(
-      language: _uiPrefs.language,
-      welcomeDismissed: _uiPrefs.welcomeDismissed,
-      sidebarWidth: _uiPrefs.sidebarWidth,
-      rightPanelWidth: clamped,
-    );
+    _uiPrefs = _copyUiPrefs(rightPanelWidth: clamped);
     notifyListeners();
   }
 
@@ -1917,27 +1963,114 @@ class PlayerController extends ChangeNotifier {
   Future<void> setLanguage(String language) async {
     final normalized = language.trim();
     if (_uiPrefs.language == normalized) return;
-    _uiPrefs = UiPrefs(
-      language: normalized,
-      welcomeDismissed: _uiPrefs.welcomeDismissed,
-      sidebarWidth: _uiPrefs.sidebarWidth,
-      rightPanelWidth: _uiPrefs.rightPanelWidth,
-    );
+    _uiPrefs = _copyUiPrefs(language: normalized);
     AppStrings.setLanguage(normalized);
+    notifyListeners();
+    await saveUiPrefs();
+  }
+
+  Future<void> setScanOnStartup(bool enabled) async {
+    if (_uiPrefs.scanOnStartup == enabled) return;
+    _uiPrefs = _copyUiPrefs(scanOnStartup: enabled);
+    notifyListeners();
+    await saveUiPrefs();
+  }
+
+  Future<void> setShowFormatBadges(bool enabled) async {
+    if (_uiPrefs.showFormatBadges == enabled) return;
+    _uiPrefs = _copyUiPrefs(showFormatBadges: enabled);
     notifyListeners();
     await saveUiPrefs();
   }
 
   Future<void> dismissWelcome() async {
     if (_uiPrefs.welcomeDismissed) return;
-    _uiPrefs = UiPrefs(
-      language: _uiPrefs.language,
-      welcomeDismissed: true,
-      sidebarWidth: _uiPrefs.sidebarWidth,
-      rightPanelWidth: _uiPrefs.rightPanelWidth,
-    );
+    _uiPrefs = _copyUiPrefs(welcomeDismissed: true);
     notifyListeners();
     await saveUiPrefs();
+  }
+
+  /// Moves a track inside the active playback queue (`from` -> `to`).
+  Future<void> moveQueueEntry(int from, int to) async {
+    if (from == to || from < 0 || to < 0) return;
+    try {
+      final snap = await playerMoveQueueEntry(from: from, to: to);
+      _applySnapshot(snap);
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  /// Returns true if [path] points to a user-chosen `custom_` cover/portrait.
+  static bool isCustomCoverPath(String? path) {
+    if (path == null || path.isEmpty) return false;
+    final normalized = path.replaceAll('\\', '/');
+    final fileName = normalized.split('/').last;
+    return fileName.startsWith('custom_');
+  }
+
+  Future<UiAlbumRow?> setAlbumCoverFile(
+    PlatformInt64 albumId,
+    String imagePath,
+  ) async {
+    try {
+      final row = await librarySetAlbumCoverFile(
+        albumId: albumId,
+        imagePath: imagePath,
+      );
+      _trackCoverCache.clear();
+      await _onLibraryChanged();
+      return row;
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<UiAlbumRow?> clearAlbumCover(PlatformInt64 albumId) async {
+    try {
+      final row = await libraryClearAlbumCover(albumId: albumId);
+      _trackCoverCache.clear();
+      await _onLibraryChanged();
+      return row;
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<String?> setArtistImageFile(
+    String artistName,
+    String imagePath,
+  ) async {
+    try {
+      final saved = await librarySetArtistImageFile(
+        artistName: artistName,
+        imagePath: imagePath,
+      );
+      await _onLibraryChanged();
+      return saved;
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<bool> clearArtistImage(String artistName) async {
+    try {
+      await libraryClearArtistImage(artistName: artistName);
+      await _onLibraryChanged();
+      return true;
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return false;
+    }
   }
 
   Future<String?> fetchDefaultMusicDir() {

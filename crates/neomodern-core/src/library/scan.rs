@@ -408,7 +408,7 @@ impl Scanner<'_> {
                         ],
                         |r| r.get(0),
                     )?;
-                    db::sync_track_artists(&tx, track_id, &t.artist)?;
+                    db::sync_track_artists_with_title(&tx, track_id, &t.artist, &t.title)?;
                 }
             }
             tx.commit()?;

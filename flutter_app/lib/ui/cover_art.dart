@@ -223,18 +223,32 @@ class CoverArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = path;
-    Widget child;
-    if (p != null && p.isNotEmpty) {
-      final cacheWidth = size != null ? (size! * 2).round() : 360;
-      child = Image.file(
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+
+    Widget buildImage(double? logicalWidth) {
+      if (p == null || p.isEmpty) {
+        return _placeholder();
+      }
+      final baseWidth = (logicalWidth != null && logicalWidth.isFinite && logicalWidth > 0)
+          ? logicalWidth
+          : 400.0;
+      final cacheWidth = (baseWidth * dpr).round().clamp(160, 1200);
+      return Image.file(
         File(p),
         fit: BoxFit.cover,
+        filterQuality: FilterQuality.medium,
         cacheWidth: cacheWidth,
         errorBuilder: (_, _, _) => _placeholder(),
       );
-    } else {
-      child = _placeholder();
     }
+
+    final Widget child = size != null
+        ? buildImage(size)
+        : LayoutBuilder(
+            builder: (_, constraints) => buildImage(
+              constraints.hasBoundedWidth ? constraints.maxWidth : null,
+            ),
+          );
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),

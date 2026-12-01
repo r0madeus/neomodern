@@ -2275,16 +2275,34 @@ class _QueueSheetState extends State<QueueSheet> {
                             ),
                           ),
                         )
-                      : ListView.builder(
+                      : ReorderableListView.builder(
+                          buildDefaultDragHandles: false,
                           itemCount: upNextCount,
                           itemExtent: 64,
+                          proxyDecorator: (child, _, _) => Material(
+                            color: AppTheme.zinc800.withValues(alpha: 0.95),
+                            elevation: 6,
+                            borderRadius: BorderRadius.circular(8),
+                            child: child,
+                          ),
+                          onReorderItem: (oldIndex, newIndex) {
+                            final base = (currentIdx ?? -1) + 1;
+                            unawaited(
+                              ctrl.moveQueueEntry(
+                                base + oldIndex,
+                                base + newIndex,
+                              ),
+                            );
+                          },
                           itemBuilder: (context, idx) {
                             final queueIndex = (currentIdx ?? -1) + 1 + idx;
                             final item = ctrl.queueTrackAt(queueIndex);
                             if (item == null) {
-                              return const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 16),
-                                child: Align(
+                              return Padding(
+                                key: ValueKey('mobile-queue-loading-$queueIndex'),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 16),
+                                child: const Align(
                                   alignment: Alignment.centerLeft,
                                   child: Text(
                                     'Loading...',
@@ -2296,92 +2314,109 @@ class _QueueSheetState extends State<QueueSheet> {
                                 ),
                               );
                             }
-                            final cover =
+                            final cover = ctrl.trackCoverCached(item.path) ??
                                 MobileCoverCache.cachedTrackCover(item.path);
-                            return InkWell(
-                              onTap: () => ctrl.playIndex(queueIndex),
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 16),
-                                child: Row(
-                                  children: [
-                                    if (_editing) ...[
-                                      IconButton(
-                                        icon: const Icon(
-                                          AppIcons.removeCircle,
-                                          size: 22,
-                                          color: AppTheme.danger,
-                                        ),
-                                        onPressed: () =>
-                                            ctrl.removeFromQueue(queueIndex),
-                                      ),
-                                      const SizedBox(width: 4),
-                                    ],
-                                    CoverArt(
-                                      path: cover,
-                                      size: 48,
-                                      borderRadius: 6,
-                                      iconSize: 20,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            item.title,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 15,
-                                              color: AppTheme.zinc100,
-                                            ),
+                            return ReorderableDelayedDragStartListener(
+                              key: ValueKey('mobile-queue-${item.id}-$queueIndex'),
+                              index: idx,
+                              child: InkWell(
+                                onTap: () => ctrl.playIndex(queueIndex),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      if (_editing) ...[
+                                        IconButton(
+                                          icon: const Icon(
+                                            AppIcons.removeCircle,
+                                            size: 22,
+                                            color: AppTheme.danger,
                                           ),
-                                          const SizedBox(height: 2),
-                                          Row(
-                                            children: [
-                                              if (item.queued) ...[
-                                                const Icon(
-                                                  AppIcons.queue,
-                                                  size: 14,
-                                                  color: AppTheme.accent400,
-                                                ),
-                                                const SizedBox(width: 4),
-                                              ],
-                                              Expanded(
-                                                child: Text(
-                                                  item.artist.isNotEmpty
-                                                      ? item.artist
-                                                      : t('Unknown Artist'),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    fontSize: 13,
-                                                    color: AppTheme.zinc400,
+                                          onPressed: () =>
+                                              ctrl.removeFromQueue(queueIndex),
+                                        ),
+                                        const SizedBox(width: 4),
+                                      ],
+                                      CoverArt(
+                                        path: cover,
+                                        size: 48,
+                                        borderRadius: 6,
+                                        iconSize: 20,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item.title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 15,
+                                                color: AppTheme.zinc100,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Row(
+                                              children: [
+                                                if (item.queued) ...[
+                                                  const Icon(
+                                                    AppIcons.queue,
+                                                    size: 14,
+                                                    color: AppTheme.accent400,
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                ],
+                                                Expanded(
+                                                  child: Text(
+                                                    item.artist.isNotEmpty
+                                                        ? item.artist
+                                                        : t('Unknown Artist'),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      fontSize: 13,
+                                                      color: AppTheme.zinc400,
+                                                    ),
                                                   ),
                                                 ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    if (!_editing)
-                                      IconButton(
-                                        tooltip: t('Remove from queue'),
-                                        icon: const Icon(
-                                          AppIcons.close,
-                                          size: 18,
-                                          color: AppTheme.zinc400,
+                                              ],
+                                            ),
+                                          ],
                                         ),
-                                        onPressed: () =>
-                                            ctrl.removeFromQueue(queueIndex),
                                       ),
-                                  ],
+                                      if (_editing)
+                                        ReorderableDragStartListener(
+                                          index: idx,
+                                          child: const Padding(
+                                            padding: EdgeInsets.all(8),
+                                            child: Icon(
+                                              Icons.drag_indicator_rounded,
+                                              size: 20,
+                                              color: AppTheme.zinc400,
+                                            ),
+                                          ),
+                                        )
+                                      else
+                                        IconButton(
+                                          tooltip: t('Remove from queue'),
+                                          icon: const Icon(
+                                            AppIcons.close,
+                                            size: 18,
+                                            color: AppTheme.zinc400,
+                                          ),
+                                          onPressed: () =>
+                                              ctrl.removeFromQueue(queueIndex),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             );

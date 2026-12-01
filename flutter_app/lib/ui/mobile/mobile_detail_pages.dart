@@ -11,11 +11,14 @@ import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/genre_view.dart';
 import 'package:neomodern/ui/mobile/sticky_play.dart';
 import 'package:neomodern/ui/online_album_dialog.dart';
+import 'package:neomodern/ui/playlist_cover_dialog.dart';
 import 'package:neomodern/ui/recap_view.dart';
 import 'package:neomodern/ui/settings_view.dart';
 import 'package:neomodern/ui/sources_view.dart';
 import 'package:neomodern/ui/tinted_backdrop.dart';
 import 'package:neomodern/ui/track_menu.dart';
+import 'package:neomodern/ui/widgets/custom_cover_picker.dart';
+import 'package:neomodern/ui/widgets/format_badge.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 
 double mobileBottomClearance(BuildContext context, PlayerController ctrl) {
@@ -243,16 +246,28 @@ class MobileTrackTile extends StatelessWidget {
                       color: isCurrent ? AppTheme.accent400 : AppTheme.zinc50,
                     ),
                   ),
-                  if (subtitle.isNotEmpty) ...[
+                  if (subtitle.isNotEmpty || controller.showFormatBadges) ...[
                     const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppTheme.zinc400,
-                      ),
+                    Row(
+                      children: [
+                        if (subtitle.isNotEmpty)
+                          Expanded(
+                            child: Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppTheme.zinc400,
+                              ),
+                            ),
+                          ),
+                        if (controller.showFormatBadges &&
+                            audioFormatFromPath(track.path) != null) ...[
+                          if (subtitle.isNotEmpty) const SizedBox(width: 6),
+                          AudioFormatBadge(path: track.path),
+                        ],
+                      ],
                     ),
                   ],
                 ],
@@ -509,6 +524,42 @@ class _MobileAlbumPageState extends State<MobileAlbumPage> {
                             );
                           },
                         ),
+                        PopupMenuButton<String>(
+                          tooltip: t('Edit cover'),
+                          icon: const Icon(
+                            AppIcons.more,
+                            color: AppTheme.zinc300,
+                          ),
+                          color: AppTheme.zinc900,
+                          onSelected: (action) async {
+                            if (action == 'set_cover') {
+                              final img = await pickLocalImageFile();
+                              if (img != null && mounted) {
+                                await ctrl.setAlbumCoverFile(
+                                  detail.album.id,
+                                  img,
+                                );
+                                await _load();
+                              }
+                            } else if (action == 'clear_cover') {
+                              await ctrl.clearAlbumCover(detail.album.id);
+                              await _load();
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'set_cover',
+                              child: Text(t('Set custom cover')),
+                            ),
+                            if (PlayerController.isCustomCoverPath(
+                              detail.album.cover,
+                            ))
+                              PopupMenuItem(
+                                value: 'clear_cover',
+                                child: Text(t('Reset cover')),
+                              ),
+                          ],
+                        ),
                         const Spacer(),
                         if (!_docked)
                           StickyPlayButton(
@@ -634,9 +685,14 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
     }
   }
 
-  Future<void> _enrichArtist() async {
+  Future<void> _enrichArtist({bool userInitiated = false}) async {
     final current = _detail;
     if (current == null || _enriching) return;
+    if (userInitiated && PlayerController.isCustomCoverPath(current.image)) {
+      final ok = await confirmOverwriteCustomCover(context);
+      if (!ok || !mounted) return;
+      await widget.controller.clearArtistImage(current.name);
+    }
     setState(() => _enriching = true);
     try {
       final enriched = await widget.controller.enrichArtist(current.name);
@@ -661,7 +717,7 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
         p,
         width: 164,
         height: 164,
-        cacheWidth: 328,
+        cacheWidth: 640,
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => const CoverArt(
           path: null,
@@ -832,7 +888,9 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
                       const SizedBox(width: 8),
                       Flexible(
                         child: OutlinedButton.icon(
-                          onPressed: _enriching ? null : _enrichArtist,
+                          onPressed: _enriching
+                              ? null
+                              : () => _enrichArtist(userInitiated: true),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppTheme.zinc200,
                             disabledForegroundColor: AppTheme.zinc500,
@@ -864,6 +922,37 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
                             ),
                           ),
                         ),
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: t('Edit cover'),
+                        icon: const Icon(
+                          AppIcons.more,
+                          color: AppTheme.zinc300,
+                        ),
+                        color: AppTheme.zinc900,
+                        onSelected: (action) async {
+                          if (action == 'set_cover') {
+                            final img = await pickLocalImageFile();
+                            if (img != null && mounted) {
+                              await ctrl.setArtistImageFile(detail.name, img);
+                              await _load();
+                            }
+                          } else if (action == 'clear_cover') {
+                            await ctrl.clearArtistImage(detail.name);
+                            await _load();
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 'set_cover',
+                            child: Text(t('Set custom cover')),
+                          ),
+                          if (PlayerController.isCustomCoverPath(detail.image))
+                            PopupMenuItem(
+                              value: 'clear_cover',
+                              child: Text(t('Reset cover')),
+                            ),
+                        ],
                       ),
                       const Spacer(),
                       if (!_docked)
@@ -1136,12 +1225,38 @@ class _MobilePlaylistPageState extends State<MobilePlaylistPage> {
   List<UiTrackRow> _tracks = const [];
   bool _loading = true;
   bool _docked = false;
+  bool _editing = false;
 
   @override
   void initState() {
     super.initState();
     _scrollCtrl.addListener(_onScroll);
     unawaited(_load());
+  }
+
+  Future<void> _removeTrackAt(int position) async {
+    await widget.controller.removeTrackFromPlaylist(widget.playlistId, position);
+    await _load();
+  }
+
+  Future<void> _reorderTrack(int oldIndex, int newIndex) async {
+    final target = newIndex;
+    if (oldIndex == target ||
+        oldIndex < 0 ||
+        target < 0 ||
+        oldIndex >= _tracks.length ||
+        target >= _tracks.length) {
+      return;
+    }
+    final next = List<UiTrackRow>.from(_tracks);
+    final moved = next.removeAt(oldIndex);
+    next.insert(target, moved);
+    setState(() => _tracks = next);
+    await widget.controller.movePlaylistTrack(
+      widget.playlistId,
+      oldIndex,
+      target,
+    );
   }
 
   @override
@@ -1302,6 +1417,47 @@ class _MobilePlaylistPageState extends State<MobilePlaylistPage> {
                           );
                         },
                       ),
+                      IconButton(
+                        tooltip: t('Edit cover'),
+                        icon: const Icon(
+                          Icons.image_outlined,
+                          size: 20,
+                          color: AppTheme.zinc300,
+                        ),
+                        onPressed: () async {
+                          await showPlaylistCoverDialog(
+                            context: context,
+                            controller: ctrl,
+                            playlist: pl,
+                          );
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                      if (_tracks.isNotEmpty)
+                        OutlinedButton(
+                          onPressed: () =>
+                              setState(() => _editing = !_editing),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _editing
+                                ? AppTheme.accent400
+                                : AppTheme.zinc200,
+                            side: BorderSide(
+                              color: _editing
+                                  ? AppTheme.accent500
+                                  : AppTheme.zinc700,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Text(
+                            _editing ? t('Done') : t('Edit'),
+                            style: const TextStyle(fontSize: 12.5),
+                          ),
+                        ),
                       const Spacer(),
                       if (!_docked)
                         StickyPlayButton(
@@ -1319,17 +1475,95 @@ class _MobilePlaylistPageState extends State<MobilePlaylistPage> {
                     ),
                   ),
                 ),
-                SliverList.builder(
-                  itemCount: _tracks.length,
-                  itemBuilder: (context, i) => MobileTrackTile(
-                    controller: ctrl,
-                    track: _tracks[i],
-                    showAlbumInSubtitle: false,
-                    onTap: () => ctrl.playPlaylist(pl.id, i),
-                    onOpenArtist: widget.onOpenArtist,
-                    onOpenAlbum: widget.onOpenAlbum,
+                if (_editing)
+                  SliverReorderableList(
+                    itemCount: _tracks.length,
+                    onReorderItem: (oldIndex, newIndex) {
+                      unawaited(_reorderTrack(oldIndex, newIndex));
+                    },
+                    itemBuilder: (context, i) {
+                      final tr = _tracks[i];
+                      return Material(
+                        key: ValueKey('mobile-pl-edit-${pl.id}-${tr.id}-$i'),
+                        color: Colors.transparent,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          child: Row(
+                            children: [
+                              IconButton(
+                                icon: const Icon(
+                                  AppIcons.removeCircle,
+                                  size: 20,
+                                  color: AppTheme.danger,
+                                ),
+                                onPressed: () => _removeTrackAt(i),
+                              ),
+                              CoverArt(
+                                path: tr.cover,
+                                size: 44,
+                                borderRadius: 2,
+                                iconSize: 18,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tr.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 14.5,
+                                        color: AppTheme.zinc100,
+                                      ),
+                                    ),
+                                    Text(
+                                      tr.artist.isNotEmpty
+                                          ? tr.artist
+                                          : t('Unknown Artist'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        color: AppTheme.zinc400,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              ReorderableDragStartListener(
+                                index: i,
+                                child: const Padding(
+                                  padding: EdgeInsets.all(8),
+                                  child: Icon(
+                                    Icons.drag_indicator_rounded,
+                                    size: 20,
+                                    color: AppTheme.zinc400,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  )
+                else
+                  SliverList.builder(
+                    itemCount: _tracks.length,
+                    itemBuilder: (context, i) => MobileTrackTile(
+                      controller: ctrl,
+                      track: _tracks[i],
+                      showAlbumInSubtitle: false,
+                      onTap: () => ctrl.playPlaylist(pl.id, i),
+                      onOpenArtist: widget.onOpenArtist,
+                      onOpenAlbum: widget.onOpenAlbum,
+                    ),
                   ),
-                ),
                 SliverToBoxAdapter(
                   child: SizedBox(height: mobileBottomClearance(context, ctrl)),
                 ),

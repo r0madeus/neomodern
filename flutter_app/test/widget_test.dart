@@ -26,6 +26,7 @@ import 'package:neomodern/ui/tag_editor_dialog.dart';
 import 'package:neomodern/ui/tinted_backdrop.dart';
 import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/welcome_dialog.dart';
+import 'package:neomodern/ui/widgets/lyrics_timing_control.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 import 'package:neomodern/ui/widgets/track_row.dart';
@@ -1334,5 +1335,77 @@ void main() {
 
     expect(calls, ['sage']);
     expect(activeIcon, 'sage');
+  });
+
+  testWidgets(
+      'LyricsTimingTrigger and LyricsTimingPill adjust and reset offset cleanly',
+      (tester) async {
+    expect(PlayerController.formatLyricsOffset(0), '0.0s');
+    expect(PlayerController.formatLyricsOffset(250), '+0.25s');
+    expect(PlayerController.formatLyricsOffset(500), '+0.5s');
+    expect(PlayerController.formatLyricsOffset(-1000), '-1.0s');
+    expect(PlayerController.formatLyricsOffset(-750), '-0.75s');
+
+    final ctrl = PlayerController();
+    addTearDown(ctrl.dispose);
+    var expanded = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => ListenableBuilder(
+              listenable: ctrl,
+              builder: (context, _) => Column(
+                children: [
+                  LyricsTimingTrigger(
+                    offsetMs: ctrl.lyricsOffsetMs,
+                    expanded: expanded,
+                    onTap: () => setState(() => expanded = !expanded),
+                  ),
+                  LyricsTimingPill(
+                    visible: expanded,
+                    offsetMs: ctrl.lyricsOffsetMs,
+                    onAdjustMs: ctrl.adjustLyricsOffsetMs,
+                    onReset: ctrl.resetLyricsOffset,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // Collapsed by default: only the subtle timer icon is visible.
+    expect(find.byIcon(AppIcons.timer), findsOneWidget);
+    expect(find.byIcon(AppIcons.plus), findsNothing);
+
+    // Expand timing pill and nudge earlier (+0.25s) twice -> +0.5s.
+    await tester.tap(find.byIcon(AppIcons.timer));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(AppIcons.plus), findsOneWidget);
+    expect(find.byIcon(AppIcons.minus), findsOneWidget);
+
+    await tester.tap(find.byIcon(AppIcons.plus));
+    await tester.pumpAndSettle();
+    expect(ctrl.lyricsOffsetMs, 250);
+    expect(find.text('+0.25s'), findsNWidgets(2));
+
+    await tester.tap(find.byIcon(AppIcons.plus));
+    await tester.pumpAndSettle();
+    expect(ctrl.lyricsOffsetMs, 500);
+    expect(find.text('+0.5s'), findsNWidgets(2));
+
+    // Nudge later (-0.25s) -> +0.25s, then tap center value to reset to 0.0s.
+    await tester.tap(find.byIcon(AppIcons.minus));
+    await tester.pumpAndSettle();
+    expect(ctrl.lyricsOffsetMs, 250);
+
+    await tester.tap(find.text('+0.25s').last);
+    await tester.pumpAndSettle();
+    expect(ctrl.lyricsOffsetMs, 0);
+    expect(find.text('0.0s'), findsOneWidget);
   });
 }

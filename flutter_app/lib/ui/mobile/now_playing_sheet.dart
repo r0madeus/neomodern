@@ -11,6 +11,7 @@ import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/mobile/cover_tint.dart';
 import 'package:neomodern/ui/tinted_backdrop.dart';
+import 'package:neomodern/ui/widgets/lyrics_timing_control.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/open_audio_files.dart';
 
@@ -1057,7 +1058,8 @@ class _CurrentLinePreview extends StatelessWidget {
       child: ValueListenableBuilder<double>(
         valueListenable: controller.positionNotifier,
         builder: (context, pos, _) {
-          final at = _findActiveLineIndex(lines, pos);
+          final at =
+              _findActiveLineIndex(lines, pos + controller.lyricsOffsetSeconds);
           int? displayKey;
           String? displayText;
           var isUpcoming = false;
@@ -1282,7 +1284,8 @@ class _BelowFoldLyricsCardState extends State<_BelowFoldLyricsCard> {
       return ValueListenableBuilder<double>(
         valueListenable: ctrl.positionNotifier,
         builder: (context, pos, _) {
-          final activeIdx = _findActiveLineIndex(lines, pos);
+          final activeIdx =
+              _findActiveLineIndex(lines, pos + ctrl.lyricsOffsetSeconds);
           if (activeIdx >= 0) {
             _scrollToActive(activeIdx);
           }
@@ -1636,6 +1639,7 @@ class _FullScreenLyricsPageState extends State<FullScreenLyricsPage> {
   int _lastKeyCount = 0;
   int _lastActiveIdx = -1;
   bool _follow = true;
+  bool _showTimingBar = false;
 
   String? _lastCoverPath;
   Color? _dominantColor;
@@ -1672,6 +1676,9 @@ class _FullScreenLyricsPageState extends State<FullScreenLyricsPage> {
 
   void _ensureKeys(String? path, int count) {
     if (path != _lastKeyedTrack || count != _lastKeyCount) {
+      if (path != _lastKeyedTrack) {
+        _showTimingBar = false;
+      }
       _lastKeyedTrack = path;
       _lastKeyCount = count;
       _lastActiveIdx = -1;
@@ -1817,6 +1824,20 @@ class _FullScreenLyricsPageState extends State<FullScreenLyricsPage> {
                                     ],
                                   ),
                           ),
+                          if (current != null &&
+                              ctrl.currentLyrics != null &&
+                              ctrl.currentLyrics!.found &&
+                              !ctrl.currentLyrics!.isInstrumental &&
+                              ctrl.currentLyrics!.syncedLines.isNotEmpty)
+                            LyricsTimingTrigger(
+                              offsetMs: ctrl.lyricsOffsetMs,
+                              expanded: _showTimingBar,
+                              iconSize: 22,
+                              compact: false,
+                              onTap: () => setState(
+                                () => _showTimingBar = !_showTimingBar,
+                              ),
+                            ),
                           if (current != null)
                             IconButton(
                               tooltip: t('Refresh lyrics'),
@@ -1835,6 +1856,19 @@ class _FullScreenLyricsPageState extends State<FullScreenLyricsPage> {
                         ],
                       ),
                     ),
+                  ),
+
+                  LyricsTimingPill(
+                    visible: _showTimingBar &&
+                        current != null &&
+                        ctrl.currentLyrics != null &&
+                        ctrl.currentLyrics!.found &&
+                        !ctrl.currentLyrics!.isInstrumental &&
+                        ctrl.currentLyrics!.syncedLines.isNotEmpty,
+                    offsetMs: ctrl.lyricsOffsetMs,
+                    onAdjustMs: ctrl.adjustLyricsOffsetMs,
+                    onReset: ctrl.resetLyricsOffset,
+                    padding: const EdgeInsets.fromLTRB(24, 2, 24, 8),
                   ),
 
                   // Lyrics body + floating Sync pill
@@ -2012,7 +2046,10 @@ class _FullScreenLyricsPageState extends State<FullScreenLyricsPage> {
             child: ValueListenableBuilder<double>(
               valueListenable: ctrl.positionNotifier,
               builder: (context, pos, _) {
-                final activeIdx = _findActiveLineIndex(lines, pos);
+                final activeIdx = _findActiveLineIndex(
+                  lines,
+                  pos + ctrl.lyricsOffsetSeconds,
+                );
                 if (activeIdx >= 0) {
                   _scrollToActive(activeIdx);
                 }
@@ -2040,7 +2077,11 @@ class _FullScreenLyricsPageState extends State<FullScreenLyricsPage> {
                         behavior: HitTestBehavior.opaque,
                         onTap: () {
                           setState(() => _follow = true);
-                          ctrl.seek(line.timeMs.toInt() / 1000.0);
+                          final target = (line.timeMs.toInt() / 1000.0 -
+                                  ctrl.lyricsOffsetSeconds)
+                              .clamp(0.0, double.infinity)
+                              .toDouble();
+                          ctrl.seek(target);
                         },
                         child: AnimatedScale(
                           scale: isActive && !blank ? 1.02 : 1.0,

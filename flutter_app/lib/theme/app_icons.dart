@@ -95,4 +95,6 @@ class AppIcons {
   static const IconData save = LucideIcons.save;
   static const IconData explore = LucideIcons.compass;
   static const IconData sparkles = LucideIcons.sparkles;
+  static const IconData timer = LucideIcons.timer;
+  static const IconData minus = LucideIcons.minus;
 }

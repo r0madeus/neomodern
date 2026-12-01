@@ -12,6 +12,7 @@ import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/tinted_backdrop.dart';
 import 'package:neomodern/ui/track_menu.dart';
+import 'package:neomodern/ui/widgets/lyrics_timing_control.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 
@@ -384,7 +385,8 @@ class _NowPlayingSideState extends State<_NowPlayingSide> {
                     lyrics: lyrics,
                     positionNotifier: ctrl.positionNotifier,
                     dimColor: tint.dim,
-                    findActiveIndex: _findActiveIndex,
+                    findActiveIndex: (lines, pos) =>
+                        _findActiveIndex(lines, pos + ctrl.lyricsOffsetSeconds),
                   ),
                 ),
               ],
@@ -621,6 +623,7 @@ class _LyricsSideState extends State<_LyricsSide> {
   int _lastActiveIdx = -1;
   bool _follow = true;
   bool _sharingLyrics = false;
+  bool _showTimingBar = false;
 
   @override
   void dispose() {
@@ -630,6 +633,9 @@ class _LyricsSideState extends State<_LyricsSide> {
 
   void _ensureKeys(String? path, int count) {
     if (path != _lastKeyedTrack || count != _lastKeyCount) {
+      if (path != _lastKeyedTrack) {
+        _showTimingBar = false;
+      }
       _lastKeyedTrack = path;
       _lastKeyCount = count;
       _lastActiveIdx = -1;
@@ -978,6 +984,16 @@ class _LyricsSideState extends State<_LyricsSide> {
                         ? null
                         : () => _shareLyrics(context, ctrl),
                   ),
+                if (lyrics != null &&
+                    lyrics.found &&
+                    !lyrics.isInstrumental &&
+                    lyrics.syncedLines.isNotEmpty)
+                  LyricsTimingTrigger(
+                    offsetMs: ctrl.lyricsOffsetMs,
+                    expanded: _showTimingBar,
+                    onTap: () =>
+                        setState(() => _showTimingBar = !_showTimingBar),
+                  ),
                 IconButton(
                   tooltip: t('Refresh lyrics'),
                   visualDensity: VisualDensity.compact,
@@ -1007,6 +1023,16 @@ class _LyricsSideState extends State<_LyricsSide> {
                 ),
               ],
             ),
+          ),
+          LyricsTimingPill(
+            visible: _showTimingBar &&
+                lyrics != null &&
+                lyrics.found &&
+                !lyrics.isInstrumental &&
+                lyrics.syncedLines.isNotEmpty,
+            offsetMs: ctrl.lyricsOffsetMs,
+            onAdjustMs: ctrl.adjustLyricsOffsetMs,
+            onReset: ctrl.resetLyricsOffset,
           ),
           Expanded(
             child: _buildLyricsBody(ctrl, current.path, lyrics, tint),
@@ -1093,7 +1119,8 @@ class _LyricsSideState extends State<_LyricsSide> {
       return ValueListenableBuilder<double>(
         valueListenable: ctrl.positionNotifier,
         builder: (context, pos, _) {
-          final activeIdx = _findActiveIndex(lines, pos);
+          final activeIdx =
+              _findActiveIndex(lines, pos + ctrl.lyricsOffsetSeconds);
           if (activeIdx >= 0 && _follow) {
             _scrollToActive(activeIdx);
           }
@@ -1154,9 +1181,11 @@ class _LyricsSideState extends State<_LyricsSide> {
                               behavior: HitTestBehavior.opaque,
                               onTap: () {
                                 setState(() => _follow = true);
-                                unawaited(
-                                  ctrl.seek(line.timeMs.toInt() / 1000.0),
-                                );
+                                final target = (line.timeMs.toInt() / 1000.0 -
+                                        ctrl.lyricsOffsetSeconds)
+                                    .clamp(0.0, double.infinity)
+                                    .toDouble();
+                                unawaited(ctrl.seek(target));
                               },
                               child: AnimatedScale(
                                 scale: isActive && !isBlank ? 1.02 : 1.0,

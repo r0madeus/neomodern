@@ -6,6 +6,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/platform/android_audio_bridge.dart';
+import 'package:neomodern/platform/desktop_tray_bridge.dart';
 import 'package:neomodern/platform/update_installer.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart' as rust_api;
@@ -164,6 +165,8 @@ class PlayerController extends ChangeNotifier {
   bool get welcomeDismissed => _uiPrefs.welcomeDismissed;
   double get sidebarWidth => _uiPrefs.sidebarWidth;
   double get rightPanelWidth => _uiPrefs.rightPanelWidth;
+  bool _closeToTray = true;
+  bool get closeToTray => _closeToTray;
   bool get scanOnStartup => _uiPrefs.scanOnStartup;
   bool get showFormatBadges => _uiPrefs.showFormatBadges;
   List<UiPinnedItem> get pinnedItems => _pinnedItems;
@@ -300,6 +303,13 @@ class PlayerController extends ChangeNotifier {
       unawaited(_checkForUpdateQuietly());
       if (_uiPrefs.scanOnStartup && _folders.isNotEmpty && !_isScanning) {
         unawaited(rescanLibrary());
+      }
+      if (DesktopTrayBridge.isDesktop) {
+        DesktopTrayBridge.attach(
+          onPlayPause: togglePause,
+          onNext: next,
+        );
+        unawaited(_loadCloseToTray());
       }
     } catch (e) {
       _initError = e.toString();
@@ -2018,6 +2028,27 @@ class PlayerController extends ChangeNotifier {
     _uiPrefs = _copyUiPrefs(showFormatBadges: enabled);
     notifyListeners();
     await saveUiPrefs();
+  }
+
+  Future<void> _loadCloseToTray() async {
+    try {
+      _closeToTray = await appGetCloseToTray();
+      await DesktopTrayBridge.setCloseToTray(_closeToTray);
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> setCloseToTray(bool enabled) async {
+    if (_closeToTray == enabled) return;
+    _closeToTray = enabled;
+    notifyListeners();
+    try {
+      await appSetCloseToTray(enabled: enabled);
+      await DesktopTrayBridge.setCloseToTray(enabled);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
   }
 
   Future<void> dismissWelcome() async {

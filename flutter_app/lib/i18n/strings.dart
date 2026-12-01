@@ -753,6 +753,35 @@ class AppStrings {
         'Sesin hangi hoparlör, kulaklık veya DAC üzerinden verileceğini seç',
     'System default': 'Sistem varsayılanı',
     'Refresh devices': 'Cihazları yenile',
+    'Background & System Tray': 'Arka Plan ve Sistem Tepsisi',
+    'Keep running in system tray when closed':
+        'Kapatıldığında sistem tepsisinde çalışmaya devam et',
+    'Closing the window hides NeoModern to the tray so music keeps playing in the background':
+        'Pencereyi kapattığında NeoModern sistem tepsisine gizlenir ve müzik arka planda çalmaya devam eder',
+    'Offline stream cache': 'Çevrimdışı akış önbelleği',
+    'Cache streamed tracks locally for offline listening or save them to your library':
+        'İnternetten çalınan şarkıları çevrimdışı dinlemek için önbelleğe al veya kalıcı olarak kütüphanene kaydet',
+    'Manage': 'Yönet',
+    'Cache streamed tracks for offline playback':
+        'Çevrimdışı çalma için akışları önbelleğe al',
+    'Automatically keeps played remote streams in a size-limited LRU cache':
+        'Çalınan uzak akışları boyut sınırlı önbellekte otomatik tutar',
+    'Cache size limit': 'Önbellek boyut sınırı',
+    'Auto-save played streams to library':
+        'Çalınan akışları otomatik olarak kütüphaneye kaydet',
+    'Copies every cached stream permanently into your library folder (off by default)':
+        'Önbelleğe alınan her akışı kalıcı olarak kütüphane klasörüne kopyalar (varsayılan kapalı)',
+    'Cached tracks': 'Önbellekteki şarkılar',
+    'Clear cache': 'Önbelleği temizle',
+    'Stream cache cleared': 'Akış önbelleği temizlendi',
+    'No cached streams yet. Tracks played from external sources will appear here.':
+        'Henüz önbellekte akış yok. Dış kaynaklardan çalınan şarkılar burada görünür.',
+    'Play offline': 'Çevrimdışı çal',
+    'Save to library': 'Kütüphaneye kaydet',
+    'Saved': 'Kaydedildi',
+    'Saved to library: {path}': 'Kütüphaneye kaydedildi: {path}',
+    'Remove from cache': 'Önbellekten kaldır',
+    'Unavailable': 'Kullanılamıyor',
   };
 }
 

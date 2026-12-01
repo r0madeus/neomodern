@@ -191,6 +191,21 @@ class AppStrings {
     '6-digit code': '6 haneli kod',
     'Connect': 'Bağlan',
     'Paired successfully!': 'Eşleştirme başarılı!',
+    'Show audio format badges': 'Ses formatı etiketlerini göster',
+    'Display small FLAC, OPUS, MP3 tags next to tracks':
+        'Parçaların yanında küçük FLAC, OPUS, MP3 etiketleri göster',
+    'Scan library on startup': 'Açılışta kütüphaneyi tara',
+    'Automatically check watched folders for new tracks when opening NeoModern':
+        'NeoModern açıldığında izlenen klasörlerdeki yeni parçaları otomatik tara',
+    'Choose cover image': 'Kapak görseli seç',
+    'Set custom cover': 'Özel kapak seç',
+    'Reset cover': 'Kapağı sıfırla',
+    'Replace custom cover?': 'Özel kapak değiştirilsin mi?',
+    'You manually set a custom cover for this item. Fetching automatically from the internet will replace your custom cover. Continue?':
+        'Bu öğe için elle özel bir kapak seçtiniz. İnternetten otomatik çekmek özel kapağınızın yerini alacak. Devam edilsin mi?',
+    'Replace': 'Değiştir',
+    'Edit cover': 'Kapağı düzenle',
+    'Done': 'Bitti',
 
     // Songs view
     'Search songs, artists, albums...': 'Şarkı, sanatçı, albüm ara...',

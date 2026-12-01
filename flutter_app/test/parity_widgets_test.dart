@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_theme.dart';
+import 'package:neomodern/ui/folders_view.dart';
 import 'package:neomodern/ui/party_guest_sheet.dart';
 import 'package:neomodern/ui/problem_report_dialog.dart';
 import 'package:neomodern/ui/remote_control_sheet.dart';
@@ -97,5 +98,15 @@ void main() {
 
     expect(find.text('Find on Wi-Fi'), findsOneWidget);
     expect(find.text('Connect to a Computer'), findsOneWidget);
+  });
+
+  testWidgets('FoldersView renders Folders header cleanly', (tester) async {
+    final ctrl = PlayerController();
+    addTearDown(ctrl.dispose);
+
+    await tester.pumpWidget(_wrap(FoldersView(controller: ctrl)));
+    await tester.pump();
+
+    expect(find.text('Folders'), findsOneWidget);
   });
 }

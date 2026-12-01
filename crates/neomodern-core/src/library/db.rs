@@ -4235,3 +4235,318 @@ pub fn import_candidates(
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(rows)
 }
+
+#[derive(Debug, Clone, serde::Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderBrowseEntry {
+    pub path: String,
+    pub name: String,
+    pub track_count: u64,
+    pub subfolder_count: u64,
+}
+
+#[derive(Debug, Clone, serde::Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderBrowsePage {
+    pub current_path: Option<String>,
+    pub parent_path: Option<String>,
+    pub folders: Vec<FolderBrowseEntry>,
+    pub tracks: Vec<TrackRow>,
+}
+
+fn norm_folder_path(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed == "/" || trimmed == "\\" {
+        return trimmed.to_owned();
+    }
+    // Preserve Windows drive roots like "C:\" or "C:/"
+    let bytes = trimmed.as_bytes();
+    if bytes.len() == 3 && bytes[1] == b':' && (bytes[2] == b'\\' || bytes[2] == b'/') {
+        return trimmed.to_owned();
+    }
+    trimmed.trim_end_matches(['/', '\\']).to_owned()
+}
+
+fn folder_display_name(path: &str) -> String {
+    let norm = norm_folder_path(path);
+    norm.rsplit(['/', '\\'])
+        .find(|s| !s.is_empty())
+        .unwrap_or(&norm)
+        .to_owned()
+}
+
+fn path_sep_of(path: &str) -> char {
+    if path.contains('\\') && !path.contains('/') {
+        '\\'
+    } else {
+        '/'
+    }
+}
+
+fn split_relative_under<'a>(full_path: &'a str, base_dir: &str) -> Option<&'a str> {
+    let base = norm_folder_path(base_dir);
+    if base.is_empty() {
+        return None;
+    }
+    let matches_prefix = if cfg!(windows) || base.contains('\\') {
+        full_path.len() > base.len() && full_path.get(..base.len())?.eq_ignore_ascii_case(&base)
+    } else {
+        full_path.starts_with(&base)
+    };
+    if !matches_prefix {
+        return None;
+    }
+    let rest = &full_path[base.len()..];
+    if base.ends_with(['/', '\\']) {
+        Some(rest.trim_start_matches(['/', '\\']))
+    } else if rest.starts_with(['/', '\\']) {
+        Some(&rest[1..])
+    } else {
+        None
+    }
+}
+
+/// Browses the scanned library by its actual filesystem folder hierarchy.
+/// When `folder_path` is `None`, lists the configured root library folders.
+pub fn browse_folder(conn: &Connection, folder_path: Option<&str>) -> Result<FolderBrowsePage> {
+    let roots = folders(conn)?;
+    let root_norms: Vec<String> = roots.iter().map(|f| norm_folder_path(&f.path)).collect();
+
+    let mut all_paths_stmt =
+        conn.prepare("SELECT path FROM tracks WHERE COALESCE(hidden, 0) = 0")?;
+    let all_paths: Vec<String> = all_paths_stmt
+        .query_map([], |r| r.get(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+
+    let current_norm = folder_path.map(norm_folder_path).filter(|s| !s.is_empty());
+
+    let Some(cur) = current_norm else {
+        // Root view: list configured music folders with recursive track & immediate subfolder counts.
+        let mut folders = Vec::with_capacity(roots.len());
+        for root in &roots {
+            let root_norm = norm_folder_path(&root.path);
+            let mut track_count = 0u64;
+            let mut subdirs: std::collections::HashSet<String> = std::collections::HashSet::new();
+            for p in &all_paths {
+                if let Some(rel) = split_relative_under(p, &root_norm) {
+                    track_count += 1;
+                    if let Some(idx) = rel.find(['/', '\\']) {
+                        let child = &rel[..idx];
+                        if !child.is_empty() {
+                            subdirs.insert(child.to_lowercase());
+                        }
+                    }
+                }
+            }
+            folders.push(FolderBrowseEntry {
+                path: root.path.clone(),
+                name: folder_display_name(&root.path),
+                track_count,
+                subfolder_count: subdirs.len() as u64,
+            });
+        }
+        folders.sort_by_key(|a| a.name.to_lowercase());
+        return Ok(FolderBrowsePage {
+            current_path: None,
+            parent_path: None,
+            folders,
+            tracks: Vec::new(),
+        });
+    };
+
+    // Determine parent: if `cur` is a configured root folder, parent is `None` (root list).
+    let is_root = root_norms.iter().any(|r| {
+        if cfg!(windows) || r.contains('\\') {
+            r.eq_ignore_ascii_case(&cur)
+        } else {
+            r == &cur
+        }
+    });
+    let parent_path = if is_root {
+        None
+    } else {
+        let sep_idx = cur.rfind(['/', '\\']);
+        sep_idx.and_then(|idx| {
+            let candidate = norm_folder_path(&cur[..idx]);
+            if candidate.is_empty() {
+                None
+            } else {
+                Some(candidate)
+            }
+        })
+    };
+
+    let sep = path_sep_of(&cur);
+    let mut child_map: std::collections::HashMap<
+        String,
+        (String, String, u64, std::collections::HashSet<String>),
+    > = std::collections::HashMap::new();
+    let mut direct_track_paths: std::collections::HashSet<String> =
+        std::collections::HashSet::new();
+
+    for p in &all_paths {
+        let Some(rel) = split_relative_under(p, &cur) else {
+            continue;
+        };
+        if let Some(idx) = rel.find(['/', '\\']) {
+            let child_name = &rel[..idx];
+            if child_name.is_empty() {
+                continue;
+            }
+            let key = child_name.to_lowercase();
+            let child_path = if cur.ends_with(['/', '\\']) {
+                format!("{cur}{child_name}")
+            } else {
+                format!("{cur}{sep}{child_name}")
+            };
+            let entry = child_map.entry(key).or_insert_with(|| {
+                (
+                    child_path,
+                    child_name.to_owned(),
+                    0,
+                    std::collections::HashSet::new(),
+                )
+            });
+            entry.2 += 1;
+            let after_child = &rel[idx + 1..];
+            if let Some(sub_idx) = after_child.find(['/', '\\']) {
+                let grand = &after_child[..sub_idx];
+                if !grand.is_empty() {
+                    entry.3.insert(grand.to_lowercase());
+                }
+            }
+        } else if !rel.is_empty() {
+            direct_track_paths.insert(p.clone());
+        }
+    }
+
+    let mut folders: Vec<FolderBrowseEntry> = child_map
+        .into_values()
+        .map(|(path, name, track_count, subdirs)| FolderBrowseEntry {
+            path,
+            name,
+            track_count,
+            subfolder_count: subdirs.len() as u64,
+        })
+        .collect();
+    folders.sort_by_key(|a| a.name.to_lowercase());
+
+    let mut tracks = Vec::new();
+    if !direct_track_paths.is_empty() {
+        let mut stmt = conn.prepare(
+            "SELECT t.id, t.title, t.artist, COALESCE(a.title, ''), t.album_id,
+                    t.track_no, t.disc_no, t.year, t.duration_ms, t.path, a.cover
+             FROM tracks t
+             LEFT JOIN albums a ON a.id = t.album_id
+             WHERE COALESCE(t.hidden, 0) = 0",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(TrackRow {
+                id: r.get(0)?,
+                title: r.get(1)?,
+                artist: r.get(2)?,
+                album: r.get(3)?,
+                album_id: r.get(4)?,
+                track_no: r
+                    .get::<_, Option<i64>>(5)?
+                    .and_then(|v| u32::try_from(v).ok()),
+                disc_no: r
+                    .get::<_, Option<i64>>(6)?
+                    .and_then(|v| u32::try_from(v).ok()),
+                year: r
+                    .get::<_, Option<i64>>(7)?
+                    .and_then(|v| i32::try_from(v).ok()),
+                duration_ms: r
+                    .get::<_, Option<i64>>(8)?
+                    .and_then(|v| u64::try_from(v).ok()),
+                path: r.get(9)?,
+                cover: r.get(10)?,
+                plays: 0,
+                added_to_playlist: None,
+            })
+        })?;
+        for row in rows {
+            let row = row?;
+            if direct_track_paths.contains(&row.path) {
+                tracks.push(row);
+            }
+        }
+        tracks.sort_by(|a, b| {
+            a.disc_no
+                .unwrap_or(0)
+                .cmp(&b.disc_no.unwrap_or(0))
+                .then_with(|| {
+                    a.track_no
+                        .unwrap_or(u32::MAX)
+                        .cmp(&b.track_no.unwrap_or(u32::MAX))
+                })
+                .then_with(|| a.path.to_lowercase().cmp(&b.path.to_lowercase()))
+        });
+    }
+
+    Ok(FolderBrowsePage {
+        current_path: Some(cur),
+        parent_path,
+        folders,
+        tracks,
+    })
+}
+
+#[cfg(test)]
+mod browse_folder_tests {
+    use super::*;
+
+    #[test]
+    fn browses_roots_subfolders_and_direct_tracks() {
+        let conn = Connection::open_in_memory().unwrap();
+        init(&conn).unwrap();
+
+        let folder_id = add_folder(&conn, "/music").unwrap();
+        let insert = |path: &str, title: &str, track_no: Option<i64>| {
+            conn.execute(
+                "INSERT INTO tracks (folder_id, path, title, artist, track_no, mtime, size, added_at)
+                 VALUES (?1, ?2, ?3, 'Artist', ?4, 1, 100, 1)",
+                rusqlite::params![folder_id, path, title, track_no],
+            )
+            .unwrap();
+        };
+
+        insert("/music/root_song.mp3", "Root Song", Some(1));
+        insert("/music/Rock/01 - Alpha.flac", "Alpha", Some(1));
+        insert("/music/Rock/Live/02 - Encore.flac", "Encore", Some(2));
+        insert("/music/Jazz/Take Five.mp3", "Take Five", Some(1));
+
+        // 1. Root listing returns configured music folder with recursive counts.
+        let root_page = browse_folder(&conn, None).unwrap();
+        assert_eq!(root_page.current_path, None);
+        assert_eq!(root_page.parent_path, None);
+        assert_eq!(root_page.folders.len(), 1);
+        assert_eq!(root_page.folders[0].name, "music");
+        assert_eq!(root_page.folders[0].track_count, 4);
+        assert_eq!(root_page.folders[0].subfolder_count, 2);
+        assert!(root_page.tracks.is_empty());
+
+        // 2. Opening /music shows Jazz & Rock subfolders + root_song.mp3 directly.
+        let music_page = browse_folder(&conn, Some("/music")).unwrap();
+        assert_eq!(music_page.current_path.as_deref(), Some("/music"));
+        assert_eq!(music_page.parent_path, None);
+        assert_eq!(music_page.folders.len(), 2);
+        assert_eq!(music_page.folders[0].name, "Jazz");
+        assert_eq!(music_page.folders[0].track_count, 1);
+        assert_eq!(music_page.folders[0].subfolder_count, 0);
+        assert_eq!(music_page.folders[1].name, "Rock");
+        assert_eq!(music_page.folders[1].track_count, 2);
+        assert_eq!(music_page.folders[1].subfolder_count, 1);
+        assert_eq!(music_page.tracks.len(), 1);
+        assert_eq!(music_page.tracks[0].title, "Root Song");
+
+        // 3. Drilling into /music/Rock sets parent_path = /music and shows Live + Alpha.
+        let rock_page = browse_folder(&conn, Some("/music/Rock")).unwrap();
+        assert_eq!(rock_page.current_path.as_deref(), Some("/music/Rock"));
+        assert_eq!(rock_page.parent_path.as_deref(), Some("/music"));
+        assert_eq!(rock_page.folders.len(), 1);
+        assert_eq!(rock_page.folders[0].name, "Live");
+        assert_eq!(rock_page.tracks.len(), 1);
+        assert_eq!(rock_page.tracks[0].title, "Alpha");
+    }
+}

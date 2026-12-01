@@ -844,6 +844,11 @@ class AppStrings {
     'Save Problem Report': 'Sorun Raporunu Kaydet',
     'Saved report to {path}': 'Rapor kaydedildi: {path}',
     'Report on GitHub': 'GitHub\'da Bildir',
+    'Folders': 'Klasörler',
+    'Up one folder': 'Üst klasöre çık',
+    'Could not load folder.': 'Klasör yüklenemedi.',
+    'No folders or tracks found here.': 'Burada klasör veya şarkı bulunamadı.',
+    '{n} folders': '{n} klasör',
   };
 }
 

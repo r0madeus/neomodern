@@ -33,7 +33,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-pub use db::{SortDir, SortOrder, SortSpec};
+pub use db::{FolderBrowseEntry, FolderBrowsePage, SortDir, SortOrder, SortSpec};
 pub use playlist_import::{ImportMatchRow, PlaylistImportPreview};
 pub use profiles::{
     DEFAULT_FIRST_PROFILE_NAME, MAX_PROFILES, PROFILE_COLORS, Profile, ProfileId, ProfileSummary,
@@ -1593,6 +1593,10 @@ impl Library {
         }
         self.bump();
         Ok(true)
+    }
+
+    pub fn browse_folder(&self, folder_path: Option<&str>) -> Result<FolderBrowsePage> {
+        db::browse_folder(&self.conn(), folder_path)
     }
 
     pub fn preview_playlist_import(

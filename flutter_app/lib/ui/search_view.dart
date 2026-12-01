@@ -12,6 +12,7 @@ import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/genre_view.dart';
 import 'package:neomodern/ui/online_album_dialog.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
+import 'package:neomodern/ui/widgets/online_queue_menu.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 import 'package:neomodern/ui/widgets/track_row.dart';
 
@@ -759,6 +760,10 @@ class _SearchViewState extends State<SearchView> {
                         ),
                         onPressed: () => ctrl.playExternalTrack(tr),
                       ),
+                      OnlineTrackQueueMenu.external(
+                        controller: ctrl,
+                        track: tr,
+                      ),
                     ],
                   ),
                   onTap: () => ctrl.playExternalTrack(tr),
@@ -868,6 +873,7 @@ class _SearchViewState extends State<SearchView> {
             const SizedBox(height: 8),
             for (var i = 0; i < _onlineTracks.length; i++)
               _OnlineTrackRow(
+                controller: ctrl,
                 track: _onlineTracks[i],
                 downloading:
                     _downloadingTrackIds.contains(_onlineTracks[i].id),
@@ -1268,12 +1274,14 @@ class _OnlineAlbumCardState extends State<_OnlineAlbumCard> {
 
 class _OnlineTrackRow extends StatefulWidget {
   const _OnlineTrackRow({
+    required this.controller,
     required this.track,
     required this.downloading,
     required this.onPlay,
     required this.onDownload,
   });
 
+  final PlayerController controller;
   final UiOnlineTrack track;
   final bool downloading;
   final VoidCallback onPlay;
@@ -1376,6 +1384,10 @@ class _OnlineTrackRowState extends State<_OnlineTrackRow> {
                           color: AppTheme.zinc300,
                         ),
                   onPressed: widget.downloading ? null : widget.onDownload,
+                ),
+                OnlineTrackQueueMenu.online(
+                  controller: widget.controller,
+                  track: tr,
                 ),
               ],
             ),

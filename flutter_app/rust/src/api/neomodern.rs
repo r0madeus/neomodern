@@ -4578,6 +4578,77 @@ pub async fn source_provider_play(
         .map_err(|e| e.to_string())
 }
 
+/// Resolves an external source track (preferring local offline cache) and
+/// appends it to the queue or inserts it right after the current track.
+pub async fn source_provider_enqueue(
+    provider_id: String,
+    external_id: String,
+    title: String,
+    artist: String,
+    play_next: bool,
+) -> Result<UiPlayerSnapshot, String> {
+    let state = core()?;
+    let track = if let Some(cached_path) = state.stream_cache.lookup(&provider_id, &external_id) {
+        Track {
+            path: cached_path,
+            title: (!title.trim().is_empty()).then_some(title),
+            artist: (!artist.trim().is_empty()).then_some(artist),
+        }
+    } else {
+        let provider = state
+            .source_registry
+            .get(&provider_id)
+            .ok_or_else(|| "source provider is disabled or not found".to_string())?;
+        let stream = provider
+            .resolve_stream(&external_id)
+            .await
+            .map_err(|e| e.to_string())?;
+        let stream_url = stream.url.clone();
+
+        if state.stream_cache.settings().enabled && stream_url.starts_with("http") {
+            let cache = state.stream_cache.clone();
+            let net = state.session.net_policy();
+            let bg_url = stream_url.clone();
+            let bg_provider = provider_id.clone();
+            let bg_ext_id = external_id.clone();
+            let bg_title = title.clone();
+            let bg_artist = artist.clone();
+            tokio::spawn(async move {
+                let _ = cache
+                    .cache_url(
+                        &net,
+                        &bg_url,
+                        &bg_provider,
+                        &bg_ext_id,
+                        &bg_title,
+                        &bg_artist,
+                    )
+                    .await;
+            });
+        }
+
+        Track {
+            path: PathBuf::from(stream_url),
+            title: (!title.trim().is_empty()).then_some(title),
+            artist: (!artist.trim().is_empty()).then_some(artist),
+        }
+    };
+
+    if play_next {
+        state
+            .player
+            .insert_next_many(vec![track])
+            .map(Into::into)
+            .map_err(|e| e.to_string())
+    } else {
+        state
+            .player
+            .enqueue(vec![track])
+            .map(Into::into)
+            .map_err(|e| e.to_string())
+    }
+}
+
 /// Plays all locally cached offline stream tracks as a dynamic playlist.
 pub fn stream_cache_play_all(start_index: u32, shuffle: bool) -> Result<UiPlayerSnapshot, String> {
     let state = core()?;
@@ -5486,6 +5557,58 @@ pub async fn online_play_tracks(
         });
     }
     Ok(snap.into())
+}
+
+/// Resolves an online search/album track (preferring local offline cache) and
+/// appends it to the queue or inserts it right after the current track.
+pub async fn online_enqueue_track(
+    track: UiOnlineTrack,
+    play_next: bool,
+) -> Result<UiPlayerSnapshot, String> {
+    let state = core()?;
+    let core_track: OnlineTrack = track.into();
+    let entry = if let Some(cached_path) = state.stream_cache.lookup("online", &core_track.id) {
+        Track {
+            path: cached_path,
+            title: (!core_track.title.trim().is_empty()).then_some(core_track.title),
+            artist: (!core_track.artist.trim().is_empty()).then_some(core_track.artist),
+        }
+    } else {
+        let bin = state.online.resolve_ytdlp_bin(&state.session);
+        let (stream_url, _) = state
+            .online
+            .resolve_stream(&core_track, &bin)
+            .await
+            .map_err(|e| e.to_string())?;
+        if state.stream_cache.settings().enabled && stream_url.starts_with("http") {
+            let cache = state.stream_cache.clone();
+            let net = state.session.net_policy();
+            let bg_url = stream_url.clone();
+            let bg_id = core_track.id.clone();
+            let bg_title = core_track.title.clone();
+            let bg_artist = core_track.artist.clone();
+            tokio::spawn(async move {
+                let _ = cache
+                    .cache_url(&net, &bg_url, "online", &bg_id, &bg_title, &bg_artist)
+                    .await;
+            });
+        }
+        online_queue_entry(core_track, stream_url)
+    };
+
+    if play_next {
+        state
+            .player
+            .insert_next_many(vec![entry])
+            .map(Into::into)
+            .map_err(|e| e.to_string())
+    } else {
+        state
+            .player
+            .enqueue(vec![entry])
+            .map(Into::into)
+            .map_err(|e| e.to_string())
+    }
 }
 
 pub fn online_download_track(track: UiOnlineTrack) -> Result<UiDownloadJob, String> {

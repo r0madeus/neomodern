@@ -7,6 +7,7 @@ import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
+import 'package:neomodern/ui/widgets/online_queue_menu.dart';
 
 /// Opens a responsive modal showing an online album's details, track list,
 /// playback, and download actions.
@@ -542,6 +543,10 @@ class _OnlineAlbumModalBodyState extends State<_OnlineAlbumModalBody> {
                 onPressed: downloading
                     ? null
                     : () => unawaited(_downloadTrack(track)),
+              ),
+              OnlineTrackQueueMenu.online(
+                controller: widget.controller,
+                track: track,
               ),
             ],
           ),

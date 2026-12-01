@@ -2378,6 +2378,41 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  /// Resolves an external source track and adds it to the queue (or plays next).
+  Future<bool> enqueueExternalTrack(
+    UiExternalTrack track, {
+    bool playNext = false,
+  }) async {
+    if (!_initialized) return false;
+    final key = '${track.providerId}:${track.externalId}';
+    if (_loadingExternalKey == key) return false;
+    final seq = ++_externalPlaySeq;
+    _loadingExternalKey = key;
+    notifyListeners();
+    try {
+      final snap = await sourceProviderEnqueue(
+        providerId: track.providerId,
+        externalId: track.externalId,
+        title: track.title,
+        artist: track.artist,
+        playNext: playNext,
+      );
+      _applySnapshot(snap);
+      _lastError = null;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return false;
+    } finally {
+      if (_externalPlaySeq == seq) {
+        _loadingExternalKey = null;
+        notifyListeners();
+      }
+    }
+  }
+
   Future<void> playOfflineCache({
     int startIndex = 0,
     bool shuffle = false,
@@ -2867,6 +2902,28 @@ class PlayerController extends ChangeNotifier {
     await _runPlayerCmd(
       () => onlinePlayTracks(tracks: tracks, startIndex: startIndex),
     );
+  }
+
+  /// Resolves an online track and adds it to the queue (or plays next).
+  Future<bool> enqueueOnlineTrack(
+    UiOnlineTrack track, {
+    bool playNext = false,
+  }) async {
+    if (!_initialized) return false;
+    try {
+      final snap = await onlineEnqueueTrack(
+        track: track,
+        playNext: playNext,
+      );
+      _applySnapshot(snap);
+      _lastError = null;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return false;
+    }
   }
 
   Future<UiDownloadJob?> downloadOnlineTrack(UiOnlineTrack track) async {

@@ -26,6 +26,7 @@ import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/widgets/error_toast.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
+import 'package:neomodern/ui/widgets/online_queue_menu.dart';
 import 'package:neomodern/ui/widgets/update_banner.dart';
 
 enum MobileNavTab {
@@ -2287,13 +2288,22 @@ class _SearchTabState extends State<_SearchTab> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         ),
                       )
-                    : IconButton(
-                        tooltip: t('Play'),
-                        icon: const Icon(
-                          AppIcons.play,
-                          color: AppTheme.accent400,
-                        ),
-                        onPressed: () => ctrl.playExternalTrack(tr),
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: t('Play'),
+                            icon: const Icon(
+                              AppIcons.play,
+                              color: AppTheme.accent400,
+                            ),
+                            onPressed: () => ctrl.playExternalTrack(tr),
+                          ),
+                          OnlineTrackQueueMenu.external(
+                            controller: ctrl,
+                            track: tr,
+                          ),
+                        ],
                       ),
                 onTap: () => ctrl.playExternalTrack(tr),
               ),
@@ -2480,24 +2490,33 @@ class _SearchTabState extends State<_SearchTab> {
                           color: AppTheme.zinc400,
                         ),
                       ),
-                      trailing: IconButton(
-                        tooltip: t('Download Track'),
-                        icon: downloading
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(
-                                AppIcons.download,
-                                size: 20,
-                                color: AppTheme.zinc300,
-                              ),
-                        onPressed: downloading
-                            ? null
-                            : () => unawaited(_downloadOnlineTrack(track)),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: t('Download Track'),
+                            icon: downloading
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(
+                                    AppIcons.download,
+                                    size: 20,
+                                    color: AppTheme.zinc300,
+                                  ),
+                            onPressed: downloading
+                                ? null
+                                : () => unawaited(_downloadOnlineTrack(track)),
+                          ),
+                          OnlineTrackQueueMenu.online(
+                            controller: ctrl,
+                            track: track,
+                          ),
+                        ],
                       ),
                       onTap: () => unawaited(
                         ctrl.playOnlineTracks(_onlineTracks, startIndex: i),

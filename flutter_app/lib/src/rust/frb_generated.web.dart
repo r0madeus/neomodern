@@ -141,6 +141,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiAudioOutputDevice> dco_decode_list_ui_audio_output_device(dynamic raw);
 
   @protected
+  List<UiCachedStreamEntry> dco_decode_list_ui_cached_stream_entry(dynamic raw);
+
+  @protected
   List<UiDownloadJob> dco_decode_list_ui_download_job(dynamic raw);
 
   @protected
@@ -326,6 +329,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiBulkSaveOutcome dco_decode_ui_bulk_save_outcome(dynamic raw);
 
   @protected
+  UiCachedStreamEntry dco_decode_ui_cached_stream_entry(dynamic raw);
+
+  @protected
   UiDownloadJob dco_decode_ui_download_job(dynamic raw);
 
   @protected
@@ -459,6 +465,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiStatsSummary dco_decode_ui_stats_summary(dynamic raw);
+
+  @protected
+  UiStreamCacheStatus dco_decode_ui_stream_cache_status(dynamic raw);
 
   @protected
   UiSyncStatus dco_decode_ui_sync_status(dynamic raw);
@@ -628,6 +637,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiAudioOutputDevice> sse_decode_list_ui_audio_output_device(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiCachedStreamEntry> sse_decode_list_ui_cached_stream_entry(
     SseDeserializer deserializer,
   );
 
@@ -891,6 +905,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  UiCachedStreamEntry sse_decode_ui_cached_stream_entry(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UiDownloadJob sse_decode_ui_download_job(SseDeserializer deserializer);
 
   @protected
@@ -1042,6 +1061,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiStatsSummary sse_decode_ui_stats_summary(SseDeserializer deserializer);
+
+  @protected
+  UiStreamCacheStatus sse_decode_ui_stream_cache_status(
+    SseDeserializer deserializer,
+  );
 
   @protected
   UiSyncStatus sse_decode_ui_sync_status(SseDeserializer deserializer);
@@ -1255,6 +1279,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_ui_audio_output_device(
     List<UiAudioOutputDevice> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_cached_stream_entry(
+    List<UiCachedStreamEntry> self,
     SseSerializer serializer,
   );
 
@@ -1583,6 +1613,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_ui_cached_stream_entry(
+    UiCachedStreamEntry self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ui_download_job(UiDownloadJob self, SseSerializer serializer);
 
   @protected
@@ -1786,6 +1822,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_ui_stats_summary(
     UiStatsSummary self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_stream_cache_status(
+    UiStreamCacheStatus self,
     SseSerializer serializer,
   );
 

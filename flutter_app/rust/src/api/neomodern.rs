@@ -76,6 +76,7 @@ struct CoreState {
     source_config_path: PathBuf,
     source_configs: Mutex<Vec<ProviderConfig>>,
     source_registry: Arc<ProviderRegistry>,
+    stream_cache: neomodern_core::stream_cache::StreamCache,
     cover_colors: Mutex<HashMap<String, Option<u32>>>,
     metadata_proposals: Mutex<HashMap<(i64, String), Proposal>>,
     track_metadata_proposals: Mutex<HashMap<(i64, String), Proposal>>,
@@ -905,6 +906,7 @@ pub struct UiPartyRecent {
 pub struct UiPartyStatus {
     pub enabled: bool,
     pub running: bool,
+    pub listen_together: bool,
     pub code: Option<String>,
     pub join_uri: Option<String>,
     pub qr_matrix: Vec<bool>,
@@ -921,6 +923,7 @@ impl From<JamStatus> for UiPartyStatus {
         Self {
             enabled: s.enabled,
             running: s.running,
+            listen_together: s.listen_together,
             code: s.code,
             join_uri,
             qr_matrix,
@@ -1900,6 +1903,9 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
             Arc::clone(&player),
         );
 
+        let stream_cache =
+            neomodern_core::stream_cache::StreamCache::open(cache_path.join("stream_cache"));
+
         let state = Arc::new(CoreState {
             data_dir: data_path,
             cache_dir: cache_path,
@@ -1916,6 +1922,7 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
             source_config_path,
             source_configs: Mutex::new(configs),
             source_registry,
+            stream_cache,
             cover_colors: Mutex::new(HashMap::new()),
             metadata_proposals: Mutex::new(HashMap::new()),
             track_metadata_proposals: Mutex::new(HashMap::new()),
@@ -3759,6 +3766,14 @@ pub async fn party_remove_guest(id: String) -> Result<UiPartyStatus, String> {
     core()?.sync.jam_remove_guest(&id).await.map(Into::into)
 }
 
+pub async fn party_set_listen_together(enabled: bool) -> Result<UiPartyStatus, String> {
+    core()?
+        .sync
+        .jam_set_listen_together(enabled)
+        .await
+        .map(Into::into)
+}
+
 // ---------------------------------------------------------------------
 // External Sources (K29 neutral SourceProvider)
 // ---------------------------------------------------------------------
@@ -3908,6 +3923,21 @@ pub async fn source_provider_play(
     artist: String,
 ) -> Result<UiPlayerSnapshot, String> {
     let state = core()?;
+    // Offline-first: if this stream is already cached locally, play the local
+    // file immediately without touching the network.
+    if let Some(cached_path) = state.stream_cache.lookup(&provider_id, &external_id) {
+        let track = Track {
+            path: cached_path,
+            title: (!title.trim().is_empty()).then_some(title),
+            artist: (!artist.trim().is_empty()).then_some(artist),
+        };
+        return state
+            .player
+            .replace_queue_from(vec![track], 0, Some(format!("source:{provider_id}")))
+            .map(Into::into)
+            .map_err(|e| e.to_string());
+    }
+
     let provider = state
         .source_registry
         .get(&provider_id)
@@ -3916,8 +3946,52 @@ pub async fn source_provider_play(
         .resolve_stream(&external_id)
         .await
         .map_err(|e| e.to_string())?;
+    let stream_url = stream.url.clone();
+
+    // Populate offline stream cache in the background while playback starts
+    // immediately from the resolved URL.
+    let cache_settings = state.stream_cache.settings();
+    if cache_settings.enabled && stream_url.starts_with("http") {
+        let cache = state.stream_cache.clone();
+        let net = state.session.net_policy();
+        let lib = Arc::clone(&state.library);
+        let data_dir = state.data_dir.clone();
+        let bg_url = stream_url.clone();
+        let bg_provider = provider_id.clone();
+        let bg_ext_id = external_id.clone();
+        let bg_title = title.clone();
+        let bg_artist = artist.clone();
+        tokio::spawn(async move {
+            match cache
+                .cache_url(
+                    &net,
+                    &bg_url,
+                    &bg_provider,
+                    &bg_ext_id,
+                    &bg_title,
+                    &bg_artist,
+                )
+                .await
+            {
+                Ok((entry, _)) => {
+                    let s = cache.settings();
+                    if s.auto_save_to_library {
+                        let target = resolve_stream_save_folder(&s, &lib, &data_dir);
+                        if cache.save_to_folder(&entry.key, &target).is_ok() {
+                            let _ = lib.add_folder(&target.to_string_lossy());
+                            if let Ok(folders) = lib.folders() {
+                                lib.start_scan(folders);
+                            }
+                        }
+                    }
+                }
+                Err(e) => log::debug!("stream cache skipped: {e}"),
+            }
+        });
+    }
+
     let track = Track {
-        path: PathBuf::from(stream.url),
+        path: PathBuf::from(stream_url),
         title: (!title.trim().is_empty()).then_some(title),
         artist: (!artist.trim().is_empty()).then_some(artist),
     };
@@ -3926,6 +4000,154 @@ pub async fn source_provider_play(
         .replace_queue_from(vec![track], 0, Some(format!("source:{provider_id}")))
         .map(Into::into)
         .map_err(|e| e.to_string())
+}
+
+fn resolve_stream_save_folder(
+    settings: &neomodern_core::stream_cache::StreamCacheSettings,
+    library: &Library,
+    data_dir: &Path,
+) -> PathBuf {
+    if let Some(ref custom) = settings.save_folder {
+        return PathBuf::from(custom);
+    }
+    if let Ok(folders) = library.folders()
+        && let Some(first) = folders.first()
+    {
+        return PathBuf::from(&first.path).join("Saved Streams");
+    }
+    data_dir.join("Saved Streams")
+}
+
+// ---------------------------------------------------------------------
+// Offline Stream Cache & Desktop Tray
+// ---------------------------------------------------------------------
+
+#[derive(Debug, Clone)]
+pub struct UiCachedStreamEntry {
+    pub key: String,
+    pub source: String,
+    pub external_id: String,
+    pub title: String,
+    pub artist: String,
+    pub size_bytes: u64,
+    pub cached_at: i64,
+    pub last_accessed: i64,
+    pub saved_path: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiStreamCacheStatus {
+    pub enabled: bool,
+    pub max_mb: u64,
+    pub auto_save_to_library: bool,
+    pub save_folder: Option<String>,
+    pub entry_count: u64,
+    pub total_bytes: u64,
+    pub entries: Vec<UiCachedStreamEntry>,
+}
+
+impl From<neomodern_core::stream_cache::StreamCacheStatus> for UiStreamCacheStatus {
+    fn from(s: neomodern_core::stream_cache::StreamCacheStatus) -> Self {
+        Self {
+            enabled: s.settings.enabled,
+            max_mb: s.settings.max_mb,
+            auto_save_to_library: s.settings.auto_save_to_library,
+            save_folder: s.settings.save_folder,
+            entry_count: s.entry_count,
+            total_bytes: s.total_bytes,
+            entries: s
+                .entries
+                .into_iter()
+                .map(|e| UiCachedStreamEntry {
+                    key: e.key,
+                    source: e.source,
+                    external_id: e.external_id,
+                    title: e.title,
+                    artist: e.artist,
+                    size_bytes: e.size_bytes,
+                    cached_at: e.cached_at,
+                    last_accessed: e.last_accessed,
+                    saved_path: e.saved_path,
+                })
+                .collect(),
+        }
+    }
+}
+
+pub fn stream_cache_status() -> Result<UiStreamCacheStatus, String> {
+    Ok(core()?.stream_cache.status().into())
+}
+
+pub fn stream_cache_set_settings(
+    enabled: bool,
+    max_mb: u64,
+    auto_save_to_library: bool,
+    save_folder: Option<String>,
+) -> Result<UiStreamCacheStatus, String> {
+    let settings = neomodern_core::stream_cache::StreamCacheSettings {
+        enabled,
+        max_mb,
+        auto_save_to_library,
+        save_folder,
+    };
+    Ok(core()?.stream_cache.update_settings(settings).into())
+}
+
+pub fn stream_cache_play(key: String) -> Result<UiPlayerSnapshot, String> {
+    let state = core()?;
+    let path = state
+        .stream_cache
+        .entry_path(&key)
+        .ok_or_else(|| "cached stream file not found".to_string())?;
+    let status = state.stream_cache.status();
+    let meta = status.entries.into_iter().find(|e| e.key == key);
+    let track = Track {
+        path,
+        title: meta
+            .as_ref()
+            .map(|m| m.title.clone())
+            .filter(|s| !s.is_empty()),
+        artist: meta
+            .as_ref()
+            .map(|m| m.artist.clone())
+            .filter(|s| !s.is_empty()),
+    };
+    state
+        .player
+        .replace_queue_from(vec![track], 0, Some("stream-cache".to_owned()))
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+}
+
+pub fn stream_cache_save_to_library(key: String) -> Result<String, String> {
+    let state = core()?;
+    let settings = state.stream_cache.settings();
+    let target = resolve_stream_save_folder(&settings, &state.library, &state.data_dir);
+    let saved = state.stream_cache.save_to_folder(&key, &target)?;
+    let _ = state.library.add_folder(&target.to_string_lossy());
+    if let Ok(folders) = state.library.folders() {
+        state.library.start_scan(folders);
+    }
+    Ok(saved.to_string_lossy().into_owned())
+}
+
+pub fn stream_cache_remove(key: String) -> Result<UiStreamCacheStatus, String> {
+    Ok(core()?.stream_cache.remove_entry(&key).into())
+}
+
+pub fn stream_cache_clear() -> Result<UiStreamCacheStatus, String> {
+    Ok(core()?.stream_cache.clear().into())
+}
+
+pub fn app_get_close_to_tray() -> Result<bool, String> {
+    Ok(core()?.session.close_to_tray())
+}
+
+pub fn app_set_close_to_tray(enabled: bool) -> Result<bool, String> {
+    let state = core()?;
+    state.session.set_close_to_tray(enabled);
+    state.session.save_now(&state.player.export_session());
+    Ok(enabled)
 }
 
 // ---------------------------------------------------------------------

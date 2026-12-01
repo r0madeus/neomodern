@@ -16,6 +16,7 @@ pub mod player;
 pub mod queue;
 pub mod session;
 pub mod source_provider;
+pub mod stream_cache;
 // PC <-> phone sync and remote control (docs/SYNC.md).
 pub mod sync;
 pub mod update;

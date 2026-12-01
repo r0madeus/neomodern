@@ -11,6 +11,7 @@
 
 pub mod guest;
 pub mod host;
+pub mod listen_together;
 
 use serde::{Deserialize, Serialize};
 
@@ -50,6 +51,11 @@ pub enum JamCmd {
     },
     /// Answered with `jamDone`.
     JamAdd { id: u32, track_id: i64 },
+    /// Clock synchronization ping for Listen Together mode; answered with `jamPong`.
+    JamPing { id: u32, client_time_ms: i64 },
+    /// Fetches an encrypted chunk of the host's currently playing audio file
+    /// when Listen Together is enabled and the guest lacks a local copy.
+    JamAudioChunk { id: u32, offset: u64, len: u32 },
 }
 
 impl JamCmd {
@@ -65,7 +71,7 @@ impl JamCmd {
 
     pub fn validate(&self) -> Result<(), &'static str> {
         match self {
-            Self::JamState { .. } => Ok(()),
+            Self::JamState { .. } | Self::JamPing { .. } => Ok(()),
             Self::JamSearch {
                 query,
                 offset,
@@ -82,12 +88,23 @@ impl JamCmd {
             }
             Self::JamAdd { track_id, .. } if *track_id <= 0 => Err("bad track id"),
             Self::JamAdd { .. } => Ok(()),
+            Self::JamAudioChunk { len, .. } => {
+                if *len == 0 || (*len as usize) > listen_together::MAX_AUDIO_CHUNK_BYTES {
+                    Err("audio chunk size out of range")
+                } else {
+                    Ok(())
+                }
+            }
         }
     }
 
     pub fn id(&self) -> u32 {
         match *self {
-            Self::JamState { id } | Self::JamSearch { id, .. } | Self::JamAdd { id, .. } => id,
+            Self::JamState { id }
+            | Self::JamSearch { id, .. }
+            | Self::JamAdd { id, .. }
+            | Self::JamPing { id, .. }
+            | Self::JamAudioChunk { id, .. } => id,
         }
     }
 
@@ -107,6 +124,8 @@ impl JamCmd {
                 limit,
             },
             Self::JamAdd { track_id, .. } => Self::JamAdd { id, track_id },
+            Self::JamPing { client_time_ms, .. } => Self::JamPing { id, client_time_ms },
+            Self::JamAudioChunk { offset, len, .. } => Self::JamAudioChunk { id, offset, len },
         }
     }
 
@@ -137,6 +156,21 @@ pub enum JamMsg {
     /// The Jam ended (`removed` false) or the host removed this guest; the
     /// host closes the connection next.
     JamEnded { removed: bool },
+    /// Answer to `jamPing` for Listen Together clock offset estimation.
+    JamPong {
+        id: u32,
+        client_time_ms: i64,
+        host_time_ms: i64,
+    },
+    /// Answer to `jamAudioChunk` carrying an encrypted slice of the current track.
+    JamAudioChunk {
+        id: u32,
+        track_key: String,
+        ext: String,
+        total_bytes: u64,
+        offset: u64,
+        data_b64: String,
+    },
 }
 
 impl JamMsg {
@@ -148,7 +182,17 @@ impl JamMsg {
             Self::JamResults { items, .. } => {
                 items.len() <= MAX_SEARCH_PAGE && items.iter().all(JamTrack::valid)
             }
-            Self::JamDone { .. } | Self::JamEnded { .. } => true,
+            Self::JamAudioChunk {
+                track_key,
+                ext,
+                data_b64,
+                ..
+            } => {
+                text_ok(track_key)
+                    && ext.len() <= 16
+                    && data_b64.len() <= listen_together::MAX_AUDIO_CHUNK_BYTES * 2
+            }
+            Self::JamDone { .. } | Self::JamEnded { .. } | Self::JamPong { .. } => true,
         };
         if ok {
             Ok(msg)
@@ -193,6 +237,10 @@ pub struct JamFailure {
     pub code: JamErrorCode,
 }
 
+fn default_playback_speed() -> f64 {
+    1.0
+}
+
 /// What a guest sees of the host's player (the `jamState` answer and the
 /// `jam://state` event).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -202,6 +250,21 @@ pub struct JamState {
     pub now_playing: Option<JamNowPlaying>,
     pub playing: bool,
     pub up_next: Vec<JamUpNext>,
+    /// True when the host enabled LAN Listen Together (synchronized playback).
+    #[serde(default)]
+    pub listen_together: bool,
+    /// Host playback position in ms at `state_at_host_ms`.
+    #[serde(default)]
+    pub position_ms: u64,
+    /// Host unix timestamp (ms) when `position_ms` was sampled.
+    #[serde(default)]
+    pub state_at_host_ms: i64,
+    /// Host playback speed multiplier (default 1.0).
+    #[serde(default = "default_playback_speed")]
+    pub playback_speed: f64,
+    /// Normalized `artist|title` key for local library matching on guests.
+    #[serde(default)]
+    pub track_key: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -252,6 +315,7 @@ impl JamState {
                 .now_playing
                 .as_ref()
                 .is_none_or(|n| text_ok(&n.title) && text_ok(&n.artist))
+            && self.track_key.as_deref().is_none_or(text_ok)
             && self.up_next.len() <= MAX_UP_NEXT
             && self.up_next.iter().all(|u| {
                 text_ok(&u.title) && text_ok(&u.artist) && u.added_by.as_deref().is_none_or(text_ok)

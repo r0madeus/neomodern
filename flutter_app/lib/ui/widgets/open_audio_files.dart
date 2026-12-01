@@ -28,6 +28,55 @@ const List<String> kSupportedAudioExtensions = [
   'mka',
 ];
 
+const int _maxStagedAudioBytes = 150 * 1024 * 1024;
+
+String _sanitizeAudioFileName(String raw) {
+  final base = raw.trim().split(RegExp(r'[/\\]')).last;
+  final cleaned = base.replaceAll(RegExp(r'[^A-Za-z0-9._ -]'), '_').trim();
+  return cleaned.isEmpty ? 'opened_audio.bin' : cleaned;
+}
+
+/// Writes SAF-read audio bytes to a sanitized temporary file, returning `null`
+/// if empty or larger than [_maxStagedAudioBytes].
+Future<String?> stageAudioBytes(
+  String fileName,
+  List<int> bytes, {
+  Directory? stagingRoot,
+}) async {
+  if (bytes.isEmpty || bytes.length > _maxStagedAudioBytes) {
+    return null;
+  }
+  final root = stagingRoot ??
+      Directory('${Directory.systemTemp.path}${Platform.pathSeparator}neomodern_opened');
+  if (!root.existsSync()) {
+    root.createSync(recursive: true);
+  }
+  final safeName = _sanitizeAudioFileName(fileName);
+  final stamp = DateTime.now().microsecondsSinceEpoch;
+  final dest = File('${root.path}${Platform.pathSeparator}${stamp}_$safeName');
+  await dest.writeAsBytes(bytes, flush: true);
+  return dest.path;
+}
+
+/// Resolves a picked [PlatformFile] to a playable local path, staging Android
+/// SAF `content://` streams into a temporary directory when no direct path is
+/// exposed.
+Future<String?> resolvePlayableAudioPath(
+  PlatformFile file, {
+  Directory? stagingRoot,
+}) async {
+  final rawPath = file.path?.trim();
+  if (rawPath != null && rawPath.isNotEmpty && File(rawPath).existsSync()) {
+    return rawPath;
+  }
+  try {
+    final bytes = await file.readAsBytes();
+    return await stageAudioBytes(file.name, bytes, stagingRoot: stagingRoot);
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Picks one or more local audio files and either plays them immediately or
 /// appends them to the queue without adding them to the library.
 Future<int> pickAndOpenAudioFiles(
@@ -45,9 +94,9 @@ Future<int> pickAndOpenAudioFiles(
 
     final paths = <String>[];
     for (final f in files) {
-      final path = f.path?.trim();
-      if (path != null && path.isNotEmpty) {
-        paths.add(path);
+      final resolved = await resolvePlayableAudioPath(f);
+      if (resolved != null && resolved.isNotEmpty) {
+        paths.add(resolved);
       }
     }
     if (paths.isEmpty) {

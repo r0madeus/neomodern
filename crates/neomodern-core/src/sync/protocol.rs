@@ -82,6 +82,34 @@ pub enum Msg {
         seconds: f64,
         duration: Option<f64>,
     },
+    /// Phone → computer: search tracks available for one-way Wi-Fi copy.
+    TransferSearch {
+        id: u32,
+        query: String,
+        limit: u32,
+    },
+    /// Computer → phone: matching tracks for `TransferSearch`.
+    TransferSearchResults {
+        id: u32,
+        tracks: Vec<TransferTrackInfo>,
+    },
+    /// Phone → computer: request a single library track file by `track_id`.
+    TransferPull {
+        id: u32,
+        track_id: i64,
+    },
+    /// Computer → phone: one base64-encoded chunk of the requested track file.
+    TransferChunk {
+        id: u32,
+        seq: u32,
+        total_size: u64,
+        file_name: String,
+        artist: String,
+        album: String,
+        data_b64: String,
+        done: bool,
+        error: Option<String>,
+    },
     Ping {},
     Pong {},
     Error {
@@ -90,6 +118,19 @@ pub enum Msg {
         /// For `mass_delete`: what the batch would have removed.
         summary: Option<GuardSummary>,
     },
+}
+
+/// Summary of a PC library track offered for one-way Wi-Fi copy to a paired phone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TransferTrackInfo {
+    pub track_id: i64,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub file_name: String,
+    pub size: u64,
+    pub duration_ms: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -226,6 +267,32 @@ impl Msg {
                     return Err("bad error message".into());
                 }
             }
+            Self::TransferSearch { query, limit, .. } => {
+                if query.chars().count() > 200 || *limit == 0 || *limit > 50 {
+                    return Err("bad transfer search".into());
+                }
+            }
+            Self::TransferSearchResults { tracks, .. } => {
+                if tracks.len() > 50 {
+                    return Err("too many transfer results".into());
+                }
+            }
+            Self::TransferPull { .. } => {}
+            Self::TransferChunk {
+                file_name,
+                data_b64,
+                error,
+                ..
+            } => {
+                if file_name.chars().count() > 260
+                    || data_b64.len() > 512 * 1024
+                    || error
+                        .as_ref()
+                        .is_some_and(|e| e.chars().count() > MAX_MESSAGE_CHARS)
+                {
+                    return Err("bad transfer chunk".into());
+                }
+            }
             Self::SyncOffer {}
             | Self::SyncAck { .. }
             | Self::SyncDone {}
@@ -242,6 +309,87 @@ impl Msg {
             code,
             message: message.chars().take(MAX_MESSAGE_CHARS).collect(),
             summary: None,
+        }
+    }
+}
+
+/// Standard RFC 4648 base64 encoder (no external dependency).
+pub(super) fn b64_encode(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = u32::from(chunk[0]);
+        let b1 = u32::from(*chunk.get(1).unwrap_or(&0));
+        let b2 = u32::from(*chunk.get(2).unwrap_or(&0));
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 63) as usize] as char);
+        out.push(TABLE[((n >> 12) & 63) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[((n >> 6) & 63) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(n & 63) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
+/// Standard RFC 4648 base64 decoder.
+pub(super) fn b64_decode(input: &str) -> Result<Vec<u8>, String> {
+    let bytes = input.as_bytes();
+    if !bytes.len().is_multiple_of(4) {
+        return Err("invalid base64 length".into());
+    }
+    let val = |c: u8| -> Result<u32, String> {
+        match c {
+            b'A'..=b'Z' => Ok(u32::from(c - b'A')),
+            b'a'..=b'z' => Ok(u32::from(c - b'a' + 26)),
+            b'0'..=b'9' => Ok(u32::from(c - b'0' + 52)),
+            b'+' => Ok(62),
+            b'/' => Ok(63),
+            _ => Err("invalid base64 character".into()),
+        }
+    };
+    let mut out = Vec::with_capacity((bytes.len() / 4) * 3);
+    for chunk in bytes.as_chunks::<4>().0 {
+        let pad = usize::from(chunk[2] == b'=') + usize::from(chunk[3] == b'=');
+        let a = val(chunk[0])?;
+        let b = val(chunk[1])?;
+        let c = if chunk[2] == b'=' { 0 } else { val(chunk[2])? };
+        let d = if chunk[3] == b'=' { 0 } else { val(chunk[3])? };
+        let n = (a << 18) | (b << 12) | (c << 6) | d;
+        out.push(((n >> 16) & 0xff) as u8);
+        if pad < 2 {
+            out.push(((n >> 8) & 0xff) as u8);
+        }
+        if pad < 1 {
+            out.push((n & 0xff) as u8);
+        }
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod b64_tests {
+    use super::*;
+
+    #[test]
+    fn base64_roundtrips_arbitrary_lengths() {
+        for payload in [
+            b"".as_slice(),
+            b"a",
+            b"ab",
+            b"abc",
+            b"hello world!",
+            &[0u8, 1, 2, 253, 254, 255],
+        ] {
+            let enc = b64_encode(payload);
+            let dec = b64_decode(&enc).unwrap();
+            assert_eq!(dec, payload);
         }
     }
 }

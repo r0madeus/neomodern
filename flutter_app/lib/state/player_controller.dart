@@ -810,6 +810,47 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  Future<int> getTrashAutoPurgeDays() async {
+    try {
+      return await appGetTrashAutoPurgeDays();
+    } catch (_) {
+      return 30;
+    }
+  }
+
+  Future<int?> setTrashAutoPurgeDays(int days) async {
+    try {
+      return await appSetTrashAutoPurgeDays(days: days);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<List<UiTransferTrackInfo>?> transferSearch(
+    String query, {
+    int limit = 40,
+  }) async {
+    try {
+      return await syncTransferSearch(query: query, limit: limit);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<String?> transferPullTrack(PlatformInt64 trackId) async {
+    try {
+      return await syncTransferPullTrack(trackId: trackId);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
   Future<void> playAllFromSearch(int startIndex) async {
     final query = _trackSearch.trim();
     await _runPlayerCmd(

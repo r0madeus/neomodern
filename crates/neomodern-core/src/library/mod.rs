@@ -1725,6 +1725,33 @@ impl Library {
         Ok(count)
     }
 
+    /// Permanently removes trashed tracks whose `trashed_at` is older than
+    /// `max_age_days` days. Returns `0` when `max_age_days == 0`.
+    pub fn purge_expired_trash(&self, max_age_days: u32) -> Result<u64> {
+        if max_age_days == 0 {
+            return Ok(0);
+        }
+        let now_secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        let cutoff = now_secs.saturating_sub(i64::from(max_age_days) * 86_400);
+        let entries = self.list_trashed_tracks()?;
+        let mut removed = 0u64;
+        for entry in entries {
+            if entry.trashed_at <= cutoff {
+                let p = Path::new(&entry.trashed_path);
+                if p.exists() {
+                    let _ = std::fs::remove_file(p);
+                }
+                let conn = self.conn();
+                db::delete_trashed_track_row(&conn, entry.id)?;
+                removed += 1;
+            }
+        }
+        Ok(removed)
+    }
+
     pub fn browse_folder(&self, folder_path: Option<&str>) -> Result<FolderBrowsePage> {
         db::browse_folder(&self.conn(), folder_path)
     }
@@ -1926,5 +1953,64 @@ mod trash_tests {
         assert_eq!(lib.empty_trash().unwrap(), 1);
         assert!(!Path::new(&trashed2.trashed_path).exists());
         assert!(lib.list_trashed_tracks().unwrap().is_empty());
+    }
+
+    #[test]
+    fn purge_expired_trash_only_removes_old_entries() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("library.sqlite3");
+        let covers = dir.path().join("covers");
+        let lib = Library::open(&db_path, &covers, Hooks::none()).unwrap();
+        let trash_dir = dir.path().join("trash");
+        std::fs::create_dir_all(&trash_dir).unwrap();
+
+        let old_file = trash_dir.join("old.wav");
+        let new_file = trash_dir.join("new.wav");
+        std::fs::write(&old_file, b"old").unwrap();
+        std::fs::write(&new_file, b"new").unwrap();
+
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as i64;
+        {
+            let conn = lib.conn();
+            db::insert_trashed_track(
+                &conn,
+                1,
+                "/music/old.wav",
+                old_file.to_str().unwrap(),
+                "Old",
+                "A",
+                "B",
+                3,
+                now - 40 * 86_400,
+            )
+            .unwrap();
+            db::insert_trashed_track(
+                &conn,
+                1,
+                "/music/new.wav",
+                new_file.to_str().unwrap(),
+                "New",
+                "A",
+                "B",
+                3,
+                now - 2 * 86_400,
+            )
+            .unwrap();
+        }
+
+        // 0 = disabled
+        assert_eq!(lib.purge_expired_trash(0).unwrap(), 0);
+        assert_eq!(lib.list_trashed_tracks().unwrap().len(), 2);
+
+        // 30 days removes only the 40-day-old track
+        assert_eq!(lib.purge_expired_trash(30).unwrap(), 1);
+        assert!(!old_file.exists());
+        assert!(new_file.exists());
+        let remaining = lib.list_trashed_tracks().unwrap();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].title, "New");
     }
 }

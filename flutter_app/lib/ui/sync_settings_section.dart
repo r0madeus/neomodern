@@ -7,6 +7,7 @@ import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/party_guest_sheet.dart';
 import 'package:neomodern/ui/remote_control_sheet.dart';
+import 'package:neomodern/ui/wifi_transfer_sheet.dart';
 import 'package:neomodern/ui/widgets/error_toast.dart';
 
 class QrMatrixView extends StatelessWidget {
@@ -475,6 +476,14 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                   onOpenRemote: peers[i].connected && peers[i].kind == 'computer'
                       ? () => showRemoteControlSheet(context, ctrl, peers[i].name)
                       : null,
+                  onOpenTransfer:
+                      peers[i].connected && peers[i].kind == 'computer'
+                          ? () => showWifiTransferSheet(
+                                context: context,
+                                controller: ctrl,
+                                peerName: peers[i].name,
+                              )
+                          : null,
                   onGuardDecide: peers[i].pendingGuard != null
                       ? (apply) => ctrl.decideSyncGuard(peers[i].id, apply)
                       : null,
@@ -1000,12 +1009,14 @@ class _PeerRow extends StatelessWidget {
     required this.peer,
     required this.onRemove,
     this.onOpenRemote,
+    this.onOpenTransfer,
     this.onGuardDecide,
   });
 
   final UiPeerStatus peer;
   final VoidCallback onRemove;
   final VoidCallback? onOpenRemote;
+  final VoidCallback? onOpenTransfer;
   final Future<String?> Function(bool apply)? onGuardDecide;
 
   @override
@@ -1089,6 +1100,22 @@ class _PeerRow extends StatelessWidget {
                 ),
                 icon: const Icon(AppIcons.play, size: 14),
                 label: Text(t('Remote')),
+              ),
+              const SizedBox(width: 6),
+            ],
+            if (onOpenTransfer != null) ...[
+              OutlinedButton.icon(
+                onPressed: onOpenTransfer,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.zinc100,
+                  side: const BorderSide(color: AppTheme.zinc800),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                ),
+                icon: const Icon(AppIcons.download, size: 14),
+                label: Text(t('Transfer')),
               ),
               const SizedBox(width: 6),
             ],

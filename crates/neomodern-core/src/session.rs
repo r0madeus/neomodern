@@ -23,6 +23,10 @@ fn default_close_to_tray() -> bool {
     true
 }
 
+fn default_trash_auto_purge_days() -> u32 {
+    30
+}
+
 fn default_autoplay() -> bool {
     true
 }
@@ -201,6 +205,10 @@ pub struct SessionState {
     /// [`SessionStore`], which fills it in on every save.
     #[serde(default = "default_close_to_tray")]
     pub close_to_tray: bool,
+    /// Automatically delete trashed tracks older than this many days (`0` = off).
+    /// Owned by [`SessionStore`].
+    #[serde(default = "default_trash_auto_purge_days")]
+    pub trash_auto_purge_days: u32,
     /// Folder where downloaded tracks/albums are saved. `None` = first library
     /// folder or the OS Music folder.
     #[serde(default)]
@@ -291,6 +299,7 @@ impl Default for SessionState {
             gapless: true,
             wasapi_exclusive: false,
             close_to_tray: default_close_to_tray(),
+            trash_auto_purge_days: default_trash_auto_purge_days(),
             download_dir: None,
             ytdlp_path: None,
             pinned: Vec::new(),
@@ -451,6 +460,7 @@ pub struct SessionStore {
     path: PathBuf,
     guard: Mutex<GuardState>,
     close_to_tray: AtomicBool,
+    trash_auto_purge_days: std::sync::atomic::AtomicU32,
     download_dir: Mutex<Option<PathBuf>>,
     ytdlp_path: Mutex<Option<PathBuf>>,
     pinned: Mutex<Vec<PinnedRef>>,
@@ -473,6 +483,9 @@ impl SessionStore {
             path,
             guard: Mutex::new(GuardState::default()),
             close_to_tray: AtomicBool::new(default_close_to_tray()),
+            trash_auto_purge_days: std::sync::atomic::AtomicU32::new(
+                default_trash_auto_purge_days(),
+            ),
             download_dir: Mutex::new(None),
             ytdlp_path: Mutex::new(None),
             pinned: Mutex::new(Vec::new()),
@@ -506,6 +519,8 @@ impl SessionStore {
         let state = load(&self.path);
         self.close_to_tray
             .store(state.close_to_tray, Ordering::SeqCst);
+        self.trash_auto_purge_days
+            .store(state.trash_auto_purge_days, Ordering::SeqCst);
         *self.download_dir.lock().unwrap_or_else(|e| e.into_inner()) =
             clean_opt_path(state.download_dir.clone());
         *self.ytdlp_path.lock().unwrap_or_else(|e| e.into_inner()) =
@@ -671,6 +686,14 @@ impl SessionStore {
         self.close_to_tray.store(enabled, Ordering::SeqCst);
     }
 
+    pub fn trash_auto_purge_days(&self) -> u32 {
+        self.trash_auto_purge_days.load(Ordering::SeqCst)
+    }
+
+    pub fn set_trash_auto_purge_days(&self, days: u32) {
+        self.trash_auto_purge_days.store(days, Ordering::SeqCst);
+    }
+
     pub fn download_dir(&self) -> Option<PathBuf> {
         self.download_dir
             .lock()
@@ -758,6 +781,7 @@ impl SessionStore {
 
     fn apply_store_fields(&self, state: &mut SessionState) {
         state.close_to_tray = self.close_to_tray();
+        state.trash_auto_purge_days = self.trash_auto_purge_days();
         state.download_dir = self.download_dir();
         state.ytdlp_path = self.ytdlp_path();
         state.pinned = self.pinned();
@@ -914,6 +938,7 @@ mod tests {
             gapless: false,
             wasapi_exclusive: true,
             close_to_tray: false,
+            trash_auto_purge_days: 30,
             download_dir: Some(PathBuf::from("/music/downloads")),
             ytdlp_path: None,
             pinned: vec![

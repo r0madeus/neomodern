@@ -273,6 +273,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiTrackRow> dco_decode_list_ui_track_row(dynamic raw);
 
   @protected
+  List<UiTransferTrackInfo> dco_decode_list_ui_transfer_track_info(dynamic raw);
+
+  @protected
   List<UiTrashedTrackRow> dco_decode_list_ui_trashed_track_row(dynamic raw);
 
   @protected
@@ -612,6 +615,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiTrackTags dco_decode_ui_track_tags(dynamic raw);
+
+  @protected
+  UiTransferTrackInfo dco_decode_ui_transfer_track_info(dynamic raw);
 
   @protected
   UiTrashedTrackRow dco_decode_ui_trashed_track_row(dynamic raw);
@@ -970,6 +976,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiTrackRow> sse_decode_list_ui_track_row(SseDeserializer deserializer);
+
+  @protected
+  List<UiTransferTrackInfo> sse_decode_list_ui_transfer_track_info(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<UiTrashedTrackRow> sse_decode_list_ui_trashed_track_row(
@@ -1387,6 +1398,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiTrackTags sse_decode_ui_track_tags(SseDeserializer deserializer);
+
+  @protected
+  UiTransferTrackInfo sse_decode_ui_transfer_track_info(
+    SseDeserializer deserializer,
+  );
 
   @protected
   UiTrashedTrackRow sse_decode_ui_trashed_track_row(
@@ -1840,6 +1856,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_ui_track_row(
     List<UiTrackRow> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_transfer_track_info(
+    List<UiTransferTrackInfo> self,
     SseSerializer serializer,
   );
 
@@ -2379,6 +2401,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ui_track_tags(UiTrackTags self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_transfer_track_info(
+    UiTransferTrackInfo self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_ui_trashed_track_row(

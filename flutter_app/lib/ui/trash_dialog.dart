@@ -30,6 +30,7 @@ class TrashDialog extends StatefulWidget {
 
 class _TrashDialogState extends State<TrashDialog> {
   List<UiTrashedTrackRow> _items = const [];
+  int _autoPurgeDays = 30;
   bool _loading = true;
   bool _busy = false;
   String? _error;
@@ -46,14 +47,29 @@ class _TrashDialogState extends State<TrashDialog> {
       _error = null;
     });
     final items = await widget.controller.listTrashedTracks();
+    final days = await widget.controller.getTrashAutoPurgeDays();
     if (!mounted) return;
     setState(() {
       _loading = false;
+      _autoPurgeDays = days;
       _items = items ?? const [];
       if (items == null) {
         _error = widget.controller.lastError ?? t('Could not load Trash.');
       }
     });
+  }
+
+  Future<void> _setAutoPurgeDays(int days) async {
+    setState(() => _busy = true);
+    final updated = await widget.controller.setTrashAutoPurgeDays(days);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (updated != null) {
+        _autoPurgeDays = updated;
+      }
+    });
+    await _load();
   }
 
   Future<void> _restore(UiTrashedTrackRow item) async {
@@ -207,6 +223,58 @@ class _TrashDialogState extends State<TrashDialog> {
                     tooltip: t('Close'),
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(AppIcons.close, size: 18),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1, color: AppTheme.zinc800),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      t('Auto-empty Trash'),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppTheme.zinc400,
+                      ),
+                    ),
+                  ),
+                  DropdownButton<int>(
+                    value: const [0, 7, 14, 30, 90].contains(_autoPurgeDays)
+                        ? _autoPurgeDays
+                        : 30,
+                    dropdownColor: AppTheme.zinc900,
+                    underline: const SizedBox.shrink(),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppTheme.zinc100,
+                    ),
+                    items: [
+                      DropdownMenuItem(value: 0, child: Text(t('Off'))),
+                      DropdownMenuItem(
+                        value: 7,
+                        child: Text(t('After {n} days', {'n': '7'})),
+                      ),
+                      DropdownMenuItem(
+                        value: 14,
+                        child: Text(t('After {n} days', {'n': '14'})),
+                      ),
+                      DropdownMenuItem(
+                        value: 30,
+                        child: Text(t('After {n} days', {'n': '30'})),
+                      ),
+                      DropdownMenuItem(
+                        value: 90,
+                        child: Text(t('After {n} days', {'n': '90'})),
+                      ),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (v) {
+                            if (v != null) unawaited(_setAutoPurgeDays(v));
+                          },
                   ),
                 ],
               ),

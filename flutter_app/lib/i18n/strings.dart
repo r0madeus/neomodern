@@ -872,6 +872,17 @@ class AppStrings {
     'Delete permanently?': 'Kalıcı olarak silinsin mi?',
     '"{title}" will be permanently removed from disk and cannot be recovered.':
         '"{title}" diskten kalıcı olarak silinecek ve geri getirilemeyecek.',
+    'Auto-empty Trash': 'Çöp Kutusunu otomatik boşalt',
+    'After {n} days': '{n} gün sonra',
+    'Copy songs from PC (Wi-Fi)': 'PC\'den şarkı kopyala (Wi-Fi)',
+    'Copy from {name}': '{name} cihazından kopyala',
+    'Search songs on your computer...': 'Bilgisayarındaki şarkılarda ara...',
+    'No matching tracks on computer.': 'Bilgisayarda eşleşen şarkı bulunamadı.',
+    'Could not reach the paired computer.': 'Eşleşmiş bilgisayara ulaşılamadı.',
+    'Track transfer failed.': 'Şarkı aktarımı başarısız oldu.',
+    'Copied "{title}" to this device': '"{title}" bu cihaza kopyalandı',
+    'Copy to this device': 'Bu cihaza kopyala',
+    'Transfer': 'Aktar',
   };
 }
 

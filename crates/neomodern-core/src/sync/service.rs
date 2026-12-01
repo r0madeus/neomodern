@@ -1155,6 +1155,65 @@ impl SyncService {
             .await
     }
 
+    // --- one-way Wi-Fi track transfer (PC -> phone) -----------------------
+
+    /// Searches tracks on the currently connected paired computer.
+    pub async fn transfer_search(
+        &self,
+        query: String,
+        limit: u32,
+    ) -> Result<Vec<super::protocol::TransferTrackInfo>, String> {
+        let ctl = {
+            let st = self.sh.state();
+            st.client
+                .as_ref()
+                .and_then(|c| st.sessions.get(&c.peer_id))
+                .map(|s| s.ctl.clone())
+        }
+        .ok_or("not connected to the computer")?;
+        let (reply, answer) = oneshot::channel();
+        ctl.send(Ctl::TransferSearch {
+            query,
+            limit: limit.clamp(1, 50),
+            reply,
+        })
+        .await
+        .map_err(|_| "not connected to the computer")?;
+        tokio::time::timeout(REMOTE_TIMEOUT, answer)
+            .await
+            .map_err(|_| "the computer did not answer".to_owned())?
+            .map_err(|_| "the connection closed".to_owned())?
+    }
+
+    /// Pulls a single track file from the connected paired computer into
+    /// `dest_dir` and indexes it into the local library.
+    pub async fn transfer_pull_track(
+        &self,
+        track_id: i64,
+        dest_dir: PathBuf,
+    ) -> Result<String, String> {
+        let ctl = {
+            let st = self.sh.state();
+            st.client
+                .as_ref()
+                .and_then(|c| st.sessions.get(&c.peer_id))
+                .map(|s| s.ctl.clone())
+        }
+        .ok_or("not connected to the computer")?;
+        let (reply, answer) = oneshot::channel();
+        ctl.send(Ctl::TransferPull {
+            track_id,
+            dest_dir,
+            reply,
+        })
+        .await
+        .map_err(|_| "not connected to the computer")?;
+        tokio::time::timeout(Duration::from_secs(120), answer)
+            .await
+            .map_err(|_| "track transfer timed out".to_owned())?
+            .map_err(|_| "the connection closed".to_owned())?
+    }
+
     async fn remote_queue_page_cmd(&self, cmd: RemoteCmd) -> Result<QueuePage, String> {
         self.remote_request(cmd)
             .await?

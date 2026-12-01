@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -24,7 +25,6 @@ import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 import 'package:neomodern/ui/widgets/update_banner.dart';
 
 enum _SettingsCategory {
-  all,
   general,
   audio,
   library,
@@ -69,7 +69,7 @@ class _SettingsViewState extends State<SettingsView> {
   bool _loadingAudioDevices = false;
   bool _savingCachedLyrics = false;
   bool _sharingLyrics = false;
-  _SettingsCategory _category = _SettingsCategory.all;
+  _SettingsCategory _category = _SettingsCategory.general;
   int _categoryDirection = 1;
 
   Future<void> _loadAudioDevices() async {
@@ -83,8 +83,7 @@ class _SettingsViewState extends State<SettingsView> {
     });
   }
 
-  bool _show(_SettingsCategory cat) =>
-      _category == _SettingsCategory.all || _category == cat;
+  bool _show(_SettingsCategory cat) => _category == cat;
 
   void _selectCategory(_SettingsCategory next) {
     if (next == _category) return;
@@ -311,7 +310,6 @@ class _SettingsViewState extends State<SettingsView> {
                 child: Row(
                   children: [
                     for (final entry in const [
-                      (_SettingsCategory.all, 'All'),
                       (_SettingsCategory.general, 'General'),
                       (_SettingsCategory.audio, 'Audio'),
                       (_SettingsCategory.library, 'Library'),
@@ -363,15 +361,19 @@ class _SettingsViewState extends State<SettingsView> {
               child: KeyedSubtree(
                 key: ValueKey<_SettingsCategory>(_category),
                 child: SmoothScrollWrapper(
-                  builder: (context, scrollController) => ListView(
-                    controller: scrollController,
-                    padding: EdgeInsets.fromLTRB(
-                      hPad,
-                      16,
-                      hPad,
-                      isAndroid ? 136 : 36,
-                    ),
-                    children: [
+                  builder: (context, scrollController) => Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 780),
+                      child: ListView(
+                        controller: scrollController,
+                        padding: EdgeInsets.fromLTRB(
+                          hPad,
+                          16,
+                          hPad,
+                          isAndroid ? 136 : 36,
+                        ),
+                        children: [
 
         // Language Section
         if (_show(_SettingsCategory.general)) ...[
@@ -410,7 +412,7 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
               ),
             ),
-            const Divider(height: 1, color: AppTheme.zinc800),
+            const Divider(height: 22, color: AppTheme.zinc800),
             _SettingRow(
               title: t('Show audio format badges'),
               subtitle: t('Display small FLAC, OPUS, MP3 tags next to tracks'),
@@ -657,7 +659,7 @@ class _SettingsViewState extends State<SettingsView> {
                 label: Text(t('Inspect')),
               ),
             ),
-            const Divider(height: 1, color: AppTheme.zinc800),
+            const Divider(height: 22, color: AppTheme.zinc800),
             _SettingRow(
               title: t('Trash'),
               subtitle: t(
@@ -676,7 +678,7 @@ class _SettingsViewState extends State<SettingsView> {
                 label: Text(t('Open')),
               ),
             ),
-            const Divider(height: 1, color: AppTheme.zinc800),
+            const Divider(height: 22, color: AppTheme.zinc800),
             _SettingRow(
               title: t('Export playlists & favorites (M3U)'),
               subtitle: t(
@@ -715,7 +717,7 @@ class _SettingsViewState extends State<SettingsView> {
                 label: Text(t('Export M3U')),
               ),
             ),
-            const Divider(height: 1, color: AppTheme.zinc800),
+            const Divider(height: 22, color: AppTheme.zinc800),
             _SettingRow(
               title: t('Offline stream cache'),
               subtitle: t(
@@ -734,7 +736,7 @@ class _SettingsViewState extends State<SettingsView> {
                 label: Text(t('Manage')),
               ),
             ),
-            const Divider(height: 1, color: AppTheme.zinc800),
+            const Divider(height: 22, color: AppTheme.zinc800),
             _SettingRow(
               title: t('Import playlist (M3U / CSV)'),
               subtitle: t(
@@ -766,6 +768,7 @@ class _SettingsViewState extends State<SettingsView> {
               subtitle: t('Normalize loudness using embedded ReplayGain tags'),
               stackOnNarrow: true,
               trailing: SegmentedButton<String>(
+                showSelectedIcon: false,
                 segments: [
                   ButtonSegment(value: 'off', label: Text(t('Off'))),
                   ButtonSegment(value: 'track', label: Text(t('Track'))),
@@ -1156,59 +1159,73 @@ class _SettingsViewState extends State<SettingsView> {
             ),
             const SizedBox(height: 12),
             SizedBox(
-              height: 190,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  for (var i = 0; i < 10; i++)
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Text(
-                            '${eqGains[i] >= 0 ? '+' : ''}${eqGains[i].toStringAsFixed(1)}',
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              color: AppTheme.zinc500,
-                              fontFeatures: [FontFeature.tabularFigures()],
-                            ),
-                          ),
+              height: 196,
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: math.max(constraints.maxWidth, 440),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        for (var i = 0; i < 10; i++)
                           Expanded(
-                            child: RotatedBox(
-                              quarterTurns: 3,
-                              child: Slider(
-                                value: eqGains[i].clamp(-12.0, 12.0),
-                                min: -12,
-                                max: 12,
-                                divisions: 48,
-                                onChanged: (v) {
-                                  final next = List<double>.from(eqGains);
-                                  next[i] = v;
-                                  setState(() => _gainsDraft = next);
-                                },
-                                onChangeEnd: (v) async {
-                                  final next = List<double>.from(eqGains);
-                                  next[i] = v;
-                                  setState(() => _gainsDraft = null);
-                                  await ctrl.setEqualizer(
-                                    enabled: snap.eqEnabled,
-                                    preampDb: preamp,
-                                    gainsDb: next,
-                                  );
-                                },
-                              ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  '${eqGains[i] >= 0 ? '+' : ''}${eqGains[i].toStringAsFixed(1)}',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    color: AppTheme.zinc500,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                                Expanded(
+                                  child: RotatedBox(
+                                    quarterTurns: 3,
+                                    child: Slider(
+                                      value: eqGains[i].clamp(-12.0, 12.0),
+                                      min: -12,
+                                      max: 12,
+                                      divisions: 48,
+                                      onChanged: (v) {
+                                        final next = List<double>.from(eqGains);
+                                        next[i] = v;
+                                        setState(() => _gainsDraft = next);
+                                      },
+                                      onChangeEnd: (v) async {
+                                        final next = List<double>.from(eqGains);
+                                        next[i] = v;
+                                        setState(() => _gainsDraft = null);
+                                        await ctrl.setEqualizer(
+                                          enabled: snap.eqEnabled,
+                                          preampDb: preamp,
+                                          gainsDb: next,
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  _bandLabels[i],
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppTheme.zinc400,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          Text(
-                            _bandLabels[i],
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppTheme.zinc400,
-                            ),
-                          ),
-                        ],
-                      ),
+                      ],
                     ),
-                ],
+                  ),
+                ),
               ),
             ),
           ],
@@ -1251,7 +1268,9 @@ class _SettingsViewState extends State<SettingsView> {
         if (_show(_SettingsCategory.modules)) ...[
           ModulesSettingsSection(controller: ctrl),
         ],
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -2087,7 +2106,7 @@ class _SettingsSection extends StatelessWidget {
               if (trailing == null) {
                 return titleColumn;
               }
-              if (constraints.maxWidth < 460) {
+              if (constraints.maxWidth < 460 && trailing is! Switch) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -2153,13 +2172,21 @@ class _SettingRow extends StatelessWidget {
           ],
         );
 
-        if (stackOnNarrow && constraints.maxWidth < 460) {
+        final shouldStack =
+            constraints.maxWidth < 460 && (stackOnNarrow || trailing is! Switch);
+        if (shouldStack) {
+          final stackedTrailing = trailing is SegmentedButton
+              ? SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: trailing,
+                )
+              : trailing;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               labelColumn,
               const SizedBox(height: 10),
-              trailing,
+              stackedTrailing,
             ],
           );
         }

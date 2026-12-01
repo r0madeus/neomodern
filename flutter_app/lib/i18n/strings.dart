@@ -911,6 +911,10 @@ class AppStrings {
         'Tüm çalma listelerini ve Favorileri başka oynatıcılar için standart .m3u dosyaları olarak kaydeder',
     'Exported {n} M3U playlists': '{n} adet M3U listesi dışa aktarıldı',
     'No playlists or favorites to export.': 'Dışa aktarılacak çalma listesi veya favori yok.',
+    'Lyrics timing': 'Söz zamanlaması',
+    'Lyrics earlier': 'Sözleri öne al',
+    'Lyrics later': 'Sözleri geciktir',
+    'Reset timing': 'Zamanlamayı sıfırla',
   };
 }
 

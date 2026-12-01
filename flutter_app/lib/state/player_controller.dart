@@ -105,6 +105,7 @@ class PlayerController extends ChangeNotifier {
   UiLyrics? _currentLyrics;
   String? _lyricsTrackPath;
   bool _lyricsLoading = false;
+  int _lyricsOffsetMs = 0;
   UiLyricsCoverage? _lyricsCoverage;
   UiLyricsShareStatus? _lyricsShareStatus;
 
@@ -192,6 +193,36 @@ class PlayerController extends ChangeNotifier {
   List<UiPlaylistInfo> get playlists => _playlists;
   UiLyrics? get currentLyrics => _currentLyrics;
   bool get lyricsLoading => _lyricsLoading;
+  /// Temporary per-track lyrics timing shift in milliseconds.
+  /// Positive values advance lyrics earlier; negative values delay them.
+  /// Automatically resets to 0 when playback switches to another track.
+  int get lyricsOffsetMs => _lyricsOffsetMs;
+  double get lyricsOffsetSeconds => _lyricsOffsetMs / 1000.0;
+
+  /// Adjusts the temporary lyrics timing offset for the current track.
+  void adjustLyricsOffsetMs(int deltaMs) {
+    final next = (_lyricsOffsetMs + deltaMs).clamp(-30000, 30000);
+    if (next == _lyricsOffsetMs) return;
+    _lyricsOffsetMs = next;
+    notifyListeners();
+  }
+
+  /// Resets the temporary lyrics timing offset back to 0.
+  void resetLyricsOffset() {
+    if (_lyricsOffsetMs == 0) return;
+    _lyricsOffsetMs = 0;
+    notifyListeners();
+  }
+
+  /// Compact human-readable offset label such as `0.0s`, `+0.5s`, `-0.25s`.
+  static String formatLyricsOffset(int offsetMs) {
+    if (offsetMs == 0) return '0.0s';
+    final sign = offsetMs > 0 ? '+' : '-';
+    final absSec = offsetMs.abs() / 1000.0;
+    final decimals = (offsetMs.abs() % 500 == 0) ? 1 : 2;
+    return '$sign${absSec.toStringAsFixed(decimals)}s';
+  }
+
   UiLyricsCoverage? get lyricsCoverage => _lyricsCoverage;
   UiLyricsShareStatus? get lyricsShareStatus => _lyricsShareStatus;
 
@@ -502,6 +533,7 @@ class PlayerController extends ChangeNotifier {
     if (snap.current?.path != prevPath) {
       _refreshCurrentCover(snap.current?.path);
       _currentLyrics = null;
+      _lyricsOffsetMs = 0;
       _lyricsShareStatus = null;
       _lyricsTrackPath = snap.current?.path;
       unawaited(refreshLyrics());

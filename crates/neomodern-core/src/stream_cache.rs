@@ -309,7 +309,7 @@ impl StreamCache {
         title: &str,
         artist: &str,
     ) -> Result<(CachedStreamEntry, PathBuf), String> {
-        if !net.allowed(crate::net::Feature::Online) {
+        if net.offline() {
             return Err(crate::net::DISABLED_MESSAGE.to_owned());
         }
         let settings = self.settings();
@@ -322,14 +322,79 @@ impl StreamCache {
                 return Ok((entry, existing));
             }
         }
+        let is_googlevideo = url.contains("googlevideo.com");
+        let ua = if is_googlevideo && cfg!(target_os = "android") {
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
+        } else {
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36"
+        };
         let client = crate::net::client_builder()
-            .user_agent(concat!("NeoModern/", env!("CARGO_PKG_VERSION")))
+            .user_agent(ua)
             .timeout(std::time::Duration::from_secs(90))
             .build()
             .map_err(|e| e.to_string())?;
+
+        // GoogleVideo signed URLs throttle un-ranged full-file GETs heavily;
+        // fetch in 2 MiB `&range=` chunks just like Android InnerTube downloads.
+        if is_googlevideo && let Some(total) = parse_clen_from_url(url).filter(|&n| n > 0) {
+            if total > settings.max_bytes() {
+                return Err("stream exceeds configured cache size limit".to_owned());
+            }
+            const CHUNK_BYTES: u64 = 2 * 1024 * 1024;
+            let mut buf = Vec::with_capacity(total.min(32 * 1024 * 1024) as usize);
+            let mut ext: Option<String> = None;
+            let mut start = 0u64;
+            let sep = if url.contains('?') { '&' } else { '?' };
+            while start < total {
+                if net.offline() {
+                    return Err(crate::net::DISABLED_MESSAGE.to_owned());
+                }
+                let end = (start + CHUNK_BYTES - 1).min(total - 1);
+                let chunk_url = format!("{url}{sep}range={start}-{end}");
+                let resp = client
+                    .get(&chunk_url)
+                    .send()
+                    .await
+                    .map_err(|e| e.to_string())?;
+                if !resp.status().is_success() {
+                    return Err(format!("stream download returned HTTP {}", resp.status()));
+                }
+                if ext.is_none() {
+                    ext = Some(guess_ext_from_response(&resp, url));
+                }
+                let chunk = resp.bytes().await.map_err(|e| e.to_string())?;
+                if chunk.is_empty() {
+                    break;
+                }
+                buf.extend_from_slice(&chunk);
+                start = end + 1;
+            }
+            if buf.is_empty() {
+                return Err("empty stream payload".to_owned());
+            }
+            return self.put_bytes(
+                source,
+                external_id,
+                title,
+                artist,
+                ext.as_deref().unwrap_or("m4a"),
+                &buf,
+            );
+        }
+
         let resp = client.get(url).send().await.map_err(|e| e.to_string())?;
         if !resp.status().is_success() {
             return Err(format!("stream download returned HTTP {}", resp.status()));
+        }
+        if let Some(ct) = resp
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+        {
+            let ct = ct.to_ascii_lowercase();
+            if ct.contains("text/html") || ct.contains("mpegurl") {
+                return Err(format!("skipping non-audio stream content-type: {ct}"));
+            }
         }
         let ext = guess_ext_from_response(&resp, url);
         let bytes = resp.bytes().await.map_err(|e| e.to_string())?;
@@ -392,6 +457,19 @@ impl StreamCache {
     fn lock(&self) -> std::sync::MutexGuard<'_, CacheIndex> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
+}
+
+fn parse_clen_from_url(url: &str) -> Option<u64> {
+    let query = url.split_once('?')?.1.split('#').next().unwrap_or("");
+    for pair in query.split('&') {
+        if let Some((k, v)) = pair.split_once('=')
+            && k.eq_ignore_ascii_case("clen")
+            && let Ok(n) = v.parse::<u64>()
+        {
+            return Some(n);
+        }
+    }
+    None
 }
 
 fn guess_ext_from_response(resp: &reqwest::Response, url: &str) -> String {

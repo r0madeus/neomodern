@@ -1840,6 +1840,16 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  Future<void> setPartyListenTogether(bool enabled) async {
+    try {
+      _partyStatus = await partySetListenTogether(enabled: enabled);
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
   // External Sources
   Future<void> _refreshSourceProviders() async {
     _sourceProviders = await sourceProvidersList();

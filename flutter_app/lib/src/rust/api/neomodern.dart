@@ -665,6 +665,11 @@ Future<UiPartyStatus> partyNewCode() =>
 Future<UiPartyStatus> partyRemoveGuest({required String id}) =>
     RustLib.instance.api.crateApiNeomodernPartyRemoveGuest(id: id);
 
+Future<UiPartyStatus> partySetListenTogether({required bool enabled}) => RustLib
+    .instance
+    .api
+    .crateApiNeomodernPartySetListenTogether(enabled: enabled);
+
 Future<List<UiSourceProvider>> sourceProvidersList() =>
     RustLib.instance.api.crateApiNeomodernSourceProvidersList();
 
@@ -2506,6 +2511,7 @@ class UiPartyRecent {
 class UiPartyStatus {
   final bool enabled;
   final bool running;
+  final bool listenTogether;
   final String? code;
   final String? joinUri;
   final List<bool> qrMatrix;
@@ -2517,6 +2523,7 @@ class UiPartyStatus {
   const UiPartyStatus({
     required this.enabled,
     required this.running,
+    required this.listenTogether,
     this.code,
     this.joinUri,
     required this.qrMatrix,
@@ -2530,6 +2537,7 @@ class UiPartyStatus {
   int get hashCode =>
       enabled.hashCode ^
       running.hashCode ^
+      listenTogether.hashCode ^
       code.hashCode ^
       joinUri.hashCode ^
       qrMatrix.hashCode ^
@@ -2545,6 +2553,7 @@ class UiPartyStatus {
           runtimeType == other.runtimeType &&
           enabled == other.enabled &&
           running == other.running &&
+          listenTogether == other.listenTogether &&
           code == other.code &&
           joinUri == other.joinUri &&
           qrMatrix == other.qrMatrix &&

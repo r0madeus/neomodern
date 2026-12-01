@@ -906,6 +906,7 @@ pub struct UiPartyRecent {
 pub struct UiPartyStatus {
     pub enabled: bool,
     pub running: bool,
+    pub listen_together: bool,
     pub code: Option<String>,
     pub join_uri: Option<String>,
     pub qr_matrix: Vec<bool>,
@@ -922,6 +923,7 @@ impl From<JamStatus> for UiPartyStatus {
         Self {
             enabled: s.enabled,
             running: s.running,
+            listen_together: s.listen_together,
             code: s.code,
             join_uri,
             qr_matrix,
@@ -3762,6 +3764,14 @@ pub async fn party_new_code() -> Result<UiPartyStatus, String> {
 
 pub async fn party_remove_guest(id: String) -> Result<UiPartyStatus, String> {
     core()?.sync.jam_remove_guest(&id).await.map(Into::into)
+}
+
+pub async fn party_set_listen_together(enabled: bool) -> Result<UiPartyStatus, String> {
+    core()?
+        .sync
+        .jam_set_listen_together(enabled)
+        .await
+        .map(Into::into)
 }
 
 // ---------------------------------------------------------------------

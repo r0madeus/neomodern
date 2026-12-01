@@ -483,7 +483,17 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                 style: const TextStyle(
                     fontSize: 12.5, color: AppTheme.zinc400),
               )
-            else if (!partyRunning) ...[
+            else ...[
+              _RowToggle(
+                title: t('Listen Together (sync playback)'),
+                subtitle: t(
+                  'Play the same track in sync on every connected guest device over LAN',
+                ),
+                value: party?.listenTogether ?? false,
+                onChanged: ctrl.setPartyListenTogether,
+              ),
+              const Divider(height: 22, color: AppTheme.zinc800),
+              if (!partyRunning) ...[
               Row(
                 children: [
                   const Expanded(
@@ -681,6 +691,7 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                     ),
                   ),
               ],
+            ],
             ],
           ],
         ),

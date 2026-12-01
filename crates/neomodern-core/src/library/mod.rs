@@ -1623,6 +1623,12 @@ impl Library {
         self.bump();
         Ok(info)
     }
+
+    /// Lightweight track index used by LAN Listen Together guests to match the
+    /// host's current track against the local library before requesting audio.
+    pub fn import_candidates_for_sync(&self) -> Result<Vec<playlist_import::ImportCandidate>> {
+        db::import_candidates(&self.conn())
+    }
 }
 
 /// Writes `library-before-profiles.sqlite3` next to the database when it is

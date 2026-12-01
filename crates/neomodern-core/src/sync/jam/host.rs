@@ -112,6 +112,8 @@ impl GuestLimits {
 pub struct JamStatus {
     pub enabled: bool,
     pub running: bool,
+    /// True when LAN Listen Together (synchronized playback on guests) is on.
+    pub listen_together: bool,
     pub code: Option<String>,
     /// `neomodern://jam?v=1&c=<code>&a=<ip:port,...>`.
     pub link: Option<String>,
@@ -159,6 +161,7 @@ struct HostState {
     /// The Settings switch.
     enabled: bool,
     running: bool,
+    listen_together: bool,
     host_name: String,
     guests: Vec<Guest>,
     /// Queue entry id -> name of the guest who added it.
@@ -430,12 +433,20 @@ fn clip(s: &str) -> String {
     s.chars().take(MAX_TEXT_CHARS).collect()
 }
 
+fn unix_now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
+}
+
 /// The guests' view of the player (blocking: reads the library).
 fn build_state(
     lib: &Library,
     player: &Player,
     host_name: String,
     added_by: &HashMap<u64, String>,
+    listen_together: bool,
 ) -> JamState {
     let describe = |path: &str, title: &str, artist: &str| match lib.track_meta(path).ok().flatten()
     {
@@ -455,6 +466,9 @@ fn build_state(
             duration_ms: duration_ms.or(playing_for),
         }
     });
+    let track_key = now_playing
+        .as_ref()
+        .map(|n| super::listen_together::track_sync_key(&n.artist, &n.title));
     let (_, rows) = player.up_next_page(0, MAX_UP_NEXT);
     let up_next = rows
         .into_iter()
@@ -468,12 +482,61 @@ fn build_state(
             }
         })
         .collect();
+    let position_ms = if snap.position_seconds.is_finite() && snap.position_seconds >= 0.0 {
+        (snap.position_seconds * 1000.0).round() as u64
+    } else {
+        0
+    };
     JamState {
         host_name: clip(&host_name),
         now_playing,
         playing: snap.status == Status::Playing,
         up_next,
+        listen_together,
+        position_ms,
+        state_at_host_ms: unix_now_ms(),
+        playback_speed: snap.playback_speed,
+        track_key,
     }
+}
+
+/// Reads an audio chunk from the host's currently playing local file for
+/// Listen Together streaming over the Noise-encrypted Jam session.
+fn read_current_audio_chunk(
+    lib: &Library,
+    player: &Player,
+    offset: u64,
+    len: u32,
+) -> Option<(String, String, u64, Vec<u8>)> {
+    use std::io::{Read, Seek, SeekFrom};
+    let snap = player.snapshot();
+    let current = snap.current?;
+    if current.path.starts_with("http://") || current.path.starts_with("https://") {
+        return None;
+    }
+    let path = std::path::Path::new(&current.path);
+    let mut file = std::fs::File::open(path).ok()?;
+    let total_bytes = file.metadata().ok()?.len();
+    let (title, artist) = match lib.track_meta(&current.path).ok().flatten() {
+        Some(m) => (m.title, m.artist),
+        None => (current.title, current.artist),
+    };
+    let track_key = super::listen_together::track_sync_key(&artist, &title);
+    let ext = path
+        .extension()
+        .and_then(|s| s.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .filter(|s| !s.is_empty() && s.len() <= 10)
+        .unwrap_or_else(|| "mp3".to_owned());
+    if offset >= total_bytes {
+        return Some((track_key, ext, total_bytes, Vec::new()));
+    }
+    file.seek(SeekFrom::Start(offset)).ok()?;
+    let to_read = (len as usize).min(super::listen_together::MAX_AUDIO_CHUNK_BYTES);
+    let mut buf = vec![0u8; to_read];
+    let n = file.read(&mut buf).ok()?;
+    buf.truncate(n);
+    Some((track_key, ext, total_bytes, buf))
 }
 
 // ---------------------------------------------------------------------------
@@ -562,6 +625,8 @@ impl GuestSession {
         let mut pending = false;
         self.push_state(None).await?;
         let mut next_push = tokio::time::Instant::now() + PUSH_INTERVAL;
+        let mut sync_tick = tokio::time::interval(Duration::from_secs(2));
+        sync_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
             tokio::select! {
                 item = inbox.recv() => match item {
@@ -582,6 +647,11 @@ impl GuestSession {
                     Err(_) => feed_alive = false,
                 },
                 _ = jam_rx.changed() => pending = true,
+                _ = sync_tick.tick() => {
+                    if self.sh.jam.state().listen_together {
+                        self.push_state(None).await?;
+                    }
+                }
                 _ = tokio::time::sleep_until(next_push), if pending => {
                     pending = false;
                     self.push_state(None).await?;
@@ -595,12 +665,18 @@ impl GuestSession {
         let Some(player) = self.sh.player.clone() else {
             return Err("no player".into());
         };
-        let (host_name, added_by) = {
+        let (host_name, added_by, listen_together) = {
             let st = self.sh.jam.state();
-            (st.host_name.clone(), st.added_by.clone())
+            (
+                st.host_name.clone(),
+                st.added_by.clone(),
+                st.listen_together,
+            )
         };
         let lib = Arc::clone(&self.sh.lib);
-        let state = run_blocking(move || build_state(&lib, &player, host_name, &added_by)).await?;
+        let state =
+            run_blocking(move || build_state(&lib, &player, host_name, &added_by, listen_together))
+                .await?;
         self.send(&JamMsg::JamState { id, state }).await
     }
 
@@ -610,11 +686,50 @@ impl GuestSession {
             id,
             error: Some(JamFailure { code }),
         };
-        if !self.limiter.try_acquire() {
+        // Clock pings and encrypted audio chunk fetches bypass the 20/s
+        // command rate limiter so Listen Together sync & streaming stay snappy.
+        if !matches!(cmd, JamCmd::JamPing { .. } | JamCmd::JamAudioChunk { .. })
+            && !self.limiter.try_acquire()
+        {
             return self.send(&refuse(JamErrorCode::RateLimited)).await;
         }
         match cmd {
             JamCmd::JamState { id } => self.push_state(Some(id)).await,
+            JamCmd::JamPing { id, client_time_ms } => {
+                self.send(&JamMsg::JamPong {
+                    id,
+                    client_time_ms,
+                    host_time_ms: unix_now_ms(),
+                })
+                .await
+            }
+            JamCmd::JamAudioChunk { id, offset, len } => {
+                if !self.sh.jam.state().listen_together {
+                    return self.send(&refuse(JamErrorCode::NotFound)).await;
+                }
+                let Some(player) = self.sh.player.clone() else {
+                    return self.send(&refuse(JamErrorCode::NotFound)).await;
+                };
+                let lib = Arc::clone(&self.sh.lib);
+                let chunk =
+                    run_blocking(move || read_current_audio_chunk(&lib, &player, offset, len))
+                        .await?;
+                match chunk {
+                    Some((track_key, ext, total_bytes, bytes)) => {
+                        let data_b64 = super::listen_together::encode_b64(&bytes);
+                        self.send(&JamMsg::JamAudioChunk {
+                            id,
+                            track_key,
+                            ext,
+                            total_bytes,
+                            offset,
+                            data_b64,
+                        })
+                        .await
+                    }
+                    None => self.send(&refuse(JamErrorCode::NotFound)).await,
+                }
+            }
             JamCmd::JamSearch {
                 id,
                 query,
@@ -801,6 +916,16 @@ impl SyncService {
         self.with_server(|h| h.set_session_limit(link::MAX_SESSIONS + extra));
     }
 
+    pub async fn jam_set_listen_together(&self, enabled: bool) -> Result<JamStatus, String> {
+        {
+            let mut st = self.sh.jam.state();
+            st.listen_together = enabled;
+        }
+        self.sh.jam.bump();
+        self.sh.jam.dirty();
+        self.jam_status().await
+    }
+
     #[cfg(test)]
     pub(in crate::sync) fn jam_host(&self) -> &JamHost {
         &self.sh.jam
@@ -809,11 +934,12 @@ impl SyncService {
 
 async fn jam_status(sh: &Arc<Shared>) -> Result<JamStatus, String> {
     let port = sh.listening_port();
-    let (enabled, running, guests, recent) = {
+    let (enabled, running, listen_together, guests, recent) = {
         let st = sh.jam.state();
         (
             st.enabled,
             st.running,
+            st.listen_together,
             st.guests
                 .iter()
                 .map(|g| JamGuestInfo {
@@ -845,6 +971,7 @@ async fn jam_status(sh: &Arc<Shared>) -> Result<JamStatus, String> {
     Ok(JamStatus {
         enabled,
         running,
+        listen_together,
         qr: link.as_deref().and_then(pair_link::qr),
         link,
         code,

@@ -454,6 +454,162 @@ fn set_connecting(sh: &Shared, generation: u64, on: bool) {
     emit_status(sh);
 }
 
+fn unix_now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
+}
+
+struct ListenTogetherRt {
+    clock: super::listen_together::ClockSync,
+    active: bool,
+    loaded_track_key: Option<String>,
+    /// Track key currently being streamed in chunks from the host.
+    downloading_key: Option<String>,
+    download_buf: Vec<u8>,
+    download_ext: String,
+    download_total: u64,
+    temp_files: Vec<std::path::PathBuf>,
+    last_state: Option<JamState>,
+    initial_pings_sent: u8,
+}
+
+impl Default for ListenTogetherRt {
+    fn default() -> Self {
+        Self {
+            clock: super::listen_together::ClockSync::default(),
+            active: false,
+            loaded_track_key: None,
+            downloading_key: None,
+            download_buf: Vec::new(),
+            download_ext: "mp3".to_owned(),
+            download_total: 0,
+            temp_files: Vec::new(),
+            last_state: None,
+            initial_pings_sent: 0,
+        }
+    }
+}
+
+impl ListenTogetherRt {
+    fn cleanup(&mut self, sh: &Shared) {
+        if self.active
+            && let Some(player) = sh.player.as_ref()
+        {
+            let _ = player.set_playback_speed(1.0);
+        }
+        self.active = false;
+        self.loaded_track_key = None;
+        self.downloading_key = None;
+        self.download_buf.clear();
+        for p in self.temp_files.drain(..) {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
+
+fn find_local_track_for_key(
+    lib: &crate::library::Library,
+    want_key: &str,
+) -> Option<std::path::PathBuf> {
+    let candidates = lib.import_candidates_for_sync().ok()?;
+    candidates
+        .into_iter()
+        .filter(|c| {
+            !c.hidden && super::listen_together::track_sync_key(&c.artist, &c.title) == want_key
+        })
+        .max_by_key(|c| c.quality_score)
+        .map(|c| std::path::PathBuf::from(c.path))
+}
+
+fn apply_listen_together_sync(sh: &Shared, state: &JamState, rt: &mut ListenTogetherRt) {
+    let Some(player) = sh.player.as_ref() else {
+        return;
+    };
+    let snap = player.snapshot();
+    let expected_ms = super::listen_together::expected_host_position_ms(
+        state.position_ms,
+        state.state_at_host_ms,
+        state.playing,
+        state.playback_speed,
+        rt.clock.offset_ms(),
+        unix_now_ms(),
+    );
+
+    // Sync play/pause state first.
+    if state.playing {
+        if snap.status != crate::player::Status::Playing {
+            let _ = player.play();
+        }
+    } else if snap.status == crate::player::Status::Playing {
+        let _ = player.pause();
+    }
+
+    if !state.playing {
+        let _ = player.set_playback_speed(state.playback_speed);
+        let guest_ms = (snap.position_seconds.max(0.0) * 1000.0).round() as u64;
+        if guest_ms.abs_diff(expected_ms) > super::listen_together::DRIFT_SEEK_THRESHOLD_MS as u64 {
+            let _ = player.seek(expected_ms as f64 / 1000.0);
+        }
+        return;
+    }
+
+    let guest_ms = (snap.position_seconds.max(0.0) * 1000.0).round() as u64;
+    match super::listen_together::compute_sync_action(expected_ms, guest_ms, state.playback_speed) {
+        super::listen_together::SyncAction::Hold { speed } => {
+            if (snap.playback_speed - speed).abs() > 0.005 {
+                let _ = player.set_playback_speed(speed);
+            }
+        }
+        super::listen_together::SyncAction::AdjustSpeed { speed } => {
+            if (snap.playback_speed - speed).abs() > 0.005 {
+                let _ = player.set_playback_speed(speed);
+            }
+        }
+        super::listen_together::SyncAction::Seek { target_ms, speed } => {
+            let _ = player.set_playback_speed(speed);
+            let _ = player.seek(target_ms as f64 / 1000.0);
+        }
+    }
+}
+
+fn load_guest_track(
+    sh: &Shared,
+    path: std::path::PathBuf,
+    state: &JamState,
+    rt: &mut ListenTogetherRt,
+) {
+    let Some(player) = sh.player.as_ref() else {
+        return;
+    };
+    let track = crate::queue::Track {
+        path,
+        title: state.now_playing.as_ref().map(|n| n.title.clone()),
+        artist: state.now_playing.as_ref().map(|n| n.artist.clone()),
+    };
+    if player
+        .replace_queue_from(vec![track], 0, Some("jam-listen".to_owned()))
+        .is_ok()
+    {
+        let expected_ms = super::listen_together::expected_host_position_ms(
+            state.position_ms,
+            state.state_at_host_ms,
+            state.playing,
+            state.playback_speed,
+            rt.clock.offset_ms(),
+            unix_now_ms(),
+        );
+        let _ = player.set_playback_speed(state.playback_speed);
+        if expected_ms > 200 {
+            let _ = player.seek(expected_ms as f64 / 1000.0);
+        }
+        if !state.playing {
+            let _ = player.pause();
+        }
+    }
+}
+
 async fn run_session(
     sh: &Shared,
     session: Session,
@@ -482,15 +638,101 @@ async fn run_session(
         next_id = next_id.wrapping_add(1).max(1);
         id
     };
+    let mut lt = ListenTogetherRt::default();
     let mut ping = tokio::time::interval_at(tokio::time::Instant::now() + PING_EVERY, PING_EVERY);
-    loop {
+    let mut clock_ping = tokio::time::interval(Duration::from_secs(10));
+    clock_ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+    let end = loop {
         let out = tokio::select! {
             item = inbox.recv() => match item {
-                Some(Ok(JamMsg::JamEnded { removed })) => return End::ByHost { removed },
+                Some(Ok(JamMsg::JamEnded { removed })) => break End::ByHost { removed },
                 Some(Ok(msg)) => {
                     let id = match &msg {
+                        JamMsg::JamPong { id, client_time_ms, host_time_ms } => {
+                            lt.clock.record(*client_time_ms, *host_time_ms, unix_now_ms());
+                            Some(*id)
+                        }
+                        JamMsg::JamAudioChunk { id, track_key, ext, total_bytes, offset, data_b64 } => {
+                            if lt.downloading_key.as_deref() == Some(track_key.as_str())
+                                && let Ok(chunk) = super::listen_together::decode_b64(data_b64)
+                            {
+                                if *offset == lt.download_buf.len() as u64 {
+                                    lt.download_buf.extend_from_slice(&chunk);
+                                    lt.download_ext = ext.clone();
+                                    lt.download_total = *total_bytes;
+                                }
+                                let received = lt.download_buf.len() as u64;
+                                if received >= *total_bytes || chunk.is_empty() {
+                                    // Finished downloading track into ephemeral temp file.
+                                    let dir = std::env::temp_dir().join("neomodern_jam");
+                                    let _ = std::fs::create_dir_all(&dir);
+                                    let file_path = dir.join(format!(
+                                        "jam_{}.{}",
+                                        unix_now_ms(),
+                                        lt.download_ext
+                                    ));
+                                    if std::fs::write(&file_path, &lt.download_buf).is_ok() {
+                                        lt.temp_files.push(file_path.clone());
+                                        lt.loaded_track_key = lt.downloading_key.take();
+                                        lt.download_buf.clear();
+                                        if let Some(st) = lt.last_state.clone() {
+                                            load_guest_track(sh, file_path, &st, &mut lt);
+                                        }
+                                    }
+                                } else {
+                                    // Request next 32 KB chunk immediately.
+                                    let next_cmd = JamCmd::JamAudioChunk {
+                                        id: take_id(),
+                                        offset: received,
+                                        len: super::listen_together::MAX_AUDIO_CHUNK_BYTES as u32,
+                                    };
+                                    if let Err(e) = writer.send(&next_cmd.to_bytes()).await {
+                                        break End::Failed(e.to_string());
+                                    }
+                                }
+                            }
+                            Some(*id)
+                        }
                         JamMsg::JamState { id, state } => {
                             sh.emit("jam://state", state);
+                            if state.listen_together {
+                                lt.active = true;
+                                lt.last_state = Some(state.clone());
+                                // Burst 3 quick clock pings on initial Listen Together entry.
+                                if lt.initial_pings_sent < 3 {
+                                    lt.initial_pings_sent += 1;
+                                    let p = JamCmd::JamPing {
+                                        id: take_id(),
+                                        client_time_ms: unix_now_ms(),
+                                    };
+                                    let _ = writer.send(&p.to_bytes()).await;
+                                }
+                                if let Some(ref key) = state.track_key {
+                                    if lt.loaded_track_key.as_deref() == Some(key.as_str()) {
+                                        apply_listen_together_sync(sh, state, &mut lt);
+                                    } else if lt.downloading_key.as_deref() != Some(key.as_str()) {
+                                        // Local-first: check guest library before streaming chunks.
+                                        if let Some(local_path) = find_local_track_for_key(&sh.lib, key) {
+                                            lt.loaded_track_key = Some(key.clone());
+                                            lt.downloading_key = None;
+                                            lt.download_buf.clear();
+                                            load_guest_track(sh, local_path, state, &mut lt);
+                                        } else {
+                                            lt.downloading_key = Some(key.clone());
+                                            lt.download_buf.clear();
+                                            let req = JamCmd::JamAudioChunk {
+                                                id: take_id(),
+                                                offset: 0,
+                                                len: super::listen_together::MAX_AUDIO_CHUNK_BYTES as u32,
+                                            };
+                                            let _ = writer.send(&req.to_bytes()).await;
+                                        }
+                                    }
+                                }
+                            } else if lt.active {
+                                lt.cleanup(sh);
+                            }
                             *id
                         }
                         JamMsg::JamResults { id, .. } | JamMsg::JamDone { id, .. } => Some(*id),
@@ -501,8 +743,8 @@ async fn run_session(
                     }
                     continue;
                 }
-                Some(Err(e)) => return End::Failed(e),
-                None => return End::Failed("the connection closed".into()),
+                Some(Err(e)) => break End::Failed(e),
+                None => break End::Failed("the connection closed".into()),
             },
             c = ctl.recv() => match c {
                 Some(GuestCtl::Request { cmd, reply }) => {
@@ -511,13 +753,19 @@ async fn run_session(
                     pending.insert(id, reply);
                     cmd.with_id(id)
                 }
-                None => return End::Left,
+                None => break End::Left,
+            },
+            _ = clock_ping.tick(), if lt.active => JamCmd::JamPing {
+                id: take_id(),
+                client_time_ms: unix_now_ms(),
             },
             _ = ping.tick() => JamCmd::JamState { id: take_id() },
-            _ = stop.changed() => return End::Left,
+            _ = stop.changed() => break End::Left,
         };
         if let Err(e) = writer.send(&out.to_bytes()).await {
-            return End::Failed(e.to_string());
+            break End::Failed(e.to_string());
         }
-    }
+    };
+    lt.cleanup(sh);
+    end
 }

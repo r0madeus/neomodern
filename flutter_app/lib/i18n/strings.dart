@@ -782,6 +782,9 @@ class AppStrings {
     'Saved to library: {path}': 'Kütüphaneye kaydedildi: {path}',
     'Remove from cache': 'Önbellekten kaldır',
     'Unavailable': 'Kullanılamıyor',
+    'Listen Together (sync playback)': 'Birlikte Dinle (eşzamanlı çalma)',
+    'Play the same track in sync on every connected guest device over LAN':
+        'Yerel ağdaki tüm bağlı misafir cihazlarda aynı şarkıyı eşzamanlı çal',
   };
 }
 

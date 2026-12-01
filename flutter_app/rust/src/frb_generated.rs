@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -792371551;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 2093546234;
 
 // Section: executor
 
@@ -3762,6 +3762,43 @@ fn wire__crate__api__neomodern__party_set_enabled_impl(
                     (move || async move {
                         let output_ok =
                             crate::api::neomodern::party_set_enabled(api_enabled).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__neomodern__party_set_listen_together_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "party_set_listen_together",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_enabled = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, String>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::neomodern::party_set_listen_together(api_enabled).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -8556,6 +8593,7 @@ impl SseDecode for crate::api::neomodern::UiPartyStatus {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_enabled = <bool>::sse_decode(deserializer);
         let mut var_running = <bool>::sse_decode(deserializer);
+        let mut var_listenTogether = <bool>::sse_decode(deserializer);
         let mut var_code = <Option<String>>::sse_decode(deserializer);
         let mut var_joinUri = <Option<String>>::sse_decode(deserializer);
         let mut var_qrMatrix = <Vec<bool>>::sse_decode(deserializer);
@@ -8567,6 +8605,7 @@ impl SseDecode for crate::api::neomodern::UiPartyStatus {
         return crate::api::neomodern::UiPartyStatus {
             enabled: var_enabled,
             running: var_running,
+            listen_together: var_listenTogether,
             code: var_code,
             join_uri: var_joinUri,
             qr_matrix: var_qrMatrix,
@@ -9654,295 +9693,301 @@ fn pde_ffi_dispatcher_primary_impl(
         106 => {
             wire__crate__api__neomodern__party_set_enabled_impl(port, ptr, rust_vec_len, data_len)
         }
-        107 => wire__crate__api__neomodern__party_start_impl(port, ptr, rust_vec_len, data_len),
-        108 => wire__crate__api__neomodern__party_status_impl(port, ptr, rust_vec_len, data_len),
-        109 => wire__crate__api__neomodern__pinned_list_impl(port, ptr, rust_vec_len, data_len),
-        110 => wire__crate__api__neomodern__pinned_toggle_impl(port, ptr, rust_vec_len, data_len),
-        111 => wire__crate__api__neomodern__player_list_audio_devices_impl(
+        107 => wire__crate__api__neomodern__party_set_listen_together_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        112 => wire__crate__api__neomodern__player_move_queue_entry_impl(
+        108 => wire__crate__api__neomodern__party_start_impl(port, ptr, rust_vec_len, data_len),
+        109 => wire__crate__api__neomodern__party_status_impl(port, ptr, rust_vec_len, data_len),
+        110 => wire__crate__api__neomodern__pinned_list_impl(port, ptr, rust_vec_len, data_len),
+        111 => wire__crate__api__neomodern__pinned_toggle_impl(port, ptr, rust_vec_len, data_len),
+        112 => wire__crate__api__neomodern__player_list_audio_devices_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        113 => wire__crate__api__neomodern__player_next_impl(port, ptr, rust_vec_len, data_len),
-        114 => {
+        113 => wire__crate__api__neomodern__player_move_queue_entry_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        114 => wire__crate__api__neomodern__player_next_impl(port, ptr, rust_vec_len, data_len),
+        115 => {
             wire__crate__api__neomodern__player_play_index_impl(port, ptr, rust_vec_len, data_len)
         }
-        115 => {
+        116 => {
             wire__crate__api__neomodern__player_play_tracks_impl(port, ptr, rust_vec_len, data_len)
         }
-        116 => wire__crate__api__neomodern__player_previous_impl(port, ptr, rust_vec_len, data_len),
-        117 => wire__crate__api__neomodern__player_seek_impl(port, ptr, rust_vec_len, data_len),
-        118 => wire__crate__api__neomodern__player_set_audio_device_impl(
+        117 => wire__crate__api__neomodern__player_previous_impl(port, ptr, rust_vec_len, data_len),
+        118 => wire__crate__api__neomodern__player_seek_impl(port, ptr, rust_vec_len, data_len),
+        119 => wire__crate__api__neomodern__player_set_audio_device_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        119 => wire__crate__api__neomodern__player_set_crossfade_impl(
+        120 => wire__crate__api__neomodern__player_set_crossfade_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        120 => wire__crate__api__neomodern__player_set_equalizer_impl(
+        121 => wire__crate__api__neomodern__player_set_equalizer_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        121 => {
+        122 => {
             wire__crate__api__neomodern__player_set_gapless_impl(port, ptr, rust_vec_len, data_len)
         }
-        122 => wire__crate__api__neomodern__player_set_playback_speed_impl(
+        123 => wire__crate__api__neomodern__player_set_playback_speed_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        123 => {
+        124 => {
             wire__crate__api__neomodern__player_set_repeat_impl(port, ptr, rust_vec_len, data_len)
         }
-        124 => wire__crate__api__neomodern__player_set_replaygain_impl(
+        125 => wire__crate__api__neomodern__player_set_replaygain_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        125 => {
+        126 => {
             wire__crate__api__neomodern__player_set_shuffle_impl(port, ptr, rust_vec_len, data_len)
         }
-        126 => wire__crate__api__neomodern__player_set_sleep_timer_impl(
+        127 => wire__crate__api__neomodern__player_set_sleep_timer_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        127 => {
+        128 => {
             wire__crate__api__neomodern__player_set_volume_impl(port, ptr, rust_vec_len, data_len)
         }
-        128 => wire__crate__api__neomodern__player_set_wasapi_exclusive_impl(
+        129 => wire__crate__api__neomodern__player_set_wasapi_exclusive_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        129 => wire__crate__api__neomodern__player_snapshot_impl(port, ptr, rust_vec_len, data_len),
-        130 => {
+        130 => wire__crate__api__neomodern__player_snapshot_impl(port, ptr, rust_vec_len, data_len),
+        131 => {
             wire__crate__api__neomodern__player_toggle_pause_impl(port, ptr, rust_vec_len, data_len)
         }
-        131 => wire__crate__api__neomodern__playlists_add_tracks_impl(
+        132 => wire__crate__api__neomodern__playlists_add_tracks_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        132 => wire__crate__api__neomodern__playlists_commit_import_impl(
+        133 => wire__crate__api__neomodern__playlists_commit_import_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        133 => {
+        134 => {
             wire__crate__api__neomodern__playlists_create_impl(port, ptr, rust_vec_len, data_len)
         }
-        134 => {
+        135 => {
             wire__crate__api__neomodern__playlists_delete_impl(port, ptr, rust_vec_len, data_len)
         }
-        135 => wire__crate__api__neomodern__playlists_export_m3u_impl(
+        136 => wire__crate__api__neomodern__playlists_export_m3u_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        136 => wire__crate__api__neomodern__playlists_import_m3u_impl(
+        137 => wire__crate__api__neomodern__playlists_import_m3u_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        137 => wire__crate__api__neomodern__playlists_list_impl(port, ptr, rust_vec_len, data_len),
-        138 => wire__crate__api__neomodern__playlists_move_track_impl(
+        138 => wire__crate__api__neomodern__playlists_list_impl(port, ptr, rust_vec_len, data_len),
+        139 => wire__crate__api__neomodern__playlists_move_track_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        139 => wire__crate__api__neomodern__playlists_play_impl(port, ptr, rust_vec_len, data_len),
-        140 => wire__crate__api__neomodern__playlists_play_shuffled_impl(
+        140 => wire__crate__api__neomodern__playlists_play_impl(port, ptr, rust_vec_len, data_len),
+        141 => wire__crate__api__neomodern__playlists_play_shuffled_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        141 => wire__crate__api__neomodern__playlists_preview_import_file_impl(
+        142 => wire__crate__api__neomodern__playlists_preview_import_file_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        142 => wire__crate__api__neomodern__playlists_preview_import_text_impl(
+        143 => wire__crate__api__neomodern__playlists_preview_import_text_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        143 => wire__crate__api__neomodern__playlists_remove_track_impl(
+        144 => wire__crate__api__neomodern__playlists_remove_track_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        144 => {
+        145 => {
             wire__crate__api__neomodern__playlists_rename_impl(port, ptr, rust_vec_len, data_len)
         }
-        145 => {
+        146 => {
             wire__crate__api__neomodern__playlists_set_cover_impl(port, ptr, rust_vec_len, data_len)
         }
-        146 => {
+        147 => {
             wire__crate__api__neomodern__playlists_tracks_impl(port, ptr, rust_vec_len, data_len)
         }
-        147 => wire__crate__api__neomodern__profile_create_impl(port, ptr, rust_vec_len, data_len),
-        148 => wire__crate__api__neomodern__profile_delete_impl(port, ptr, rust_vec_len, data_len),
-        149 => wire__crate__api__neomodern__profile_rename_impl(port, ptr, rust_vec_len, data_len),
-        150 => wire__crate__api__neomodern__profile_set_pin_impl(port, ptr, rust_vec_len, data_len),
-        151 => wire__crate__api__neomodern__profile_switch_impl(port, ptr, rust_vec_len, data_len),
-        152 => wire__crate__api__neomodern__profile_unlock_impl(port, ptr, rust_vec_len, data_len),
-        153 => wire__crate__api__neomodern__profiles_list_impl(port, ptr, rust_vec_len, data_len),
-        154 => {
+        148 => wire__crate__api__neomodern__profile_create_impl(port, ptr, rust_vec_len, data_len),
+        149 => wire__crate__api__neomodern__profile_delete_impl(port, ptr, rust_vec_len, data_len),
+        150 => wire__crate__api__neomodern__profile_rename_impl(port, ptr, rust_vec_len, data_len),
+        151 => wire__crate__api__neomodern__profile_set_pin_impl(port, ptr, rust_vec_len, data_len),
+        152 => wire__crate__api__neomodern__profile_switch_impl(port, ptr, rust_vec_len, data_len),
+        153 => wire__crate__api__neomodern__profile_unlock_impl(port, ptr, rust_vec_len, data_len),
+        154 => wire__crate__api__neomodern__profiles_list_impl(port, ptr, rust_vec_len, data_len),
+        155 => {
             wire__crate__api__neomodern__queue_clear_queued_impl(port, ptr, rust_vec_len, data_len)
         }
-        155 => wire__crate__api__neomodern__queue_enqueue_impl(port, ptr, rust_vec_len, data_len),
-        156 => {
+        156 => wire__crate__api__neomodern__queue_enqueue_impl(port, ptr, rust_vec_len, data_len),
+        157 => {
             wire__crate__api__neomodern__queue_enqueue_many_impl(port, ptr, rust_vec_len, data_len)
         }
-        157 => {
+        158 => {
             wire__crate__api__neomodern__queue_insert_next_impl(port, ptr, rust_vec_len, data_len)
         }
-        158 => wire__crate__api__neomodern__queue_move_impl(port, ptr, rust_vec_len, data_len),
-        159 => wire__crate__api__neomodern__queue_page_impl(port, ptr, rust_vec_len, data_len),
-        160 => wire__crate__api__neomodern__queue_remove_impl(port, ptr, rust_vec_len, data_len),
-        161 => wire__crate__api__neomodern__settings_get_offline_impl(
+        159 => wire__crate__api__neomodern__queue_move_impl(port, ptr, rust_vec_len, data_len),
+        160 => wire__crate__api__neomodern__queue_page_impl(port, ptr, rust_vec_len, data_len),
+        161 => wire__crate__api__neomodern__queue_remove_impl(port, ptr, rust_vec_len, data_len),
+        162 => wire__crate__api__neomodern__settings_get_offline_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        162 => wire__crate__api__neomodern__settings_set_offline_impl(
+        163 => wire__crate__api__neomodern__settings_set_offline_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        163 => {
+        164 => {
             wire__crate__api__neomodern__source_provider_add_impl(port, ptr, rust_vec_len, data_len)
         }
-        164 => wire__crate__api__neomodern__source_provider_play_impl(
+        165 => wire__crate__api__neomodern__source_provider_play_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        165 => wire__crate__api__neomodern__source_provider_remove_impl(
+        166 => wire__crate__api__neomodern__source_provider_remove_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        166 => wire__crate__api__neomodern__source_provider_search_impl(
+        167 => wire__crate__api__neomodern__source_provider_search_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        167 => wire__crate__api__neomodern__source_provider_toggle_impl(
+        168 => wire__crate__api__neomodern__source_provider_toggle_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        168 => wire__crate__api__neomodern__source_providers_list_impl(
+        169 => wire__crate__api__neomodern__source_providers_list_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        169 => {
+        170 => {
             wire__crate__api__neomodern__stream_cache_clear_impl(port, ptr, rust_vec_len, data_len)
         }
-        170 => {
+        171 => {
             wire__crate__api__neomodern__stream_cache_play_impl(port, ptr, rust_vec_len, data_len)
         }
-        171 => {
+        172 => {
             wire__crate__api__neomodern__stream_cache_remove_impl(port, ptr, rust_vec_len, data_len)
         }
-        172 => wire__crate__api__neomodern__stream_cache_save_to_library_impl(
+        173 => wire__crate__api__neomodern__stream_cache_save_to_library_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        173 => wire__crate__api__neomodern__stream_cache_set_settings_impl(
+        174 => wire__crate__api__neomodern__stream_cache_set_settings_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        174 => {
+        175 => {
             wire__crate__api__neomodern__stream_cache_status_impl(port, ptr, rust_vec_len, data_len)
         }
-        175 => wire__crate__api__neomodern__subscribe_android_audio_cmds_impl(
+        176 => wire__crate__api__neomodern__subscribe_android_audio_cmds_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        176 => {
+        177 => {
             wire__crate__api__neomodern__subscribe_events_impl(port, ptr, rust_vec_len, data_len)
         }
-        177 => {
+        178 => {
             wire__crate__api__neomodern__sync_connect_pair_impl(port, ptr, rust_vec_len, data_len)
         }
-        178 => wire__crate__api__neomodern__sync_connect_pair_link_impl(
+        179 => wire__crate__api__neomodern__sync_connect_pair_link_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        179 => wire__crate__api__neomodern__sync_now_impl(port, ptr, rust_vec_len, data_len),
-        180 => wire__crate__api__neomodern__sync_pair_close_impl(port, ptr, rust_vec_len, data_len),
-        181 => wire__crate__api__neomodern__sync_pair_open_impl(port, ptr, rust_vec_len, data_len),
-        182 => {
+        180 => wire__crate__api__neomodern__sync_now_impl(port, ptr, rust_vec_len, data_len),
+        181 => wire__crate__api__neomodern__sync_pair_close_impl(port, ptr, rust_vec_len, data_len),
+        182 => wire__crate__api__neomodern__sync_pair_open_impl(port, ptr, rust_vec_len, data_len),
+        183 => {
             wire__crate__api__neomodern__sync_remove_peer_impl(port, ptr, rust_vec_len, data_len)
         }
-        183 => wire__crate__api__neomodern__sync_set_allow_phone_connections_impl(
+        184 => wire__crate__api__neomodern__sync_set_allow_phone_connections_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        184 => wire__crate__api__neomodern__sync_set_device_name_impl(
+        185 => wire__crate__api__neomodern__sync_set_device_name_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        185 => wire__crate__api__neomodern__sync_status_impl(port, ptr, rust_vec_len, data_len),
-        186 => wire__crate__api__neomodern__track_tags_read_impl(port, ptr, rust_vec_len, data_len),
-        187 => {
+        186 => wire__crate__api__neomodern__sync_status_impl(port, ptr, rust_vec_len, data_len),
+        187 => wire__crate__api__neomodern__track_tags_read_impl(port, ptr, rust_vec_len, data_len),
+        188 => {
             wire__crate__api__neomodern__track_tags_write_impl(port, ptr, rust_vec_len, data_len)
         }
-        188 => {
+        189 => {
             wire__crate__api__neomodern__ui_prefs_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        189 => wire__crate__api__neomodern__ui_prefs_get_impl(port, ptr, rust_vec_len, data_len),
-        190 => wire__crate__api__neomodern__ui_prefs_save_impl(port, ptr, rust_vec_len, data_len),
+        190 => wire__crate__api__neomodern__ui_prefs_get_impl(port, ptr, rust_vec_len, data_len),
+        191 => wire__crate__api__neomodern__ui_prefs_save_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -11215,6 +11260,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::neomodern::UiPartyStatus {
         [
             self.enabled.into_into_dart().into_dart(),
             self.running.into_into_dart().into_dart(),
+            self.listen_together.into_into_dart().into_dart(),
             self.code.into_into_dart().into_dart(),
             self.join_uri.into_into_dart().into_dart(),
             self.qr_matrix.into_into_dart().into_dart(),
@@ -13287,6 +13333,7 @@ impl SseEncode for crate::api::neomodern::UiPartyStatus {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.enabled, serializer);
         <bool>::sse_encode(self.running, serializer);
+        <bool>::sse_encode(self.listen_together, serializer);
         <Option<String>>::sse_encode(self.code, serializer);
         <Option<String>>::sse_encode(self.join_uri, serializer);
         <Vec<bool>>::sse_encode(self.qr_matrix, serializer);

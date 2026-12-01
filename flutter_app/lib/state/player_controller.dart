@@ -11,6 +11,7 @@ import 'package:neomodern/platform/update_installer.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart' as rust_api;
 import 'package:neomodern/state/system_tools.dart';
+import 'package:neomodern/ui/mobile/cover_tint.dart';
 import 'package:path_provider/path_provider.dart';
 
 class PlayerController extends ChangeNotifier {
@@ -150,6 +151,26 @@ class PlayerController extends ChangeNotifier {
   );
   final Map<String, Color?> _coverColorCache = {};
   final Set<String> _coverColorLoading = {};
+  int _artworkRevision = 0;
+
+  /// Monotonically incremented whenever covers, artist portraits, or library
+  /// metadata change so views like Recap reload fresh artwork immediately.
+  int get artworkRevision => _artworkRevision;
+
+  void _evictArtworkCaches() {
+    _artworkRevision++;
+    _coverColorCache.clear();
+    _coverColorLoading.clear();
+    _trackCoverCache.clear();
+    _trackCoverLoading.clear();
+    MobileCoverCache.clear();
+    try {
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
+    } catch (_) {
+      // PaintingBinding may be uninitialized in headless unit tests.
+    }
+  }
   final Map<String, String?> _trackCoverCache = {};
   final Set<String> _trackCoverLoading = {};
   UiTrackRow? _currentTrackRow;
@@ -479,10 +500,7 @@ class PlayerController extends ChangeNotifier {
       _folders = await libraryFolders();
       _missingFolders = await rust_api.libraryMissingFolders();
       _isScanning = await libraryIsScanning();
-      _coverColorCache.clear();
-      _coverColorLoading.clear();
-      _trackCoverCache.clear();
-      _trackCoverLoading.clear();
+      _evictArtworkCaches();
       _currentTrackRow = null;
       _currentTrackRowPath = null;
       await Future.wait([
@@ -2719,7 +2737,14 @@ class PlayerController extends ChangeNotifier {
   Future<UiArtistDetail?> enrichArtist(String name) async {
     if (!_initialized) return null;
     try {
-      return await artistEnrich(name: name);
+      final res = await artistEnrich(name: name);
+      if (res != null) {
+        _evictArtworkCaches();
+        unawaited(_refreshArtists());
+        unawaited(_refreshHome());
+        notifyListeners();
+      }
+      return res;
     } catch (e) {
       _lastError = e.toString();
       notifyListeners();

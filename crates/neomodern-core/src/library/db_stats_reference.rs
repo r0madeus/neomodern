@@ -51,20 +51,28 @@ fn query_top_tracks_ref(
          LIMIT ?3"
     );
     let mut st = conn.prepare(&sql)?;
-    let rows = st.query_map(rusqlite::params![from, to, limit as i64], |r| {
-        Ok(TopTrackStat {
-            track_id: r.get(0)?,
-            path: r.get(1)?,
-            title: r.get(2)?,
-            artist: r.get(3)?,
-            album: r.get(4)?,
-            cover: r.get(5)?,
-            play_count: u64_col(r, 6)?,
-            listened_ms: u64_col(r, 7)?,
-            skip_count: u64_col(r, 8)?,
-        })
-    })?;
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
+    let rows = st
+        .query_map(rusqlite::params![from, to, limit as i64], |r| {
+            Ok(TopTrackStat {
+                track_id: r.get(0)?,
+                path: r.get(1)?,
+                title: r.get(2)?,
+                artist: r.get(3)?,
+                album: r.get(4)?,
+                cover: r.get(5)?,
+                play_count: u64_col(r, 6)?,
+                listened_ms: u64_col(r, 7)?,
+                skip_count: u64_col(r, 8)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut out = Vec::with_capacity(rows.len());
+    for mut row in rows {
+        row.cover =
+            super::resolve_track_cover(conn, &row.path, &row.artist, &row.title, row.cover)?;
+        out.push(row);
+    }
+    Ok(out)
 }
 
 fn streak_stats_ref(
@@ -181,7 +189,7 @@ pub fn listening_stats_ref(
          LIMIT ?3"
     );
     let mut artist_st = conn.prepare(&artist_sql)?;
-    let top_artists_by_time = artist_st
+    let artist_rows = artist_st
         .query_map(rusqlite::params![from, to, limit as i64], |r| {
             Ok(TopArtistStat {
                 artist: r.get(0)?,
@@ -193,6 +201,11 @@ pub fn listening_stats_ref(
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut top_artists_by_time = Vec::with_capacity(artist_rows.len());
+    for mut a in artist_rows {
+        a.cover = super::resolve_artist_artwork(conn, &a.artist, a.cover)?;
+        top_artists_by_time.push(a);
+    }
 
     let album_sql = format!(
         "SELECT MAX(e.album), MAX(e.artist), MAX(t.album_id), MAX(a.cover),
@@ -207,7 +220,7 @@ pub fn listening_stats_ref(
          LIMIT ?3"
     );
     let mut album_st = conn.prepare(&album_sql)?;
-    let top_albums_by_time = album_st
+    let album_rows = album_st
         .query_map(rusqlite::params![from, to, limit as i64], |r| {
             Ok(TopAlbumStat {
                 album: r.get(0)?,
@@ -219,6 +232,11 @@ pub fn listening_stats_ref(
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut top_albums_by_time = Vec::with_capacity(album_rows.len());
+    for mut al in album_rows {
+        al.cover = super::resolve_album_cover(conn, &al.album, al.cover)?;
+        top_albums_by_time.push(al);
+    }
 
     let genre_sql = format!(
         "SELECT MAX(e.genre), SUM({PLAY_EXPR}) AS plays, SUM(e.listened_ms) AS total_ms

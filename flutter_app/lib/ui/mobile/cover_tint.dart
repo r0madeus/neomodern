@@ -74,7 +74,6 @@ class MobileCoverCache {
     });
   }
 
-  @visibleForTesting
   static void clear() {
     _colorCache.clear();
     _pendingColors.clear();

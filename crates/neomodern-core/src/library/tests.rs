@@ -2653,6 +2653,59 @@ fn listening_stats_are_reused_until_the_history_changes() {
 }
 
 #[test]
+fn listening_stats_resolves_fresh_artist_portrait_and_track_covers() {
+    let e = env();
+    scanned_tracks(&e, &["Hypnotize"]);
+    let track = e
+        .lib
+        .tracks_page(0, 10, SortOrder::Title)
+        .unwrap()
+        .remove(0);
+    let album_id = track.album_id.expect("scanned track has album_id");
+    e.lib
+        .set_album_cover(album_id, "/cache/hypnotize_cover.jpg")
+        .unwrap();
+
+    // Simulate a listen event recorded with a non-matching path (e.g. online
+    // stream or pre-rescan event where track_id is NULL) — Recap should still
+    // resolve the live album cover by (artist, title).
+    e.lib
+        .record_listen_event(super::NewListenEvent {
+            path: "https://stream.example/hypnotize".into(),
+            title: track.title.clone(),
+            artist: track.artist.clone(),
+            duration_ms: Some(180_000),
+            started_at: 1_700_000_000,
+            ended_at: 1_700_000_180,
+            listened_ms: 180_000,
+            completed: true,
+            skipped: false,
+        })
+        .unwrap();
+
+    let before = e.lib.listening_stats(None, None).unwrap();
+    assert_eq!(
+        before.top_tracks_by_time[0].cover.as_deref(),
+        Some("/cache/hypnotize_cover.jpg")
+    );
+    assert_eq!(
+        before.top_artists_by_time[0].cover.as_deref(),
+        Some("/cache/hypnotize_cover.jpg")
+    );
+
+    // Updating the artist portrait via save_artist_meta must invalidate the
+    // stats cache and replace the album cover fallback in Top Artists.
+    e.lib
+        .save_artist_meta(&track.artist, Some("/cache/soad_portrait.jpg"), None)
+        .unwrap();
+    let after = e.lib.listening_stats(None, None).unwrap();
+    assert_eq!(
+        after.top_artists_by_time[0].cover.as_deref(),
+        Some("/cache/soad_portrait.jpg")
+    );
+}
+
+#[test]
 fn daylist_and_hidden_duplicate_filtering() {
     let e = env();
     scanned_tracks(

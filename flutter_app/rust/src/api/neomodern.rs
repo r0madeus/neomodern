@@ -5459,9 +5459,12 @@ pub async fn online_play_tracks(
             let bg_title = first.title.clone();
             let bg_artist = first.artist.clone();
             tokio::spawn(async move {
-                let _ = cache
+                if let Err(e) = cache
                     .cache_url(&net, &bg_url, "online", &bg_id, &bg_title, &bg_artist)
-                    .await;
+                    .await
+                {
+                    log::warn!("online stream cache skipped ({bg_title}): {e}");
+                }
             });
         }
         online_queue_entry(first, stream_url)

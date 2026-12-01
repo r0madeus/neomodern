@@ -3328,6 +3328,65 @@ pub fn library_delete_duplicate_track(track_id: i64) -> Result<bool, String> {
         .map_err(|e| e.to_string())
 }
 
+#[derive(Debug, Clone)]
+pub struct UiTrashedTrackRow {
+    pub id: i64,
+    pub original_path: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub size: u64,
+    pub trashed_at: i64,
+}
+
+impl From<neomodern_core::library::TrashedTrackRow> for UiTrashedTrackRow {
+    fn from(r: neomodern_core::library::TrashedTrackRow) -> Self {
+        Self {
+            id: r.id,
+            original_path: r.original_path,
+            title: r.title,
+            artist: r.artist,
+            album: r.album,
+            size: r.size,
+            trashed_at: r.trashed_at,
+        }
+    }
+}
+
+pub fn library_trash_track(track_id: i64) -> Result<Option<UiTrashedTrackRow>, String> {
+    core()?
+        .library
+        .trash_track(track_id)
+        .map(|o| o.map(Into::into))
+        .map_err(|e| e.to_string())
+}
+
+pub fn library_list_trashed_tracks() -> Result<Vec<UiTrashedTrackRow>, String> {
+    core()?
+        .library
+        .list_trashed_tracks()
+        .map(|rows| rows.into_iter().map(Into::into).collect())
+        .map_err(|e| e.to_string())
+}
+
+pub fn library_restore_trashed_track(trash_id: i64) -> Result<bool, String> {
+    core()?
+        .library
+        .restore_trashed_track(trash_id)
+        .map_err(|e| e.to_string())
+}
+
+pub fn library_delete_trashed_track_permanently(trash_id: i64) -> Result<bool, String> {
+    core()?
+        .library
+        .delete_trashed_track_permanently(trash_id)
+        .map_err(|e| e.to_string())
+}
+
+pub fn library_empty_trash() -> Result<u64, String> {
+    core()?.library.empty_trash().map_err(|e| e.to_string())
+}
+
 pub fn playlists_play(id: i64, start_index: u32) -> Result<UiPlayerSnapshot, String> {
     let state = core()?;
     let tracks = state

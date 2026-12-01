@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 /// The newest schema this build knows; a newer database is refused.
-pub const SCHEMA_VERSION: i64 = 18;
+pub const SCHEMA_VERSION: i64 = 19;
 
 pub(super) const SCHEMA_V1: &str = "
 CREATE TABLE folders (
@@ -429,6 +429,28 @@ fn migrate_v18(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Schema v19: recoverable Trash bin for deleted audio tracks.
+fn migrate_v19(conn: &Connection) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS trashed_tracks (
+             id            INTEGER PRIMARY KEY,
+             folder_id     INTEGER NOT NULL,
+             original_path TEXT NOT NULL,
+             trashed_path  TEXT NOT NULL UNIQUE,
+             title         TEXT NOT NULL,
+             artist        TEXT NOT NULL,
+             album         TEXT NOT NULL,
+             size          INTEGER NOT NULL DEFAULT 0,
+             trashed_at    INTEGER NOT NULL
+         );
+         CREATE INDEX IF NOT EXISTS trashed_tracks_at ON trashed_tracks(trashed_at DESC);",
+    )?;
+    tx.pragma_update(None, "user_version", 19)?;
+    tx.commit()?;
+    Ok(())
+}
+
 /// Schema v16: an optional PIN per profile (K25), stored salted and hashed
 /// (see `library::profiles`). Repeating it is harmless.
 fn migrate_v16(conn: &Connection) -> Result<()> {
@@ -623,6 +645,9 @@ pub fn init_with_first_profile(conn: &Connection, first_profile_name: &str) -> R
     }
     if version < 18 {
         migrate_v18(conn)?;
+    }
+    if version < 19 {
+        migrate_v19(conn)?;
     }
     // Indexes of the profile-scoped queries lead with `profile_id`.
     conn.execute_batch(
@@ -4490,6 +4515,149 @@ pub fn browse_folder(conn: &Connection, folder_path: Option<&str>) -> Result<Fol
         folders,
         tracks,
     })
+}
+
+#[derive(Debug, Clone, serde::Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TrashedTrackRow {
+    pub id: i64,
+    pub folder_id: i64,
+    pub original_path: String,
+    pub trashed_path: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub size: u64,
+    pub trashed_at: i64,
+}
+
+#[derive(Debug, Clone)]
+pub struct TrackTrashMeta {
+    pub folder_id: i64,
+    pub path: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub size: u64,
+}
+
+pub fn track_meta_for_trash(conn: &Connection, track_id: i64) -> Result<Option<TrackTrashMeta>> {
+    conn.query_row(
+        "SELECT t.folder_id, t.path, t.title, t.artist, COALESCE(a.title, ''), t.size
+         FROM tracks t
+         LEFT JOIN albums a ON a.id = t.album_id
+         WHERE t.id = ?1",
+        rusqlite::params![track_id],
+        |r| {
+            Ok(TrackTrashMeta {
+                folder_id: r.get(0)?,
+                path: r.get(1)?,
+                title: r.get(2)?,
+                artist: r.get(3)?,
+                album: r.get(4)?,
+                size: u64::try_from(r.get::<_, i64>(5)?).unwrap_or(0),
+            })
+        },
+    )
+    .optional()
+    .map_err(Into::into)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn insert_trashed_track(
+    conn: &Connection,
+    folder_id: i64,
+    original_path: &str,
+    trashed_path: &str,
+    title: &str,
+    artist: &str,
+    album: &str,
+    size: u64,
+    trashed_at: i64,
+) -> Result<TrashedTrackRow> {
+    conn.execute(
+        "INSERT INTO trashed_tracks
+         (folder_id, original_path, trashed_path, title, artist, album, size, trashed_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        rusqlite::params![
+            folder_id,
+            original_path,
+            trashed_path,
+            title,
+            artist,
+            album,
+            i64::try_from(size).unwrap_or(0),
+            trashed_at,
+        ],
+    )?;
+    let id = conn.last_insert_rowid();
+    Ok(TrashedTrackRow {
+        id,
+        folder_id,
+        original_path: original_path.to_owned(),
+        trashed_path: trashed_path.to_owned(),
+        title: title.to_owned(),
+        artist: artist.to_owned(),
+        album: album.to_owned(),
+        size,
+        trashed_at,
+    })
+}
+
+pub fn list_trashed_tracks(conn: &Connection) -> Result<Vec<TrashedTrackRow>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, folder_id, original_path, trashed_path, title, artist, album, size, trashed_at
+         FROM trashed_tracks
+         ORDER BY trashed_at DESC, id DESC",
+    )?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(TrashedTrackRow {
+                id: r.get(0)?,
+                folder_id: r.get(1)?,
+                original_path: r.get(2)?,
+                trashed_path: r.get(3)?,
+                title: r.get(4)?,
+                artist: r.get(5)?,
+                album: r.get(6)?,
+                size: u64::try_from(r.get::<_, i64>(7)?).unwrap_or(0),
+                trashed_at: r.get(8)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
+pub fn get_trashed_track(conn: &Connection, trash_id: i64) -> Result<Option<TrashedTrackRow>> {
+    conn.query_row(
+        "SELECT id, folder_id, original_path, trashed_path, title, artist, album, size, trashed_at
+         FROM trashed_tracks
+         WHERE id = ?1",
+        rusqlite::params![trash_id],
+        |r| {
+            Ok(TrashedTrackRow {
+                id: r.get(0)?,
+                folder_id: r.get(1)?,
+                original_path: r.get(2)?,
+                trashed_path: r.get(3)?,
+                title: r.get(4)?,
+                artist: r.get(5)?,
+                album: r.get(6)?,
+                size: u64::try_from(r.get::<_, i64>(7)?).unwrap_or(0),
+                trashed_at: r.get(8)?,
+            })
+        },
+    )
+    .optional()
+    .map_err(Into::into)
+}
+
+pub fn delete_trashed_track_row(conn: &Connection, trash_id: i64) -> Result<()> {
+    conn.execute(
+        "DELETE FROM trashed_tracks WHERE id = ?1",
+        rusqlite::params![trash_id],
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]

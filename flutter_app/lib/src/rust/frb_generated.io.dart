@@ -110,6 +110,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiTrackTags dco_decode_box_autoadd_ui_track_tags(dynamic raw);
 
   @protected
+  UiTrashedTrackRow dco_decode_box_autoadd_ui_trashed_track_row(dynamic raw);
+
+  @protected
   double dco_decode_f_64(dynamic raw);
 
   @protected
@@ -270,6 +273,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiTrackRow> dco_decode_list_ui_track_row(dynamic raw);
 
   @protected
+  List<UiTrashedTrackRow> dco_decode_list_ui_trashed_track_row(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
@@ -328,6 +334,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiTrackInfo? dco_decode_opt_box_autoadd_ui_track_info(dynamic raw);
+
+  @protected
+  UiTrashedTrackRow? dco_decode_opt_box_autoadd_ui_trashed_track_row(
+    dynamic raw,
+  );
 
   @protected
   int dco_decode_u_16(dynamic raw);
@@ -603,6 +614,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiTrackTags dco_decode_ui_track_tags(dynamic raw);
 
   @protected
+  UiTrashedTrackRow dco_decode_ui_trashed_track_row(dynamic raw);
+
+  @protected
   UiUpdateDownload dco_decode_ui_update_download(dynamic raw);
 
   @protected
@@ -723,6 +737,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiTrackTags sse_decode_box_autoadd_ui_track_tags(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiTrashedTrackRow sse_decode_box_autoadd_ui_trashed_track_row(
     SseDeserializer deserializer,
   );
 
@@ -953,6 +972,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiTrackRow> sse_decode_list_ui_track_row(SseDeserializer deserializer);
 
   @protected
+  List<UiTrashedTrackRow> sse_decode_list_ui_trashed_track_row(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
@@ -1021,6 +1045,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiTrackInfo? sse_decode_opt_box_autoadd_ui_track_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiTrashedTrackRow? sse_decode_opt_box_autoadd_ui_trashed_track_row(
     SseDeserializer deserializer,
   );
 
@@ -1360,6 +1389,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiTrackTags sse_decode_ui_track_tags(SseDeserializer deserializer);
 
   @protected
+  UiTrashedTrackRow sse_decode_ui_trashed_track_row(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UiUpdateDownload sse_decode_ui_update_download(SseDeserializer deserializer);
 
   @protected
@@ -1503,6 +1537,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_ui_track_tags(
     UiTrackTags self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ui_trashed_track_row(
+    UiTrashedTrackRow self,
     SseSerializer serializer,
   );
 
@@ -1804,6 +1844,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_ui_trashed_track_row(
+    List<UiTrashedTrackRow> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
@@ -1884,6 +1930,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_ui_track_info(
     UiTrackInfo? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_ui_trashed_track_row(
+    UiTrashedTrackRow? self,
     SseSerializer serializer,
   );
 
@@ -2327,6 +2379,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ui_track_tags(UiTrackTags self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_trashed_track_row(
+    UiTrashedTrackRow self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_ui_update_download(

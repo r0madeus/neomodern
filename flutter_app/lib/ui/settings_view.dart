@@ -16,6 +16,7 @@ import 'package:neomodern/ui/move_folder_dialog.dart';
 import 'package:neomodern/ui/playlist_import_dialog.dart';
 import 'package:neomodern/ui/problem_report_dialog.dart';
 import 'package:neomodern/ui/quality_duplicates_view.dart';
+import 'package:neomodern/ui/trash_dialog.dart';
 import 'package:neomodern/ui/stream_cache_view.dart';
 import 'package:neomodern/ui/sync_settings_section.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
@@ -654,6 +655,25 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
                 icon: const Icon(AppIcons.albums, size: 16),
                 label: Text(t('Inspect')),
+              ),
+            ),
+            const Divider(height: 1, color: AppTheme.zinc800),
+            _SettingRow(
+              title: t('Trash'),
+              subtitle: t(
+                'Restore deleted tracks or permanently remove them from disk',
+              ),
+              trailing: OutlinedButton.icon(
+                onPressed: () => showTrashDialog(
+                  context: context,
+                  controller: ctrl,
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.zinc100,
+                  side: const BorderSide(color: AppTheme.zinc800),
+                ),
+                icon: const Icon(AppIcons.delete, size: 16),
+                label: Text(t('Open')),
               ),
             ),
             const Divider(height: 1, color: AppTheme.zinc800),

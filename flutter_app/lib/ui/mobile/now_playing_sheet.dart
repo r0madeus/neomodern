@@ -14,6 +14,7 @@ import 'package:neomodern/ui/tinted_backdrop.dart';
 import 'package:neomodern/ui/widgets/lyrics_timing_control.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/open_audio_files.dart';
+import 'package:neomodern/ui/widgets/swipe_track_action.dart';
 
 int _findActiveLineIndex(List<UiSyncedLine> lines, double posSeconds) {
   final posMs = (posSeconds * 1000).round();
@@ -2406,8 +2407,14 @@ class _QueueSheetState extends State<QueueSheet> {
                             return ReorderableDelayedDragStartListener(
                               key: ValueKey('mobile-queue-${item.id}-$queueIndex'),
                               index: idx,
-                              child: InkWell(
-                                onTap: () => ctrl.playIndex(queueIndex),
+                              child: SwipeToRemoveTile(
+                                dismissKey: ValueKey(
+                                  'mobile-queue-dismiss-${item.id}-$queueIndex',
+                                ),
+                                onRemove: () =>
+                                    ctrl.removeFromQueue(queueIndex),
+                                child: InkWell(
+                                  onTap: () => ctrl.playIndex(queueIndex),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 16,
@@ -2502,7 +2509,8 @@ class _QueueSheetState extends State<QueueSheet> {
                                           onPressed: () =>
                                               ctrl.removeFromQueue(queueIndex),
                                         ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),

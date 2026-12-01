@@ -27,6 +27,7 @@ import 'package:neomodern/ui/widgets/error_toast.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/online_queue_menu.dart';
+import 'package:neomodern/ui/widgets/swipe_track_action.dart';
 import 'package:neomodern/ui/widgets/update_banner.dart';
 
 enum MobileNavTab {
@@ -2241,7 +2242,9 @@ class _SearchTabState extends State<_SearchTab> {
             )
           else
             for (final tr in _externalTracks)
-              ListTile(
+              SwipeToQueueTile(
+                onAddToQueue: () => ctrl.enqueueExternalTrack(tr),
+                child: ListTile(
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                 leading: Container(
@@ -2306,6 +2309,7 @@ class _SearchTabState extends State<_SearchTab> {
                         ],
                       ),
                 onTap: () => ctrl.playExternalTrack(tr),
+              ),
               ),
         ],
         if (hasOnlineSection) ...[
@@ -2458,7 +2462,9 @@ class _SearchTabState extends State<_SearchTab> {
                     final duration = track.durationSeconds != null
                         ? ' · ${formatDuration(track.durationSeconds)}'
                         : '';
-                    return ListTile(
+                    return SwipeToQueueTile(
+                      onAddToQueue: () => ctrl.enqueueOnlineTrack(track),
+                      child: ListTile(
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 2,
@@ -2521,6 +2527,7 @@ class _SearchTabState extends State<_SearchTab> {
                       onTap: () => unawaited(
                         ctrl.playOnlineTracks(_onlineTracks, startIndex: i),
                       ),
+                    ),
                     );
                   },
                 ),

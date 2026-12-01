@@ -11,6 +11,7 @@ import 'package:neomodern/ui/problem_report_dialog.dart';
 import 'package:neomodern/ui/remote_control_sheet.dart';
 import 'package:neomodern/ui/sync_settings_section.dart';
 import 'package:neomodern/ui/trash_dialog.dart';
+import 'package:neomodern/ui/wifi_transfer_sheet.dart';
 import 'package:neomodern/ui/widgets/open_audio_files.dart';
 
 Widget _wrap(Widget child) {
@@ -119,5 +120,21 @@ void main() {
     await tester.pump();
 
     expect(find.text('Trash'), findsOneWidget);
+    expect(find.text('Auto-empty Trash'), findsOneWidget);
+  });
+
+  testWidgets('WifiTransferSheet renders header and search bar cleanly', (
+    tester,
+  ) async {
+    final ctrl = PlayerController();
+    addTearDown(ctrl.dispose);
+
+    await tester.pumpWidget(
+      _wrap(WifiTransferSheet(controller: ctrl, peerName: 'Studio PC')),
+    );
+    await tester.pump();
+
+    expect(find.textContaining('Studio PC'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
   });
 }

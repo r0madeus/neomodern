@@ -24,5 +24,6 @@ mod jam_tests;
 #[cfg(test)]
 mod service_tests;
 
+pub use protocol::TransferTrackInfo;
 pub use remote::RemoteFeed;
 pub use service::{EventSink, SyncConfig, SyncService, default_device_name};

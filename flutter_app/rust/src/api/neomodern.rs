@@ -2074,6 +2074,7 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
             .map_err(|e| format!("failed to open library: {e}"))?
             .with_user_images_dir(data_path.join("images")),
         );
+        let _ = library.purge_expired_trash(session.trash_auto_purge_days());
 
         let wanted_profile = ProfileId(session.active_profile());
         if let Err(e) = library.set_active_profile(wanted_profile) {
@@ -4711,6 +4712,71 @@ pub fn app_set_close_to_tray(enabled: bool) -> Result<bool, String> {
     state.session.set_close_to_tray(enabled);
     state.session.save_now(&state.player.export_session());
     Ok(enabled)
+}
+
+pub fn app_get_trash_auto_purge_days() -> Result<u32, String> {
+    Ok(core()?.session.trash_auto_purge_days())
+}
+
+pub fn app_set_trash_auto_purge_days(days: u32) -> Result<u32, String> {
+    let state = core()?;
+    state.session.set_trash_auto_purge_days(days);
+    state.session.save_now(&state.player.export_session());
+    let _ = state.library.purge_expired_trash(days);
+    Ok(days)
+}
+
+#[derive(Debug, Clone)]
+pub struct UiTransferTrackInfo {
+    pub track_id: i64,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub file_name: String,
+    pub size: u64,
+    pub duration_ms: Option<u64>,
+}
+
+impl From<neomodern_core::sync::TransferTrackInfo> for UiTransferTrackInfo {
+    fn from(t: neomodern_core::sync::TransferTrackInfo) -> Self {
+        Self {
+            track_id: t.track_id,
+            title: t.title,
+            artist: t.artist,
+            album: t.album,
+            file_name: t.file_name,
+            size: t.size,
+            duration_ms: t.duration_ms,
+        }
+    }
+}
+
+pub async fn sync_transfer_search(
+    query: String,
+    limit: u32,
+) -> Result<Vec<UiTransferTrackInfo>, String> {
+    let state = core()?;
+    state
+        .sync
+        .transfer_search(query, limit)
+        .await
+        .map(|rows| rows.into_iter().map(Into::into).collect())
+}
+
+pub async fn sync_transfer_pull_track(track_id: i64) -> Result<String, String> {
+    let state = core()?;
+    let dest_dir = state
+        .session
+        .download_dir()
+        .or_else(|| {
+            state
+                .library
+                .folders()
+                .ok()
+                .and_then(|fs| fs.into_iter().next().map(|f| PathBuf::from(f.path)))
+        })
+        .unwrap_or_else(|| state.data_dir.join("transfers"));
+    state.sync.transfer_pull_track(track_id, dest_dir).await
 }
 
 // ---------------------------------------------------------------------

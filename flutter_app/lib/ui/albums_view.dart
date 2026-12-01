@@ -11,6 +11,7 @@ import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/metadata_match_dialog.dart';
 import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/widgets/collection_header.dart';
+import 'package:neomodern/ui/widgets/custom_cover_picker.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 import 'package:neomodern/ui/widgets/track_row.dart';
@@ -480,7 +481,20 @@ class _AlbumDetailView extends StatelessWidget {
                       controller: controller,
                       trackIds: detail.tracks.map((tr) => tr.id).toList(),
                     );
+                  } else if (value == 'set_cover') {
+                    final img = await pickLocalImageFile();
+                    if (img != null) {
+                      await controller.setAlbumCoverFile(album.id, img);
+                      onReloadAlbum();
+                    }
+                  } else if (value == 'clear_cover') {
+                    await controller.clearAlbumCover(album.id);
+                    onReloadAlbum();
                   } else if (value == 'match') {
+                    if (PlayerController.isCustomCoverPath(album.cover)) {
+                      final ok = await confirmOverwriteCustomCover(context);
+                      if (!ok || !context.mounted) return;
+                    }
                     final updated = await showMetadataMatchDialog(
                       context: context,
                       controller: controller,
@@ -506,6 +520,35 @@ class _AlbumDetailView extends StatelessWidget {
                       ],
                     ),
                   ),
+                  PopupMenuItem<String>(
+                    value: 'set_cover',
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.image_outlined,
+                          size: 17,
+                          color: AppTheme.zinc400,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(t('Set custom cover')),
+                      ],
+                    ),
+                  ),
+                  if (PlayerController.isCustomCoverPath(album.cover))
+                    PopupMenuItem<String>(
+                      value: 'clear_cover',
+                      child: Row(
+                        children: [
+                          const Icon(
+                            AppIcons.restore,
+                            size: 17,
+                            color: AppTheme.zinc400,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(t('Reset cover')),
+                        ],
+                      ),
+                    ),
                   PopupMenuItem<String>(
                     value: 'match',
                     child: Row(

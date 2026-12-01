@@ -396,6 +396,15 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
               ),
             ),
+            const Divider(height: 1, color: AppTheme.zinc800),
+            _SettingRow(
+              title: t('Show audio format badges'),
+              subtitle: t('Display small FLAC, OPUS, MP3 tags next to tracks'),
+              trailing: Switch(
+                value: ctrl.showFormatBadges,
+                onChanged: ctrl.setShowFormatBadges,
+              ),
+            ),
           ],
         ),
 
@@ -483,6 +492,17 @@ class _SettingsViewState extends State<SettingsView> {
             ],
           ),
           children: [
+            _SettingRow(
+              title: t('Scan library on startup'),
+              subtitle: t(
+                'Automatically check watched folders for new tracks when opening NeoModern',
+              ),
+              trailing: Switch(
+                value: ctrl.scanOnStartup,
+                onChanged: ctrl.setScanOnStartup,
+              ),
+            ),
+            const Divider(height: 1, color: AppTheme.zinc800),
             if (missingFolders.isNotEmpty)
               _MissingFoldersBanner(
                 folders: missingFolders,

@@ -365,6 +365,40 @@ Future<UiPlayerSnapshot> libraryPlayArtistFrom({
 Future<UiArtistDetail?> artistEnrich({required String name}) =>
     RustLib.instance.api.crateApiNeomodernArtistEnrich(name: name);
 
+Future<UiPlayerSnapshot> playerMoveQueueEntry({
+  required int from,
+  required int to,
+}) => RustLib.instance.api.crateApiNeomodernPlayerMoveQueueEntry(
+  from: from,
+  to: to,
+);
+
+Future<UiAlbumRow> librarySetAlbumCoverFile({
+  required PlatformInt64 albumId,
+  required String imagePath,
+}) => RustLib.instance.api.crateApiNeomodernLibrarySetAlbumCoverFile(
+  albumId: albumId,
+  imagePath: imagePath,
+);
+
+Future<UiAlbumRow> libraryClearAlbumCover({required PlatformInt64 albumId}) =>
+    RustLib.instance.api.crateApiNeomodernLibraryClearAlbumCover(
+      albumId: albumId,
+    );
+
+Future<String> librarySetArtistImageFile({
+  required String artistName,
+  required String imagePath,
+}) => RustLib.instance.api.crateApiNeomodernLibrarySetArtistImageFile(
+  artistName: artistName,
+  imagePath: imagePath,
+);
+
+Future<void> libraryClearArtistImage({required String artistName}) => RustLib
+    .instance
+    .api
+    .crateApiNeomodernLibraryClearArtistImage(artistName: artistName);
+
 Future<UiArtistScanProgress> artistEnrichAll() =>
     RustLib.instance.api.crateApiNeomodernArtistEnrichAll();
 
@@ -535,6 +569,19 @@ Future<UiPairingOpen> syncPairOpen() =>
 
 Future<UiSyncStatus> syncPairClose() =>
     RustLib.instance.api.crateApiNeomodernSyncPairClose();
+
+Future<UiSyncStatus> syncConnectPair({
+  required String address,
+  required String code,
+}) => RustLib.instance.api.crateApiNeomodernSyncConnectPair(
+  address: address,
+  code: code,
+);
+
+Future<UiSyncStatus> syncConnectPairLink({required String linkText}) => RustLib
+    .instance
+    .api
+    .crateApiNeomodernSyncConnectPairLink(linkText: linkText);
 
 Future<UiSyncStatus> syncRemovePeer({required String peerId}) =>
     RustLib.instance.api.crateApiNeomodernSyncRemovePeer(peerId: peerId);
@@ -2455,12 +2502,16 @@ class UiPrefs {
   final bool welcomeDismissed;
   final double sidebarWidth;
   final double rightPanelWidth;
+  final bool scanOnStartup;
+  final bool showFormatBadges;
 
   const UiPrefs({
     required this.language,
     required this.welcomeDismissed,
     required this.sidebarWidth,
     required this.rightPanelWidth,
+    required this.scanOnStartup,
+    required this.showFormatBadges,
   });
 
   static Future<UiPrefs> default_() =>
@@ -2471,7 +2522,9 @@ class UiPrefs {
       language.hashCode ^
       welcomeDismissed.hashCode ^
       sidebarWidth.hashCode ^
-      rightPanelWidth.hashCode;
+      rightPanelWidth.hashCode ^
+      scanOnStartup.hashCode ^
+      showFormatBadges.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -2481,7 +2534,9 @@ class UiPrefs {
           language == other.language &&
           welcomeDismissed == other.welcomeDismissed &&
           sidebarWidth == other.sidebarWidth &&
-          rightPanelWidth == other.rightPanelWidth;
+          rightPanelWidth == other.rightPanelWidth &&
+          scanOnStartup == other.scanOnStartup &&
+          showFormatBadges == other.showFormatBadges;
 }
 
 class UiProfile {

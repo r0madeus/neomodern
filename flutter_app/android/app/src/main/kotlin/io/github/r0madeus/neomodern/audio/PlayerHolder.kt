@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.TrackSelectionParameters
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 
 /**
@@ -24,13 +25,25 @@ object PlayerHolder {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                /* minBufferMs = */ 15_000,
+                /* maxBufferMs = */ 50_000,
+                /* bufferForPlaybackMs = */ 1_500,
+                /* bufferForPlaybackAfterRebufferMs = */ 2_500,
+            )
+            .build()
         val created = ExoPlayer.Builder(context.applicationContext)
+            .setLoadControl(loadControl)
             .setAudioAttributes(attributes, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
         player = created
-        setAudioOffloadEnabled(true)
+        // Keep hardware DSP offload disabled by default: on many Android OEMs
+        // switching apps or brief system sounds flush the offload DSP buffer
+        // and cause audible crackles/stutters.
+        setAudioOffloadEnabled(false)
         return created
     }
 

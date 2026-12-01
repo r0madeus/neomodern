@@ -132,6 +132,9 @@ class PlayerController extends ChangeNotifier {
   UiSyncStatus? _syncStatus;
   UiPairingOpen? _pairingOpen;
   UiPartyStatus? _partyStatus;
+  UiRemoteState? _remoteState;
+  UiPartyGuestStatus? _partyGuestStatus;
+  UiPartyGuestState? _partyGuestState;
   List<UiSourceProvider> _sourceProviders = const [];
   UiAutoBackupStatus? _autoBackupStatus;
 
@@ -240,6 +243,9 @@ class PlayerController extends ChangeNotifier {
   UiSyncStatus? get syncStatus => _syncStatus;
   UiPairingOpen? get pairingOpen => _pairingOpen;
   UiPartyStatus? get partyStatus => _partyStatus;
+  UiRemoteState? get remoteState => _remoteState;
+  UiPartyGuestStatus? get partyGuestStatus => _partyGuestStatus;
+  UiPartyGuestState? get partyGuestState => _partyGuestState;
   List<UiSourceProvider> get sourceProviders => _sourceProviders;
   List<UiSourceProvider> get enabledSourceProviders =>
       _sourceProviders.where((p) => p.enabled).toList();
@@ -361,6 +367,10 @@ class PlayerController extends ChangeNotifier {
         notifyListeners();
       case UiEvent_SyncChanged():
         unawaited(_onSyncChanged());
+      case UiEvent_RemoteChanged():
+        unawaited(_onRemoteChanged());
+      case UiEvent_JamGuestChanged():
+        unawaited(_onPartyGuestChanged());
       case UiEvent_DownloadsChanged():
         unawaited(_onDownloadsChanged());
       case UiEvent_ArtistScanProgress(
@@ -1669,9 +1679,15 @@ class PlayerController extends ChangeNotifier {
     final results = await Future.wait([
       rust_api.syncStatus(),
       rust_api.partyStatus(),
+      rust_api.partyGuestStatus(),
+      rust_api.partyGuestState(),
+      rust_api.syncRemoteState(),
     ]);
     _syncStatus = results[0] as UiSyncStatus;
     _partyStatus = results[1] as UiPartyStatus;
+    _partyGuestStatus = results[2] as UiPartyGuestStatus;
+    _partyGuestState = results[3] as UiPartyGuestState?;
+    _remoteState = results[4] as UiRemoteState?;
     if (_syncStatus?.pairingState != 'open') {
       _pairingOpen = null;
     }
@@ -1680,6 +1696,25 @@ class PlayerController extends ChangeNotifier {
   Future<void> _onSyncChanged() async {
     try {
       await _refreshSyncAndParty();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> _onRemoteChanged() async {
+    try {
+      _remoteState = await rust_api.syncRemoteState();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> _onPartyGuestChanged() async {
+    try {
+      final results = await Future.wait([
+        rust_api.partyGuestStatus(),
+        rust_api.partyGuestState(),
+      ]);
+      _partyGuestStatus = results[0] as UiPartyGuestStatus;
+      _partyGuestState = results[1] as UiPartyGuestState?;
       notifyListeners();
     } catch (_) {}
   }
@@ -1847,6 +1882,188 @@ class PlayerController extends ChangeNotifier {
     } catch (e) {
       _lastError = e.toString();
       notifyListeners();
+    }
+  }
+
+  Future<List<UiFoundComputer>> discoverSyncComputers() async {
+    try {
+      return await syncDiscover();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return const [];
+    }
+  }
+
+  Future<String?> forgetSyncComputer() async {
+    try {
+      _syncStatus = await syncForget();
+      _remoteState = null;
+      notifyListeners();
+      return null;
+    } catch (e) {
+      final err = e.toString();
+      _lastError = err;
+      notifyListeners();
+      return err;
+    }
+  }
+
+  Future<String?> decideSyncGuard(String peerId, bool apply) async {
+    try {
+      _syncStatus = await syncGuardDecide(peerId: peerId, apply: apply);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      final err = e.toString();
+      _lastError = err;
+      notifyListeners();
+      return err;
+    }
+  }
+
+  Future<String?> sendRemoteCommand(
+    String kind, {
+    double? seconds,
+    double? percent,
+    bool? on,
+    String? repeatMode,
+    int? index,
+    BigInt? queueVersion,
+  }) async {
+    try {
+      await syncRemoteCommand(
+        kind: kind,
+        seconds: seconds,
+        percent: percent,
+        on_: on,
+        repeatMode: repeatMode,
+        index: index,
+        queueVersion: queueVersion,
+      );
+      return null;
+    } catch (e) {
+      final err = e.toString();
+      _lastError = err;
+      notifyListeners();
+      return err;
+    }
+  }
+
+  Future<UiRemoteQueuePage?> fetchRemoteQueuePage({
+    int offset = 0,
+    int limit = 40,
+    bool upNext = true,
+  }) async {
+    try {
+      return await syncRemoteQueuePage(
+        offset: offset,
+        limit: limit,
+        upNext: upNext,
+      );
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<void> setPartyGuestEnabled(bool enabled) async {
+    try {
+      _partyGuestStatus = await partyGuestSetEnabled(enabled: enabled);
+      if (!enabled) {
+        _partyGuestState = null;
+      }
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<String?> joinPartyGuest({
+    String? address,
+    required String code,
+  }) async {
+    try {
+      _partyGuestStatus = await partyGuestJoin(
+        address: address?.trim().isEmpty == true ? null : address?.trim(),
+        code: code,
+      );
+      _partyGuestState = await rust_api.partyGuestState();
+      notifyListeners();
+      return null;
+    } catch (e) {
+      final err = e.toString();
+      _lastError = err;
+      notifyListeners();
+      return err;
+    }
+  }
+
+  Future<String?> joinPartyGuestLink(String linkText) async {
+    try {
+      _partyGuestStatus = await partyGuestJoinLink(linkText: linkText);
+      _partyGuestState = await rust_api.partyGuestState();
+      notifyListeners();
+      return null;
+    } catch (e) {
+      final err = e.toString();
+      _lastError = err;
+      notifyListeners();
+      return err;
+    }
+  }
+
+  Future<void> leavePartyGuest() async {
+    try {
+      _partyGuestStatus = await partyGuestLeave();
+      _partyGuestState = null;
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<UiPartySearchPage?> searchPartyGuest(
+    String query, {
+    int offset = 0,
+    int limit = 30,
+  }) async {
+    try {
+      return await partyGuestSearch(
+        query: query,
+        offset: offset,
+        limit: limit,
+      );
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<String?> addPartyGuestTrack(int trackId) async {
+    try {
+      await partyGuestAdd(trackId: trackId);
+      return null;
+    } catch (e) {
+      final err = e.toString();
+      _lastError = err;
+      notifyListeners();
+      return err;
+    }
+  }
+
+  Future<UiProblemReport?> buildProblemReport() async {
+    try {
+      final version = _updateInfo?.currentVersion ?? '0.17.1';
+      return await diagnosticsBuildReport(appVersion: version);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
     }
   }
 
@@ -2486,6 +2703,7 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
     try {
       String path;
+      UiUpdateDownload? dl;
       final cached = _downloadedUpdatePath;
       if (cached != null && await File(cached).exists()) {
         path = cached;
@@ -2493,17 +2711,23 @@ class PlayerController extends ChangeNotifier {
         _updateDownloadReceived = 0;
         _updateDownloadTotal = null;
         notifyListeners();
-        path = await appDownloadUpdate();
+        final basePath = await AndroidPlatformBridge.getInstalledApkPath();
+        dl = await appDownloadUpdate(basePackagePath: basePath);
+        path = dl.path;
         _downloadedUpdatePath = path;
       }
+
+      final deltaPrefix = dl != null && dl.usedDelta
+          ? 'Delta patch applied (${(dl.downloadedBytes.toDouble() / (1024 * 1024)).toStringAsFixed(1)} MB downloaded). '
+          : '';
 
       final outcome = await UpdateInstaller.install(path);
       switch (outcome) {
         case UpdateInstallOutcome.restarting:
-          _updateNotice = 'Installing update and restarting...';
+          _updateNotice = '${deltaPrefix}Installing update and restarting...';
         case UpdateInstallOutcome.launched:
           _updateNotice =
-              'Installer opened. Follow the prompt to finish updating.';
+              '${deltaPrefix}Installer opened. Follow the prompt to finish updating.';
         case UpdateInstallOutcome.permissionRequired:
           _updateNotice =
               'Allow "Install unknown apps" for NeoModern, then tap Install again.';

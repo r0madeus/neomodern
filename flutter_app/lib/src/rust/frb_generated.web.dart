@@ -41,6 +41,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  bool dco_decode_box_autoadd_bool(dynamic raw);
+
+  @protected
   double dco_decode_box_autoadd_f_64(dynamic raw);
 
   @protected
@@ -82,10 +85,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiOnlineTrack dco_decode_box_autoadd_ui_online_track(dynamic raw);
 
   @protected
+  UiPartyGuestState dco_decode_box_autoadd_ui_party_guest_state(dynamic raw);
+
+  @protected
+  UiPartyNowPlaying dco_decode_box_autoadd_ui_party_now_playing(dynamic raw);
+
+  @protected
   UiPlayerSnapshot dco_decode_box_autoadd_ui_player_snapshot(dynamic raw);
 
   @protected
   UiPrefs dco_decode_box_autoadd_ui_prefs(dynamic raw);
+
+  @protected
+  UiRemoteState dco_decode_box_autoadd_ui_remote_state(dynamic raw);
+
+  @protected
+  UiRemoteTrack dco_decode_box_autoadd_ui_remote_track(dynamic raw);
+
+  @protected
+  UiSyncGuardSummary dco_decode_box_autoadd_ui_sync_guard_summary(dynamic raw);
 
   @protected
   UiTrackInfo dco_decode_box_autoadd_ui_track_info(dynamic raw);
@@ -162,6 +180,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiFolderInfo> dco_decode_list_ui_folder_info(dynamic raw);
 
   @protected
+  List<UiFoundComputer> dco_decode_list_ui_found_computer(dynamic raw);
+
+  @protected
   List<UiGenreInfo> dco_decode_list_ui_genre_info(dynamic raw);
 
   @protected
@@ -192,6 +213,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiPartyRecent> dco_decode_list_ui_party_recent(dynamic raw);
 
   @protected
+  List<UiPartySearchTrack> dco_decode_list_ui_party_search_track(dynamic raw);
+
+  @protected
+  List<UiPartyUpNext> dco_decode_list_ui_party_up_next(dynamic raw);
+
+  @protected
   List<UiPeerStatus> dco_decode_list_ui_peer_status(dynamic raw);
 
   @protected
@@ -210,7 +237,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiRecentTrack> dco_decode_list_ui_recent_track(dynamic raw);
 
   @protected
+  List<UiRemoteQueueEntry> dco_decode_list_ui_remote_queue_entry(dynamic raw);
+
+  @protected
   List<UiSourceProvider> dco_decode_list_ui_source_provider(dynamic raw);
+
+  @protected
+  List<UiSyncSongLoss> dco_decode_list_ui_sync_song_loss(dynamic raw);
 
   @protected
   List<UiSyncedLine> dco_decode_list_ui_synced_line(dynamic raw);
@@ -237,6 +270,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
+
+  @protected
+  bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
 
   @protected
   double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
@@ -267,6 +303,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiHomeMixDetail? dco_decode_opt_box_autoadd_ui_home_mix_detail(dynamic raw);
+
+  @protected
+  UiPartyGuestState? dco_decode_opt_box_autoadd_ui_party_guest_state(
+    dynamic raw,
+  );
+
+  @protected
+  UiPartyNowPlaying? dco_decode_opt_box_autoadd_ui_party_now_playing(
+    dynamic raw,
+  );
+
+  @protected
+  UiRemoteState? dco_decode_opt_box_autoadd_ui_remote_state(dynamic raw);
+
+  @protected
+  UiRemoteTrack? dco_decode_opt_box_autoadd_ui_remote_track(dynamic raw);
+
+  @protected
+  UiSyncGuardSummary? dco_decode_opt_box_autoadd_ui_sync_guard_summary(
+    dynamic raw,
+  );
 
   @protected
   UiTrackInfo? dco_decode_opt_box_autoadd_ui_track_info(dynamic raw);
@@ -353,6 +410,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiFolderInfo dco_decode_ui_folder_info(dynamic raw);
 
   @protected
+  UiFoundComputer dco_decode_ui_found_computer(dynamic raw);
+
+  @protected
   UiGenreDetail dco_decode_ui_genre_detail(dynamic raw);
 
   @protected
@@ -416,10 +476,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiPartyGuestInfo dco_decode_ui_party_guest_info(dynamic raw);
 
   @protected
+  UiPartyGuestState dco_decode_ui_party_guest_state(dynamic raw);
+
+  @protected
+  UiPartyGuestStatus dco_decode_ui_party_guest_status(dynamic raw);
+
+  @protected
+  UiPartyNowPlaying dco_decode_ui_party_now_playing(dynamic raw);
+
+  @protected
   UiPartyRecent dco_decode_ui_party_recent(dynamic raw);
 
   @protected
+  UiPartySearchPage dco_decode_ui_party_search_page(dynamic raw);
+
+  @protected
+  UiPartySearchTrack dco_decode_ui_party_search_track(dynamic raw);
+
+  @protected
   UiPartyStatus dco_decode_ui_party_status(dynamic raw);
+
+  @protected
+  UiPartyUpNext dco_decode_ui_party_up_next(dynamic raw);
 
   @protected
   UiPeerStatus dco_decode_ui_peer_status(dynamic raw);
@@ -438,6 +516,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiPrefs dco_decode_ui_prefs(dynamic raw);
+
+  @protected
+  UiProblemReport dco_decode_ui_problem_report(dynamic raw);
 
   @protected
   UiProfile dco_decode_ui_profile(dynamic raw);
@@ -461,6 +542,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiRelocateResult dco_decode_ui_relocate_result(dynamic raw);
 
   @protected
+  UiRemoteQueueEntry dco_decode_ui_remote_queue_entry(dynamic raw);
+
+  @protected
+  UiRemoteQueuePage dco_decode_ui_remote_queue_page(dynamic raw);
+
+  @protected
+  UiRemoteState dco_decode_ui_remote_state(dynamic raw);
+
+  @protected
+  UiRemoteTrack dco_decode_ui_remote_track(dynamic raw);
+
+  @protected
   UiSourceProvider dco_decode_ui_source_provider(dynamic raw);
 
   @protected
@@ -468,6 +561,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiStreamCacheStatus dco_decode_ui_stream_cache_status(dynamic raw);
+
+  @protected
+  UiSyncGuardSummary dco_decode_ui_sync_guard_summary(dynamic raw);
+
+  @protected
+  UiSyncSongLoss dco_decode_ui_sync_song_loss(dynamic raw);
 
   @protected
   UiSyncStatus dco_decode_ui_sync_status(dynamic raw);
@@ -497,6 +596,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiTrackTags dco_decode_ui_track_tags(dynamic raw);
 
   @protected
+  UiUpdateDownload dco_decode_ui_update_download(dynamic raw);
+
+  @protected
   UiUpdateInfo dco_decode_ui_update_info(dynamic raw);
 
   @protected
@@ -519,6 +621,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
   double sse_decode_box_autoadd_f_64(SseDeserializer deserializer);
@@ -572,12 +677,37 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  UiPartyGuestState sse_decode_box_autoadd_ui_party_guest_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPartyNowPlaying sse_decode_box_autoadd_ui_party_now_playing(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UiPlayerSnapshot sse_decode_box_autoadd_ui_player_snapshot(
     SseDeserializer deserializer,
   );
 
   @protected
   UiPrefs sse_decode_box_autoadd_ui_prefs(SseDeserializer deserializer);
+
+  @protected
+  UiRemoteState sse_decode_box_autoadd_ui_remote_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiRemoteTrack sse_decode_box_autoadd_ui_remote_track(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiSyncGuardSummary sse_decode_box_autoadd_ui_sync_guard_summary(
+    SseDeserializer deserializer,
+  );
 
   @protected
   UiTrackInfo sse_decode_box_autoadd_ui_track_info(
@@ -676,6 +806,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<UiFoundComputer> sse_decode_list_ui_found_computer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<UiGenreInfo> sse_decode_list_ui_genre_info(SseDeserializer deserializer);
 
   @protected
@@ -722,6 +857,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<UiPartySearchTrack> sse_decode_list_ui_party_search_track(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiPartyUpNext> sse_decode_list_ui_party_up_next(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<UiPeerStatus> sse_decode_list_ui_peer_status(
     SseDeserializer deserializer,
   );
@@ -750,7 +895,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<UiRemoteQueueEntry> sse_decode_list_ui_remote_queue_entry(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<UiSourceProvider> sse_decode_list_ui_source_provider(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiSyncSongLoss> sse_decode_list_ui_sync_song_loss(
     SseDeserializer deserializer,
   );
 
@@ -789,6 +944,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
+  bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
   double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer);
 
   @protected
@@ -821,6 +979,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiHomeMixDetail? sse_decode_opt_box_autoadd_ui_home_mix_detail(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPartyGuestState? sse_decode_opt_box_autoadd_ui_party_guest_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPartyNowPlaying? sse_decode_opt_box_autoadd_ui_party_now_playing(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiRemoteState? sse_decode_opt_box_autoadd_ui_remote_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiRemoteTrack? sse_decode_opt_box_autoadd_ui_remote_track(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiSyncGuardSummary? sse_decode_opt_box_autoadd_ui_sync_guard_summary(
     SseDeserializer deserializer,
   );
 
@@ -931,6 +1114,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiFolderInfo sse_decode_ui_folder_info(SseDeserializer deserializer);
 
   @protected
+  UiFoundComputer sse_decode_ui_found_computer(SseDeserializer deserializer);
+
+  @protected
   UiGenreDetail sse_decode_ui_genre_detail(SseDeserializer deserializer);
 
   @protected
@@ -1006,10 +1192,38 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiPartyGuestInfo sse_decode_ui_party_guest_info(SseDeserializer deserializer);
 
   @protected
+  UiPartyGuestState sse_decode_ui_party_guest_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPartyGuestStatus sse_decode_ui_party_guest_status(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPartyNowPlaying sse_decode_ui_party_now_playing(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UiPartyRecent sse_decode_ui_party_recent(SseDeserializer deserializer);
 
   @protected
+  UiPartySearchPage sse_decode_ui_party_search_page(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPartySearchTrack sse_decode_ui_party_search_track(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UiPartyStatus sse_decode_ui_party_status(SseDeserializer deserializer);
+
+  @protected
+  UiPartyUpNext sse_decode_ui_party_up_next(SseDeserializer deserializer);
 
   @protected
   UiPeerStatus sse_decode_ui_peer_status(SseDeserializer deserializer);
@@ -1030,6 +1244,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiPrefs sse_decode_ui_prefs(SseDeserializer deserializer);
+
+  @protected
+  UiProblemReport sse_decode_ui_problem_report(SseDeserializer deserializer);
 
   @protected
   UiProfile sse_decode_ui_profile(SseDeserializer deserializer);
@@ -1057,6 +1274,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiRelocateResult sse_decode_ui_relocate_result(SseDeserializer deserializer);
 
   @protected
+  UiRemoteQueueEntry sse_decode_ui_remote_queue_entry(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiRemoteQueuePage sse_decode_ui_remote_queue_page(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiRemoteState sse_decode_ui_remote_state(SseDeserializer deserializer);
+
+  @protected
+  UiRemoteTrack sse_decode_ui_remote_track(SseDeserializer deserializer);
+
+  @protected
   UiSourceProvider sse_decode_ui_source_provider(SseDeserializer deserializer);
 
   @protected
@@ -1066,6 +1299,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiStreamCacheStatus sse_decode_ui_stream_cache_status(
     SseDeserializer deserializer,
   );
+
+  @protected
+  UiSyncGuardSummary sse_decode_ui_sync_guard_summary(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiSyncSongLoss sse_decode_ui_sync_song_loss(SseDeserializer deserializer);
 
   @protected
   UiSyncStatus sse_decode_ui_sync_status(SseDeserializer deserializer);
@@ -1097,6 +1338,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiTrackTags sse_decode_ui_track_tags(SseDeserializer deserializer);
 
   @protected
+  UiUpdateDownload sse_decode_ui_update_download(SseDeserializer deserializer);
+
+  @protected
   UiUpdateInfo sse_decode_ui_update_info(SseDeserializer deserializer);
 
   @protected
@@ -1125,6 +1369,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer);
@@ -1187,6 +1434,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_ui_party_guest_state(
+    UiPartyGuestState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ui_party_now_playing(
+    UiPartyNowPlaying self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_ui_player_snapshot(
     UiPlayerSnapshot self,
     SseSerializer serializer,
@@ -1194,6 +1453,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_ui_prefs(UiPrefs self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_ui_remote_state(
+    UiRemoteState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ui_remote_track(
+    UiRemoteTrack self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ui_sync_guard_summary(
+    UiSyncGuardSummary self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_ui_track_info(
@@ -1325,6 +1602,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_ui_found_computer(
+    List<UiFoundComputer> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_ui_genre_info(
     List<UiGenreInfo> self,
     SseSerializer serializer,
@@ -1385,6 +1668,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_ui_party_search_track(
+    List<UiPartySearchTrack> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_party_up_next(
+    List<UiPartyUpNext> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_ui_peer_status(
     List<UiPeerStatus> self,
     SseSerializer serializer,
@@ -1421,8 +1716,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_ui_remote_queue_entry(
+    List<UiRemoteQueueEntry> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_ui_source_provider(
     List<UiSourceProvider> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_sync_song_loss(
+    List<UiSyncSongLoss> self,
     SseSerializer serializer,
   );
 
@@ -1472,6 +1779,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer);
 
   @protected
@@ -1510,6 +1820,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_ui_home_mix_detail(
     UiHomeMixDetail? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_ui_party_guest_state(
+    UiPartyGuestState? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_ui_party_now_playing(
+    UiPartyNowPlaying? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_ui_remote_state(
+    UiRemoteState? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_ui_remote_track(
+    UiRemoteTrack? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_ui_sync_guard_summary(
+    UiSyncGuardSummary? self,
     SseSerializer serializer,
   );
 
@@ -1649,6 +1989,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_ui_folder_info(UiFolderInfo self, SseSerializer serializer);
 
   @protected
+  void sse_encode_ui_found_computer(
+    UiFoundComputer self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ui_genre_detail(UiGenreDetail self, SseSerializer serializer);
 
   @protected
@@ -1745,10 +2091,46 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_ui_party_guest_state(
+    UiPartyGuestState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_party_guest_status(
+    UiPartyGuestStatus self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_party_now_playing(
+    UiPartyNowPlaying self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ui_party_recent(UiPartyRecent self, SseSerializer serializer);
 
   @protected
+  void sse_encode_ui_party_search_page(
+    UiPartySearchPage self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_party_search_track(
+    UiPartySearchTrack self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ui_party_status(UiPartyStatus self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_party_up_next(
+    UiPartyUpNext self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_ui_peer_status(UiPeerStatus self, SseSerializer serializer);
@@ -1776,6 +2158,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ui_prefs(UiPrefs self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_problem_report(
+    UiProblemReport self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_ui_profile(UiProfile self, SseSerializer serializer);
@@ -1814,6 +2202,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_ui_remote_queue_entry(
+    UiRemoteQueueEntry self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_remote_queue_page(
+    UiRemoteQueuePage self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_remote_state(UiRemoteState self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_remote_track(UiRemoteTrack self, SseSerializer serializer);
+
+  @protected
   void sse_encode_ui_source_provider(
     UiSourceProvider self,
     SseSerializer serializer,
@@ -1828,6 +2234,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_ui_stream_cache_status(
     UiStreamCacheStatus self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_sync_guard_summary(
+    UiSyncGuardSummary self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_sync_song_loss(
+    UiSyncSongLoss self,
     SseSerializer serializer,
   );
 
@@ -1869,6 +2287,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ui_track_tags(UiTrackTags self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_update_download(
+    UiUpdateDownload self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_ui_update_info(UiUpdateInfo self, SseSerializer serializer);

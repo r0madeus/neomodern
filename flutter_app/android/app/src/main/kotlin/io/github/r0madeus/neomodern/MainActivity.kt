@@ -183,6 +183,11 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+            "getInstalledApkPath" -> {
+                val src = applicationInfo.sourceDir
+                result.success(if (src.isNullOrBlank()) null else src)
+            }
+
             "installApk" -> {
                 val path = call.argument<String>("path")
                 if (path.isNullOrBlank()) {

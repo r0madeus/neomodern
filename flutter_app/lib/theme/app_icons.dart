@@ -82,6 +82,8 @@ class AppIcons {
   static const IconData restore = LucideIcons.rotateCcw;
   static const IconData share = LucideIcons.share;
   static const IconData smartphone = LucideIcons.smartphone;
+  static const IconData bug = LucideIcons.bug;
+  static const IconData externalLink = LucideIcons.externalLink;
   static const IconData sun = LucideIcons.sun;
   static const IconData expand = LucideIcons.maximize2;
   static const IconData sort = LucideIcons.arrowUpDown;

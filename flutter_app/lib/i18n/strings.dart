@@ -785,6 +785,65 @@ class AppStrings {
     'Listen Together (sync playback)': 'Birlikte Dinle (eşzamanlı çalma)',
     'Play the same track in sync on every connected guest device over LAN':
         'Yerel ağdaki tüm bağlı misafir cihazlarda aynı şarkıyı eşzamanlı çal',
+    'Open files': 'Dosya aç',
+    'Open Audio Files': 'Ses Dosyalarını Aç',
+    'Add Audio Files to Queue': 'Sıraya Ses Dosyası Ekle',
+    'Opened files': 'Açılan dosyalar',
+    'Selected files have no local path and cannot be played directly.':
+        'Seçilen dosyaların yerel yolu olmadığı için doğrudan çalınamadı.',
+    'Find on Wi-Fi': 'Wi-Fi\'da Bul',
+    'No computers found on this Wi-Fi network.':
+        'Bu Wi-Fi ağında bilgisayar bulunamadı.',
+    'Forget Computer': 'Bilgisayarı Unut',
+    'Remote': 'Kumanda',
+    'Remote: {name}': 'Kumanda: {name}',
+    'Waiting for playback state from {name}...':
+        '{name} cihazından oynatma durumu bekleniyor...',
+    'Computer player is stopped': 'Bilgisayar oynatıcısı durduruldu',
+    'UP NEXT': 'SIRADAKİLER',
+    'Queue is empty': 'Sıra boş',
+    'Large deletion blocked by Sync Guard':
+        'Büyük silme işlemi Eşitleme Koruması tarafından durduruldu',
+    'This sync would remove {favs} favorites and delete {pls} playlists. Apply anyway?':
+        'Bu eşitleme {favs} favoriyi kaldıracak ve {pls} çalma listesini silecek. Yine de uygulansın mı?',
+    'Experimental — Party Queue (Guest)':
+        'Deneysel — Parti Sırası (Misafir)',
+    'Joined {host}': '{host} oturumuna katılındı',
+    'Join a computer\'s local Party Queue or Listen Together session':
+        'Bir bilgisayarın yerel Parti Sırası veya Birlikte Dinle oturumuna katıl',
+    'Disabled by default. Turn on to join a nearby Party Queue.':
+        'Varsayılan olarak kapalı. Yakındaki bir Parti Sırasına katılmak için aç.',
+    'Connected to {host}': '{host} cihazına bağlanıldı',
+    'Listen Together active — playback synced with host':
+        'Birlikte Dinle aktif — çalma ev sahibiyle eşzamanlı',
+    'Open Party Queue': 'Parti Sırasını Aç',
+    'Leave': 'Ayrıl',
+    'Host IP:port (optional)': 'Ev sahibi IP:port (isteğe bağlı)',
+    'Join': 'Katıl',
+    'Enter the 6-digit Party Queue code.': '6 haneli Parti Sırası kodunu gir.',
+    'Party Queue · {host}': 'Parti Sırası · {host}',
+    'Search host library to add tracks...':
+        'Sıraya eklemek için ev sahibi kütüphanesinde ara...',
+    'No matching tracks on host': 'Ev sahibinde eşleşen şarkı bulunamadı',
+    'Added "{title}" to the host queue':
+        '"{title}" ev sahibi sırasına eklendi',
+    'Host queue is empty. Search above to add tracks.':
+        'Ev sahibi sırası boş. Şarkı eklemek için yukarıdan ara.',
+    'UP NEXT ON HOST': 'EV SAHİBİNDE SIRADAKİLER',
+    'Diagnostics & Problem Report': 'Tanılama ve Sorun Bildirimi',
+    'Collect app info, settings, and recent logs with home paths hidden':
+        'Uygulama bilgisi, ayarlar ve son günlükleri kullanıcı yolu gizli olarak toplar',
+    'Report a Problem': 'Sorun Bildir',
+    'Generates a redacted plain-text report you can copy, save, or attach to a GitHub issue.':
+        'Kopyalayabileceğin, kaydedebileceğin veya GitHub sorununa ekleyebileceğin temizlenmiş düz metin raporu üretir.',
+    'Problem Report': 'Sorun Raporu',
+    'Home folder paths are replaced with ~ before sharing.':
+        'Paylaşmadan önce ev klasörü yolları ~ ile gizlenir.',
+    'Could not build problem report.': 'Sorun raporu oluşturulamadı.',
+    'Copied report to clipboard.': 'Rapor panoya kopyalandı.',
+    'Save Problem Report': 'Sorun Raporunu Kaydet',
+    'Saved report to {path}': 'Rapor kaydedildi: {path}',
+    'Report on GitHub': 'GitHub\'da Bildir',
   };
 }
 

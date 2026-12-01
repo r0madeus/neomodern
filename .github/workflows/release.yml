@@ -531,7 +531,7 @@ jobs:
           path: ${{ runner.temp }}/release-assets
           merge-multiple: true
 
-      - name: Generate NMD1 delta patches from previous release
+      - name: Generate NMD1 delta patches from recent releases
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -540,22 +540,22 @@ jobs:
         run: |
           set -euo pipefail
           assets_dir="$RUNNER_TEMP/release-assets"
-          prev_dir="$RUNNER_TEMP/prev-release"
-          rm -rf "$prev_dir"
-          mkdir -p "$prev_dir"
+          prev_root="$RUNNER_TEMP/prev-releases"
+          rm -rf "$prev_root"
+          mkdir -p "$prev_root"
 
-          prev_tag="$(gh release list --exclude-drafts --exclude-pre-releases --limit 5 --json tagName --jq ".[] | select(.tagName != \"$TAG\") | .tagName" | head -n 1 || true)"
-          if [ -z "$prev_tag" ]; then
-            echo "No previous release found; skipping delta patch generation."
+          mapfile -t prev_tags < <(gh release list --exclude-drafts --exclude-pre-releases --limit 8 --json tagName --jq ".[] | select(.tagName != \"$TAG\") | .tagName" | head -n 3 || true)
+          if [ "${#prev_tags[@]}" -eq 0 ]; then
+            echo "No previous releases found; skipping delta patch generation."
             exit 0
           fi
-          prev_ver="${prev_tag#v}"
-          echo "Generating delta patches from $prev_tag ($prev_ver) -> $TAG ($VERSION)"
 
           make_patch() {
-            local prev_name="$1"
-            local new_name="$2"
-            local patch_name="$3"
+            local prev_tag="$1"
+            local prev_dir="$2"
+            local prev_name="$3"
+            local new_name="$4"
+            local patch_name="$5"
             local new_path="$assets_dir/$new_name"
             if [ ! -f "$new_path" ]; then
               return 0
@@ -576,22 +576,31 @@ jobs:
             else
               (cd "$assets_dir" && sha256sum "$patch_name" >> SHA256SUMS-delta.txt)
             fi
+            rm -f "$old_path"
           }
 
-          make_patch \
-            "NeoModern-${prev_ver}-android-arm64.apk" \
-            "NeoModern-${VERSION}-android-arm64.apk" \
-            "NeoModern-${VERSION}-android-arm64.from-${prev_ver}.nmd1"
+          for prev_tag in "${prev_tags[@]}"; do
+            [ -z "$prev_tag" ] && continue
+            prev_ver="${prev_tag#v}"
+            prev_dir="$prev_root/$prev_ver"
+            mkdir -p "$prev_dir"
+            echo "Generating delta patches from $prev_tag ($prev_ver) -> $TAG ($VERSION)"
 
-          make_patch \
-            "NeoModern-${prev_ver}-linux-x86_64.AppImage" \
-            "NeoModern-${VERSION}-linux-x86_64.AppImage" \
-            "NeoModern-${VERSION}-linux-x86_64.from-${prev_ver}.nmd1"
+            make_patch "$prev_tag" "$prev_dir" \
+              "NeoModern-${prev_ver}-android-arm64.apk" \
+              "NeoModern-${VERSION}-android-arm64.apk" \
+              "NeoModern-${VERSION}-android-arm64.from-${prev_ver}.nmd1"
 
-          make_patch \
-            "NeoModern_${prev_ver}_x64-setup.exe" \
-            "NeoModern_${VERSION}_x64-setup.exe" \
-            "NeoModern_${VERSION}_x64-setup.from-${prev_ver}.nmd1"
+            make_patch "$prev_tag" "$prev_dir" \
+              "NeoModern-${prev_ver}-linux-x86_64.AppImage" \
+              "NeoModern-${VERSION}-linux-x86_64.AppImage" \
+              "NeoModern-${VERSION}-linux-x86_64.from-${prev_ver}.nmd1"
+
+            make_patch "$prev_tag" "$prev_dir" \
+              "NeoModern_${prev_ver}_x64-setup.exe" \
+              "NeoModern_${VERSION}_x64-setup.exe" \
+              "NeoModern_${VERSION}_x64-setup.from-${prev_ver}.nmd1"
+          done
 
       - name: Combine and verify checksums
         run: |

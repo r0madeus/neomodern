@@ -29,6 +29,7 @@ import 'package:neomodern/ui/welcome_dialog.dart';
 import 'package:neomodern/ui/widgets/error_toast.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
+import 'package:neomodern/ui/widgets/open_audio_files.dart';
 import 'package:neomodern/ui/widgets/update_banner.dart';
 
 enum NavTab {
@@ -109,12 +110,16 @@ class _AppShellState extends State<AppShell> {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
 
     final keys = HardwareKeyboard.instance;
-    if ((keys.isControlPressed || keys.isMetaPressed) &&
-        event.logicalKey == LogicalKeyboardKey.keyK) {
+    final ctrlOrMeta = keys.isControlPressed || keys.isMetaPressed;
+    if (ctrlOrMeta && event.logicalKey == LogicalKeyboardKey.keyK) {
       setState(() {
         _tab = NavTab.search;
         _searchFocusNonce++;
       });
+      return KeyEventResult.handled;
+    }
+    if (ctrlOrMeta && event.logicalKey == LogicalKeyboardKey.keyO) {
+      unawaited(pickAndOpenAudioFiles(context, widget.controller));
       return KeyEventResult.handled;
     }
 
@@ -128,6 +133,24 @@ class _AppShellState extends State<AppShell> {
       return KeyEventResult.ignored;
     }
 
+    if (ctrlOrMeta && event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+      widget.controller.previous();
+      return KeyEventResult.handled;
+    }
+    if (ctrlOrMeta && event.logicalKey == LogicalKeyboardKey.arrowRight) {
+      widget.controller.next();
+      return KeyEventResult.handled;
+    }
+    if (ctrlOrMeta && event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      final nextVol = (widget.controller.snapshot.volume + 5).clamp(0.0, 100.0);
+      widget.controller.setVolume(nextVol);
+      return KeyEventResult.handled;
+    }
+    if (ctrlOrMeta && event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      final nextVol = (widget.controller.snapshot.volume - 5).clamp(0.0, 100.0);
+      widget.controller.setVolume(nextVol);
+      return KeyEventResult.handled;
+    }
     if (event.logicalKey == LogicalKeyboardKey.space) {
       widget.controller.togglePause();
       return KeyEventResult.handled;
@@ -139,6 +162,20 @@ class _AppShellState extends State<AppShell> {
     if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
       widget.controller.seekRelative(5);
       return KeyEventResult.handled;
+    }
+    if (!ctrlOrMeta && !keys.isAltPressed) {
+      if (event.logicalKey == LogicalKeyboardKey.keyM) {
+        widget.controller.toggleMute();
+        return KeyEventResult.handled;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.keyS) {
+        widget.controller.toggleShuffle();
+        return KeyEventResult.handled;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.keyR) {
+        widget.controller.cycleRepeat();
+        return KeyEventResult.handled;
+      }
     }
     return KeyEventResult.ignored;
   }

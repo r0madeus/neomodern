@@ -111,7 +111,17 @@ impl PlatformTarget {
         Some(format!("{stem}.from-{cur}.nmd1"))
     }
 
-    fn find_base_package(self, current_version: &str, updates_dir: &Path) -> Option<PathBuf> {
+    fn find_base_package(
+        self,
+        current_version: &str,
+        updates_dir: &Path,
+        explicit_base: Option<&Path>,
+    ) -> Option<PathBuf> {
+        if let Some(p) = explicit_base
+            && p.is_file()
+        {
+            return Some(p.to_path_buf());
+        }
         if let Some(override_path) = std::env::var_os("NEOMODERN_BASE_PACKAGE") {
             let p = PathBuf::from(override_path);
             if p.is_file() {
@@ -126,28 +136,43 @@ impl PlatformTarget {
             Self::AndroidArm64 => find_installed_android_apk(),
             Self::WindowsX64 => {
                 let cur = current_version.trim().trim_start_matches('v');
-                let cached = updates_dir.join(format!("NeoModern_{cur}_x64-setup.exe"));
-                cached.is_file().then_some(cached)
+                let filename = format!("NeoModern_{cur}_x64-setup.exe");
+                let cached = updates_dir.join(&filename);
+                if cached.is_file() {
+                    return Some(cached);
+                }
+                if let Some(home) = std::env::var_os("USERPROFILE") {
+                    let dl = PathBuf::from(home).join("Downloads").join(&filename);
+                    if dl.is_file() {
+                        return Some(dl);
+                    }
+                }
+                None
             }
         }
     }
+}
+
+/// Parses `/proc/self/maps` text to locate the running Android app's `base.apk`.
+fn parse_android_apk_from_maps(maps: &str) -> Option<PathBuf> {
+    for line in maps.lines() {
+        let Some(path_start) = line.find('/') else {
+            continue;
+        };
+        let path = line[path_start..].trim();
+        if path.ends_with("/base.apk") && path.contains("neomodern") {
+            return Some(PathBuf::from(path));
+        }
+    }
+    None
 }
 
 /// Discovers the running app's installed `base.apk` path on Android by reading
 /// `/proc/self/maps`. Returns `None` on non-Android or if unreadable.
 fn find_installed_android_apk() -> Option<PathBuf> {
     let maps = std::fs::read_to_string("/proc/self/maps").ok()?;
-    for line in maps.lines() {
-        let path_start = line.find('/')?;
-        let path = line[path_start..].trim();
-        if path.ends_with("/base.apk") && path.contains("neomodern") {
-            let p = PathBuf::from(path);
-            if p.is_file() {
-                return Some(p);
-            }
-        }
-    }
-    None
+    let p = parse_android_apk_from_maps(&maps)?;
+    p.is_file().then_some(p)
 }
 
 #[derive(Deserialize)]
@@ -304,6 +329,16 @@ async fn newer_release(url: &str, current: &str) -> Result<Option<Release>, reqw
     Ok(Some(release))
 }
 
+/// Outcome of an in-app update download (delta or full).
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadOutcome {
+    pub path: PathBuf,
+    pub used_delta: bool,
+    pub downloaded_bytes: u64,
+    pub final_bytes: u64,
+}
+
 /// Downloads the newer release's installer/artifact for the current platform
 /// into `dir`, verifies it against the release's SHA-256 list, and returns
 /// its path. Needs the updates switch; turning it off stops the download.
@@ -313,6 +348,21 @@ pub async fn download_update(
     dir: &Path,
     progress: &(dyn Fn(DownloadProgress) + Sync),
 ) -> Result<PathBuf, String> {
+    download_update_detailed(current, policy, dir, None, progress)
+        .await
+        .map(|o| o.path)
+}
+
+/// Same as [`download_update`], accepting an optional platform-provided base
+/// package path (e.g. Android `applicationInfo.sourceDir`) and returning
+/// whether a binary delta patch was used along with byte counts.
+pub async fn download_update_detailed(
+    current: &str,
+    policy: &NetPolicy,
+    dir: &Path,
+    explicit_base: Option<&Path>,
+    progress: &(dyn Fn(DownloadProgress) + Sync),
+) -> Result<DownloadOutcome, String> {
     let target = PlatformTarget::current().ok_or_else(|| {
         "In-app updates are not supported for this installation; download from the release page."
             .to_owned()
@@ -324,6 +374,7 @@ pub async fn download_update(
         current,
         policy,
         dir,
+        explicit_base,
         progress,
     )
     .await
@@ -344,11 +395,41 @@ pub async fn download_apk(
         current,
         policy,
         dir,
+        None,
         progress,
     )
     .await
+    .map(|o| o.path)
 }
 
+/// Removes older update packages in `dir` after a new verified artifact is
+/// ready, keeping `keep_path` (so Windows retains its base installer for the
+/// next delta update without accumulating stale builds).
+fn prune_stale_updates(dir: &Path, keep_path: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let keep_name = keep_path.file_name();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() || path.file_name() == keep_name {
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        if name.starts_with("NeoModern")
+            && (name.ends_with(".apk")
+                || name.ends_with(".AppImage")
+                || name.ends_with("-setup.exe")
+                || name.ends_with(".part"))
+        {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 async fn download_for_target_at(
     url: &str,
     allowed_download_prefix: &str,
@@ -356,8 +437,9 @@ async fn download_for_target_at(
     current: &str,
     policy: &NetPolicy,
     dir: &Path,
+    explicit_base: Option<&Path>,
     progress: &(dyn Fn(DownloadProgress) + Sync),
-) -> Result<PathBuf, String> {
+) -> Result<DownloadOutcome, String> {
     let gate = || policy.require(Feature::Updates).map_err(str::to_owned);
     gate()?;
     let release = newer_release(url, current)
@@ -392,7 +474,7 @@ async fn download_for_target_at(
     // Try verified NMD1 delta patch first when we have the installed base file
     // and the release provides a matching `.from-<current>.nmd1` asset.
     if let (Some(base_path), Some(delta_name)) = (
-        target.find_base_package(current, dir),
+        target.find_base_package(current, dir, explicit_base),
         target.delta_asset_name(&artifact.name, current),
     ) && let Some(delta_asset) = release.assets.iter().find(|a| {
         a.name == delta_name && a.browser_download_url.starts_with(allowed_download_prefix)
@@ -401,7 +483,7 @@ async fn download_for_target_at(
         let patch_path = dir.join(format!("{safe_name}.nmd1.part"));
         let delta_res = async {
             gate()?;
-            download_verified_file(
+            let downloaded_bytes = download_verified_file(
                 &http,
                 &delta_asset.browser_download_url,
                 &patch_path,
@@ -410,10 +492,20 @@ async fn download_for_target_at(
                 progress,
             )
             .await?;
-            let actual = apply_delta(&base_path, &patch_path, &partial_path)?;
+            let base_clone = base_path.clone();
+            let patch_clone = patch_path.clone();
+            let partial_clone = partial_path.clone();
+            let actual = tokio::task::spawn_blocking(move || {
+                apply_delta(&base_clone, &patch_clone, &partial_clone)
+            })
+            .await
+            .map_err(|e| format!("Delta apply task failed: {e}"))??;
             if actual != expected {
                 return Err("Reconstructed update checksum mismatch.".to_owned());
             }
+            let final_bytes = std::fs::metadata(&partial_path)
+                .map(|m| m.len())
+                .unwrap_or(downloaded_bytes);
             #[cfg(unix)]
             if target == PlatformTarget::LinuxAppImage {
                 use std::os::unix::fs::PermissionsExt;
@@ -421,14 +513,25 @@ async fn download_for_target_at(
                 std::fs::set_permissions(&partial_path, perms).map_err(|e| e.to_string())?;
             }
             std::fs::rename(&partial_path, &target_path).map_err(|e| e.to_string())?;
-            Ok::<PathBuf, String>(target_path.clone())
+            prune_stale_updates(dir, &target_path);
+            Ok::<DownloadOutcome, String>(DownloadOutcome {
+                path: target_path.clone(),
+                used_delta: true,
+                downloaded_bytes,
+                final_bytes,
+            })
         }
         .await;
         let _ = std::fs::remove_file(&patch_path);
         match delta_res {
-            Ok(path) => {
-                log::info!("Applied delta update {} successfully", delta_asset.name);
-                return Ok(path);
+            Ok(outcome) => {
+                log::info!(
+                    "Applied delta update {} ({} B -> {} B)",
+                    delta_asset.name,
+                    outcome.downloaded_bytes,
+                    outcome.final_bytes
+                );
+                return Ok(outcome);
             }
             Err(err) => {
                 log::warn!("Delta update failed ({err}); falling back to full download");
@@ -439,7 +542,7 @@ async fn download_for_target_at(
 
     let result = async {
         gate()?;
-        download_verified_file(
+        let downloaded_bytes = download_verified_file(
             &http,
             &artifact.browser_download_url,
             &partial_path,
@@ -448,6 +551,9 @@ async fn download_for_target_at(
             progress,
         )
         .await?;
+        let final_bytes = std::fs::metadata(&partial_path)
+            .map(|m| m.len())
+            .unwrap_or(downloaded_bytes);
         #[cfg(unix)]
         if target == PlatformTarget::LinuxAppImage {
             use std::os::unix::fs::PermissionsExt;
@@ -455,7 +561,13 @@ async fn download_for_target_at(
             std::fs::set_permissions(&partial_path, perms).map_err(|e| e.to_string())?;
         }
         std::fs::rename(&partial_path, &target_path).map_err(|e| e.to_string())?;
-        Ok(target_path.clone())
+        prune_stale_updates(dir, &target_path);
+        Ok(DownloadOutcome {
+            path: target_path.clone(),
+            used_delta: false,
+            downloaded_bytes,
+            final_bytes,
+        })
     }
     .await;
     if result.is_err() {
@@ -471,7 +583,7 @@ async fn download_verified_file(
     expected_sha256: &str,
     gate: &(dyn Fn() -> Result<(), String> + Sync),
     progress: &(dyn Fn(DownloadProgress) + Sync),
-) -> Result<(), String> {
+) -> Result<u64, String> {
     let mut resp = http
         .get(url)
         .send()
@@ -503,7 +615,7 @@ async fn download_verified_file(
     if actual != expected_sha256 {
         return Err("The download is damaged (checksum mismatch). Try again.".to_owned());
     }
-    Ok(())
+    Ok(received)
 }
 
 /// Applies an `NMD1` delta patch (`scripts/make-delta.py`) to `base_path`,
@@ -839,6 +951,7 @@ mod tests {
                 "0.1.0",
                 &policy,
                 dir.path(),
+                None,
                 &|_| {},
             ))
             .unwrap_err();
@@ -910,7 +1023,7 @@ mod tests {
         let policy = NetPolicy::default();
         let dir = tempfile::tempdir().unwrap();
         let last_progress = std::sync::Mutex::new(None::<DownloadProgress>);
-        let path = rt
+        let outcome = rt
             .block_on(download_for_target_at(
                 &format!("{latest_ok}/latest"),
                 &base_ok,
@@ -918,13 +1031,17 @@ mod tests {
                 "0.12.0",
                 &policy,
                 dir.path(),
+                None,
                 &|p| {
                     *last_progress.lock().unwrap() = Some(p);
                 },
             ))
             .unwrap();
-        assert_eq!(path, dir.path().join(asset_name));
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), payload);
+        assert_eq!(outcome.path, dir.path().join(asset_name));
+        assert!(!outcome.used_delta);
+        assert_eq!(outcome.downloaded_bytes, payload.len() as u64);
+        assert_eq!(outcome.final_bytes, payload.len() as u64);
+        assert_eq!(std::fs::read_to_string(&outcome.path).unwrap(), payload);
         let prog = last_progress.lock().unwrap().clone().unwrap();
         assert_eq!(prog.received, payload.len() as u64);
         assert_eq!(prog.total, Some(payload.len() as u64));
@@ -948,12 +1065,46 @@ mod tests {
                 "0.12.0",
                 &policy,
                 dir_bad.path(),
+                None,
                 &|_| {},
             ))
             .unwrap_err();
         assert!(err.contains("checksum mismatch"), "unexpected error: {err}");
         assert!(!dir_bad.path().join(format!("{asset_name}.part")).exists());
         assert!(!dir_bad.path().join(asset_name).exists());
+    }
+
+    #[test]
+    fn parse_android_apk_from_maps_skips_anonymous_mappings() {
+        let sample = "\
+12c00000-12d00000 rw-p 00000000 00:00 0          [anon:dalvik-main space]
+70000000-70010000 rw-p 00000000 00:00 0
+7f8a000000-7f8a001000 r-xp 00000000 fe:01 1234   /system/lib64/libc.so
+7f9b000000-7f9b200000 r--s 00000000 fe:20 5678   /data/app/~~abc==/io.github.r0madeus.neomodern-xyz==/base.apk
+";
+        assert_eq!(
+            parse_android_apk_from_maps(sample),
+            Some(PathBuf::from(
+                "/data/app/~~abc==/io.github.r0madeus.neomodern-xyz==/base.apk"
+            ))
+        );
+    }
+
+    #[test]
+    fn prune_stale_updates_keeps_only_current_artifact() {
+        let dir = tempfile::tempdir().unwrap();
+        let old_apk = dir.path().join("NeoModern-0.15.0-android-arm64.apk");
+        let new_apk = dir.path().join("NeoModern-0.17.1-android-arm64.apk");
+        let unrelated = dir.path().join("notes.txt");
+        std::fs::write(&old_apk, b"old").unwrap();
+        std::fs::write(&new_apk, b"new").unwrap();
+        std::fs::write(&unrelated, b"keep").unwrap();
+
+        prune_stale_updates(dir.path(), &new_apk);
+
+        assert!(!old_apk.exists());
+        assert!(new_apk.exists());
+        assert!(unrelated.exists());
     }
 
     #[test]

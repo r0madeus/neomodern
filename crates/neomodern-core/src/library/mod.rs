@@ -1302,6 +1302,61 @@ impl Library {
             .ok_or_else(|| LibraryError::NotFound(format!("album {album_id}")))
     }
 
+    /// Encodes a user-chosen artist portrait as a 600x600 JPEG in
+    /// `user_images/artists` with a `custom_` prefix so automatic metadata
+    /// refreshes can detect and warn before replacing it.
+    pub fn set_artist_image_file(&self, artist_name: &str, image_path: &Path) -> Result<String> {
+        let trimmed = artist_name.trim();
+        if trimmed.is_empty() {
+            return Err(LibraryError::NotFound("artist name is empty".into()));
+        }
+        let bytes = encode_cover_jpeg(image_path)?;
+        let dir = self.user_images_dir().join("artists");
+        std::fs::create_dir_all(&dir)?;
+        let hash = scan::fnv1a(&bytes);
+        let name_hash = scan::fnv1a(trimmed.to_lowercase().as_bytes());
+        let dest = dir.join(format!("custom_{name_hash:016x}_{hash:016x}.jpg"));
+        scan::write_atomic(&dest, &bytes)?;
+        let dest_str = scan::display_path(&dest);
+
+        let existing = db::artist_meta(&self.conn(), trimmed)?;
+        let prev_image = existing.as_ref().and_then(|m| m.image.clone());
+        let bio = existing.as_ref().and_then(|m| m.bio.as_deref());
+        db::save_artist_meta(&self.conn(), trimmed, Some(&dest_str), bio, unix_now())?;
+
+        if let Some(old) = prev_image
+            && old != dest_str
+            && db::is_custom_album_cover_path(&old)
+            && Path::new(&old).starts_with(&dir)
+        {
+            let _ = std::fs::remove_file(&old);
+        }
+        self.bump();
+        Ok(dest_str)
+    }
+
+    /// Clears a user-set artist portrait (removing any `custom_` file) while
+    /// keeping the saved biography intact.
+    pub fn clear_artist_image(&self, artist_name: &str) -> Result<()> {
+        let trimmed = artist_name.trim();
+        if trimmed.is_empty() {
+            return Ok(());
+        }
+        let dir = self.user_images_dir().join("artists");
+        let existing = db::artist_meta(&self.conn(), trimmed)?;
+        if let Some(meta) = existing {
+            if let Some(old) = meta.image
+                && db::is_custom_album_cover_path(&old)
+                && Path::new(&old).starts_with(&dir)
+            {
+                let _ = std::fs::remove_file(&old);
+            }
+            db::clear_artist_image(&self.conn(), trimmed)?;
+            self.bump();
+        }
+        Ok(())
+    }
+
     /// Clears an album's cover, deletes any custom or cached cover file, and
     /// immediately re-extracts embedded or folder art from the album's tracks.
     pub fn clear_album_cover(&self, album_id: i64) -> Result<AlbumRow> {

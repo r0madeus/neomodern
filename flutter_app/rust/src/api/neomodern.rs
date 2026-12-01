@@ -1048,6 +1048,8 @@ pub struct UiPrefs {
     pub welcome_dismissed: bool,
     pub sidebar_width: f64,
     pub right_panel_width: f64,
+    pub scan_on_startup: bool,
+    pub show_format_badges: bool,
 }
 
 impl Default for UiPrefs {
@@ -1057,6 +1059,8 @@ impl Default for UiPrefs {
             welcome_dismissed: false,
             sidebar_width: 228.0,
             right_panel_width: 328.0,
+            scan_on_startup: true,
+            show_format_badges: true,
         }
     }
 }
@@ -1523,6 +1527,8 @@ fn validate_and_normalize_ui_prefs(prefs: UiPrefs) -> Result<UiPrefs, String> {
             180.0,
             720.0,
         ),
+        scan_on_startup: prefs.scan_on_startup,
+        show_format_badges: prefs.show_format_badges,
     })
 }
 
@@ -1554,11 +1560,21 @@ fn load_ui_prefs(path: &Path) -> UiPrefs {
         .and_then(|v| v.as_f64())
         .map(|w| sanitize_width(w, defaults.right_panel_width, 180.0, 720.0))
         .unwrap_or(defaults.right_panel_width);
+    let scan_on_startup = val
+        .get("scanOnStartup")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(defaults.scan_on_startup);
+    let show_format_badges = val
+        .get("showFormatBadges")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(defaults.show_format_badges);
     UiPrefs {
         language,
         welcome_dismissed,
         sidebar_width,
         right_panel_width,
+        scan_on_startup,
+        show_format_badges,
     }
 }
 
@@ -1573,6 +1589,8 @@ fn save_ui_prefs(path: &Path, prefs: &UiPrefs) -> Result<(), String> {
         "welcomeDismissed": prefs.welcome_dismissed,
         "sidebarWidth": prefs.sidebar_width,
         "rightPanelWidth": prefs.right_panel_width,
+        "scanOnStartup": prefs.scan_on_startup,
+        "showFormatBadges": prefs.show_format_badges,
     }))
     .map_err(|e| e.to_string())?;
     scan::write_atomic(path, &json).map_err(|e| e.to_string())
@@ -2841,6 +2859,50 @@ pub async fn artist_enrich(name: String) -> Result<Option<UiArtistDetail>, Strin
         .or_else(|| detail.fallback_cover.clone());
     detail.online_albums = info.albums.into_iter().map(Into::into).collect();
     Ok(Some(detail))
+}
+
+pub fn player_move_queue_entry(from: u32, to: u32) -> Result<UiPlayerSnapshot, String> {
+    core()?
+        .player
+        .move_entry(from as usize, to as usize)
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+}
+
+pub fn library_set_album_cover_file(
+    album_id: i64,
+    image_path: String,
+) -> Result<UiAlbumRow, String> {
+    core()?
+        .library
+        .set_album_cover_file(album_id, Path::new(&image_path))
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+}
+
+pub fn library_clear_album_cover(album_id: i64) -> Result<UiAlbumRow, String> {
+    core()?
+        .library
+        .clear_album_cover(album_id)
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+}
+
+pub fn library_set_artist_image_file(
+    artist_name: String,
+    image_path: String,
+) -> Result<String, String> {
+    core()?
+        .library
+        .set_artist_image_file(&artist_name, Path::new(&image_path))
+        .map_err(|e| e.to_string())
+}
+
+pub fn library_clear_artist_image(artist_name: String) -> Result<(), String> {
+    core()?
+        .library
+        .clear_artist_image(&artist_name)
+        .map_err(|e| e.to_string())
 }
 
 pub async fn artist_enrich_all() -> Result<UiArtistScanProgress, String> {
@@ -4820,12 +4882,16 @@ mod tests {
             welcome_dismissed: true,
             sidebar_width: 260.0,
             right_panel_width: 340.0,
+            scan_on_startup: false,
+            show_format_badges: false,
         })
         .unwrap();
         assert_eq!(valid.language, "tr");
         assert!(valid.welcome_dismissed);
         assert_eq!(valid.sidebar_width, 260.0);
         assert_eq!(valid.right_panel_width, 340.0);
+        assert!(!valid.scan_on_startup);
+        assert!(!valid.show_format_badges);
 
         assert!(
             validate_and_normalize_ui_prefs(UiPrefs {

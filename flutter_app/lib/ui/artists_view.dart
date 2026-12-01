@@ -10,6 +10,7 @@ import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/online_album_dialog.dart';
 import 'package:neomodern/ui/tinted_backdrop.dart';
+import 'package:neomodern/ui/widgets/custom_cover_picker.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 import 'package:neomodern/ui/widgets/track_row.dart';
@@ -371,8 +372,13 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
     return 40;
   }
 
-  Future<void> _enrichArtist() async {
+  Future<void> _enrichArtist({bool userInitiated = false}) async {
     if (_enriching) return;
+    if (userInitiated && PlayerController.isCustomCoverPath(_detail.image)) {
+      final ok = await confirmOverwriteCustomCover(context);
+      if (!ok || !mounted) return;
+      await widget.controller.clearArtistImage(_detail.name);
+    }
     setState(() => _enriching = true);
     try {
       final enriched = await widget.controller.enrichArtist(_detail.name);
@@ -746,7 +752,9 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                   const Spacer(),
                 const SizedBox(width: 12),
                 OutlinedButton.icon(
-                  onPressed: _enriching ? null : _enrichArtist,
+                  onPressed: _enriching
+                      ? null
+                      : () => _enrichArtist(userInitiated: true),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white.withValues(alpha: 0.90),
                     disabledForegroundColor:
@@ -778,6 +786,50 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                       fontWeight: FontWeight.w500,
                     ),
                   ),
+                ),
+                const SizedBox(width: 4),
+                PopupMenuButton<String>(
+                  tooltip: t('Edit cover'),
+                  color: AppTheme.zinc900,
+                  icon: Icon(
+                    AppIcons.more,
+                    size: 22,
+                    color: Colors.white.withValues(alpha: 0.78),
+                  ),
+                  onSelected: (action) async {
+                    if (action == 'set_cover') {
+                      final img = await pickLocalImageFile();
+                      if (img != null && mounted) {
+                        await widget.controller
+                            .setArtistImageFile(_detail.name, img);
+                        final refreshed = await widget.controller
+                            .fetchArtistDetail(_detail.name);
+                        if (refreshed != null && mounted) {
+                          setState(() => _detail = refreshed);
+                          widget.onDetailUpdated?.call(refreshed);
+                        }
+                      }
+                    } else if (action == 'clear_cover') {
+                      await widget.controller.clearArtistImage(_detail.name);
+                      final refreshed = await widget.controller
+                          .fetchArtistDetail(_detail.name);
+                      if (refreshed != null && mounted) {
+                        setState(() => _detail = refreshed);
+                        widget.onDetailUpdated?.call(refreshed);
+                      }
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem<String>(
+                      value: 'set_cover',
+                      child: Text(t('Set custom cover')),
+                    ),
+                    if (PlayerController.isCustomCoverPath(_detail.image))
+                      PopupMenuItem<String>(
+                        value: 'clear_cover',
+                        child: Text(t('Reset cover')),
+                      ),
+                  ],
                 ),
               ],
             ),

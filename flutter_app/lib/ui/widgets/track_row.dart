@@ -6,6 +6,7 @@ import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/track_menu.dart';
+import 'package:neomodern/ui/widgets/format_badge.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 
 /// Shared hover-aware desktop track row matching Spotify/Svelte track lists.
@@ -235,6 +236,10 @@ class _DesktopTrackRowState extends State<DesktopTrackRow> {
                     ),
                   ),
                 ),
+              if (ctrl.showFormatBadges) ...[
+                AudioFormatBadge(path: widget.track.path),
+                const SizedBox(width: 10),
+              ],
               AnimatedSaveButton(
                 isSaved: isFav,
                 size: 16,

@@ -2684,25 +2684,72 @@ fn split_name_list(list: &str) -> Vec<String> {
     parts
 }
 
+/// Extracts featured artist names embedded in a track title such as
+/// `"Get Lucky (feat. Pharrell Williams & Nile Rodgers)"` or `"Song [ft. X]"`.
+pub fn split_artists_with_title(raw_artist: &str, title: &str) -> Vec<String> {
+    let mut parts = split_artists(raw_artist);
+    let lower = title.to_lowercase();
+    for marker in [
+        "(feat.",
+        "[feat.",
+        "(feat ",
+        "[feat ",
+        "(ft.",
+        "[ft.",
+        "(ft ",
+        "[ft ",
+        "(featuring ",
+        "[featuring ",
+    ] {
+        let Some(pos) = lower.find(marker) else {
+            continue;
+        };
+        let rest = &title[pos + marker.len()..];
+        let close = if marker.starts_with('(') { ')' } else { ']' };
+        let inside = rest.split(close).next().unwrap_or(rest).trim();
+        for featured in split_artists(inside) {
+            if !parts
+                .iter()
+                .any(|existing| existing.eq_ignore_ascii_case(&featured))
+            {
+                parts.push(featured);
+            }
+        }
+    }
+    parts
+}
+
 pub fn sync_track_artists(conn: &Connection, track_id: i64, raw_artist: &str) -> Result<()> {
+    sync_track_artists_with_title(conn, track_id, raw_artist, "")
+}
+
+pub fn sync_track_artists_with_title(
+    conn: &Connection,
+    track_id: i64,
+    raw_artist: &str,
+    title: &str,
+) -> Result<()> {
     conn.execute("DELETE FROM track_artists WHERE track_id = ?1", [track_id])?;
     let mut st = conn.prepare_cached(
         "INSERT OR IGNORE INTO track_artists(track_id, artist, position)
          VALUES (?1, ?2, ?3)",
     )?;
-    for (idx, name) in split_artists(raw_artist).into_iter().enumerate() {
+    for (idx, name) in split_artists_with_title(raw_artist, title)
+        .into_iter()
+        .enumerate()
+    {
         st.execute(rusqlite::params![track_id, name, idx as i64])?;
     }
     Ok(())
 }
 
 fn backfill_track_artists(conn: &Connection) -> Result<()> {
-    let mut st = conn.prepare("SELECT id, artist FROM tracks")?;
-    let rows: Vec<(i64, String)> = st
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+    let mut st = conn.prepare("SELECT id, artist, title FROM tracks")?;
+    let rows: Vec<(i64, String, String)> = st
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<rusqlite::Result<_>>()?;
-    for (id, artist) in rows {
-        sync_track_artists(conn, id, &artist)?;
+    for (id, artist, title) in rows {
+        sync_track_artists_with_title(conn, id, &artist, &title)?;
     }
     Ok(())
 }
@@ -2803,6 +2850,17 @@ pub fn save_artist_meta(
     bio: Option<&str>,
     fetched_at: i64,
 ) -> Result<ArtistMeta> {
+    let existing_image = artist_meta(conn, name)?.and_then(|m| m.image);
+    let effective_image = match (existing_image.as_deref(), image) {
+        // Never overwrite a user-chosen `custom_` artist portrait with an
+        // auto-fetched image unless the user explicitly cleared it first.
+        (Some(prev), Some(next))
+            if is_custom_album_cover_path(prev) && !is_custom_album_cover_path(next) =>
+        {
+            Some(prev)
+        }
+        (_, other) => other,
+    };
     conn.execute(
         "INSERT INTO artists_meta(name_key, display, image, bio, fetched_at)
          VALUES (?1, ?1, ?2, ?3, ?4)
@@ -2811,9 +2869,17 @@ pub fn save_artist_meta(
             image = COALESCE(excluded.image, image),
             bio = COALESCE(excluded.bio, bio),
             fetched_at = excluded.fetched_at",
-        rusqlite::params![name, image, bio, fetched_at],
+        rusqlite::params![name, effective_image, bio, fetched_at],
     )?;
     artist_meta(conn, name)?.ok_or_else(|| super::LibraryError::Other("meta save failed".into()))
+}
+
+pub fn clear_artist_image(conn: &Connection, name: &str) -> Result<()> {
+    conn.execute(
+        "UPDATE artists_meta SET image = NULL WHERE name_key = ?1",
+        [name],
+    )?;
+    Ok(())
 }
 
 pub fn artist_queue_tracks(conn: &Connection, name: &str) -> Result<Vec<Track>> {
@@ -2917,7 +2983,7 @@ pub fn artist_profile(conn: &Connection, profile: ProfileId, name: &str) -> Resu
     let canonical = tracks
         .first()
         .and_then(|t| {
-            split_artists(&t.artist)
+            split_artists_with_title(&t.artist, &t.title)
                 .into_iter()
                 .find(|a| a.eq_ignore_ascii_case(name))
         })

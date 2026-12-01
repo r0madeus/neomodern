@@ -110,6 +110,23 @@ pub enum Msg {
         done: bool,
         error: Option<String>,
     },
+    /// Phone → computer: one base64-encoded chunk of a track pushed to the PC.
+    TransferPushChunk {
+        id: u32,
+        seq: u32,
+        total_size: u64,
+        file_name: String,
+        artist: String,
+        album: String,
+        data_b64: String,
+        done: bool,
+    },
+    /// Computer → phone: final acknowledgement for a `TransferPushChunk` stream.
+    TransferPushDone {
+        id: u32,
+        saved_path: Option<String>,
+        error: Option<String>,
+    },
     Ping {},
     Pong {},
     Error {
@@ -291,6 +308,23 @@ impl Msg {
                         .is_some_and(|e| e.chars().count() > MAX_MESSAGE_CHARS)
                 {
                     return Err("bad transfer chunk".into());
+                }
+            }
+            Self::TransferPushChunk {
+                file_name,
+                data_b64,
+                ..
+            } => {
+                if file_name.chars().count() > 260 || data_b64.len() > 512 * 1024 {
+                    return Err("bad transfer push chunk".into());
+                }
+            }
+            Self::TransferPushDone { error, .. } => {
+                if error
+                    .as_ref()
+                    .is_some_and(|e| e.chars().count() > MAX_MESSAGE_CHARS)
+                {
+                    return Err("bad transfer push reply".into());
                 }
             }
             Self::SyncOffer {}

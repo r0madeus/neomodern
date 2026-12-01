@@ -1214,6 +1214,27 @@ impl SyncService {
             .map_err(|_| "the connection closed".to_owned())?
     }
 
+    /// Pushes a single local track file from the phone to the connected
+    /// paired computer and indexes it into the computer's library.
+    pub async fn transfer_push_track(&self, track_id: i64) -> Result<String, String> {
+        let ctl = {
+            let st = self.sh.state();
+            st.client
+                .as_ref()
+                .and_then(|c| st.sessions.get(&c.peer_id))
+                .map(|s| s.ctl.clone())
+        }
+        .ok_or("not connected to the computer")?;
+        let (reply, answer) = oneshot::channel();
+        ctl.send(Ctl::TransferPush { track_id, reply })
+            .await
+            .map_err(|_| "not connected to the computer")?;
+        tokio::time::timeout(Duration::from_secs(120), answer)
+            .await
+            .map_err(|_| "track transfer timed out".to_owned())?
+            .map_err(|_| "the connection closed".to_owned())?
+    }
+
     async fn remote_queue_page_cmd(&self, cmd: RemoteCmd) -> Result<QueuePage, String> {
         self.remote_request(cmd)
             .await?

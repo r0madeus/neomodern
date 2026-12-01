@@ -884,6 +884,11 @@ Future<String> syncTransferPullTrack({required PlatformInt64 trackId}) =>
       trackId: trackId,
     );
 
+Future<String> syncTransferPushTrack({required PlatformInt64 trackId}) =>
+    RustLib.instance.api.crateApiNeomodernSyncTransferPushTrack(
+      trackId: trackId,
+    );
+
 Future<UiTrackTags> trackTagsRead({required String path}) =>
     RustLib.instance.api.crateApiNeomodernTrackTagsRead(path: path);
 

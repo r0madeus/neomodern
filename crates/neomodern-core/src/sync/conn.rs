@@ -78,6 +78,11 @@ pub(super) enum Ctl {
         dest_dir: PathBuf,
         reply: oneshot::Sender<Result<String, String>>,
     },
+    /// Client: push a local track file from the phone to the computer.
+    TransferPush {
+        track_id: i64,
+        reply: oneshot::Sender<Result<String, String>>,
+    },
 }
 
 struct InFlightPull {
@@ -87,6 +92,14 @@ struct InFlightPull {
     file: Option<std::fs::File>,
     expected_seq: u32,
     reply: oneshot::Sender<Result<String, String>>,
+}
+
+struct InFlightPushRecv {
+    dest_dir: PathBuf,
+    part_path: PathBuf,
+    final_path: PathBuf,
+    file: std::fs::File,
+    expected_seq: u32,
 }
 
 /// How a session ended.
@@ -136,6 +149,8 @@ struct Conn {
     pending: HashMap<u32, oneshot::Sender<Result<Option<QueuePage>, String>>>,
     pending_transfer_search: HashMap<u32, oneshot::Sender<Result<Vec<TransferTrackInfo>, String>>>,
     pending_transfer_pull: HashMap<u32, InFlightPull>,
+    pending_transfer_push: HashMap<u32, oneshot::Sender<Result<String, String>>>,
+    incoming_transfer_push: HashMap<u32, InFlightPushRecv>,
     last_position_emit: Option<Instant>,
     /// The computer understands `upNextPage` (app 0.9.6+). For an older one
     /// the phone asks for a plain queue page instead (see `send_remote`).
@@ -215,6 +230,8 @@ pub(super) async fn run(
         pending: HashMap::new(),
         pending_transfer_search: HashMap::new(),
         pending_transfer_pull: HashMap::new(),
+        pending_transfer_push: HashMap::new(),
+        incoming_transfer_push: HashMap::new(),
         last_position_emit: None,
         peer_up_next: true,
         up_next_shift: HashMap::new(),
@@ -463,6 +480,17 @@ impl Conn {
                 let _ = reply.send(Err("only a phone can pull files from the computer".into()));
                 Ok(())
             }
+            (Ctl::TransferPush { track_id, reply }, Role::Client) => {
+                let id = self.next_request;
+                self.next_request = self.next_request.wrapping_add(1).max(1);
+                self.pending_transfer_push.retain(|_, r| !r.is_closed());
+                self.pending_transfer_push.insert(id, reply);
+                self.send_transfer_push(id, track_id).await
+            }
+            (Ctl::TransferPush { reply, .. }, Role::Server) => {
+                let _ = reply.send(Err("only a phone can push files to the computer".into()));
+                Ok(())
+            }
         }
     }
 
@@ -535,6 +563,33 @@ impl Conn {
             } => {
                 self.on_transfer_chunk(id, seq, file_name, artist, album, data_b64, done, error)
                     .await
+            }
+            Msg::TransferPushChunk {
+                id,
+                seq,
+                file_name,
+                artist,
+                album,
+                data_b64,
+                done,
+                ..
+            } => {
+                self.on_transfer_push_chunk(id, seq, file_name, artist, album, data_b64, done)
+                    .await
+            }
+            Msg::TransferPushDone {
+                id,
+                saved_path,
+                error,
+            } => {
+                if let Some(reply) = self.pending_transfer_push.remove(&id) {
+                    let _ = reply.send(match (saved_path, error) {
+                        (Some(p), None) => Ok(p),
+                        (_, Some(e)) => Err(e),
+                        (None, None) => Err("computer did not return saved path".into()),
+                    });
+                }
+                Ok(())
             }
             Msg::State { state } => {
                 if self.role == Role::Client {
@@ -1139,6 +1194,250 @@ impl Conn {
             self.pending_transfer_pull.insert(id, pull);
         }
         Ok(())
+    }
+
+    async fn send_transfer_push(&mut self, id: u32, track_id: i64) -> Result<(), String> {
+        let lib = Arc::clone(&self.sh.lib);
+        let row = run_blocking(move || lib.track_by_id(track_id).ok().flatten())
+            .await
+            .ok()
+            .flatten();
+        let Some(row) = row else {
+            if let Some(reply) = self.pending_transfer_push.remove(&id) {
+                let _ = reply.send(Err("track not found on this device".into()));
+            }
+            return Ok(());
+        };
+        let path = PathBuf::from(&row.path);
+        let file_name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("track.audio")
+            .to_owned();
+        let total_size = match std::fs::metadata(&path) {
+            Ok(m) => m.len(),
+            Err(e) => {
+                if let Some(reply) = self.pending_transfer_push.remove(&id) {
+                    let _ = reply.send(Err(format!("could not read track: {e}")));
+                }
+                return Ok(());
+            }
+        };
+        let mut file = match std::fs::File::open(&path) {
+            Ok(f) => f,
+            Err(e) => {
+                if let Some(reply) = self.pending_transfer_push.remove(&id) {
+                    let _ = reply.send(Err(format!("could not open track: {e}")));
+                }
+                return Ok(());
+            }
+        };
+
+        const CHUNK_BYTES: usize = 256 * 1024;
+        let mut buf = vec![0u8; CHUNK_BYTES];
+        let mut seq = 0u32;
+        let mut sent_bytes = 0u64;
+        loop {
+            let n = match file.read(&mut buf) {
+                Ok(n) => n,
+                Err(e) => {
+                    if let Some(reply) = self.pending_transfer_push.remove(&id) {
+                        let _ = reply.send(Err(format!("read error: {e}")));
+                    }
+                    return Ok(());
+                }
+            };
+            sent_bytes = sent_bytes.saturating_add(n as u64);
+            let done = n == 0 || sent_bytes >= total_size;
+            self.send(&Msg::TransferPushChunk {
+                id,
+                seq,
+                total_size,
+                file_name: if seq == 0 {
+                    file_name.clone()
+                } else {
+                    String::new()
+                },
+                artist: if seq == 0 {
+                    row.artist.clone()
+                } else {
+                    String::new()
+                },
+                album: if seq == 0 {
+                    row.album.clone()
+                } else {
+                    String::new()
+                },
+                data_b64: b64_encode(&buf[..n]),
+                done,
+            })
+            .await?;
+            if done {
+                break;
+            }
+            seq = seq.saturating_add(1);
+        }
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn on_transfer_push_chunk(
+        &mut self,
+        id: u32,
+        seq: u32,
+        file_name: String,
+        artist: String,
+        album: String,
+        data_b64: String,
+        done: bool,
+    ) -> Result<(), String> {
+        if self.role != Role::Server {
+            return Ok(());
+        }
+        let mut recv = match self.incoming_transfer_push.remove(&id) {
+            Some(r) => r,
+            None => {
+                if seq != 0 {
+                    return self
+                        .send(&Msg::TransferPushDone {
+                            id,
+                            saved_path: None,
+                            error: Some("out-of-order push chunk".into()),
+                        })
+                        .await;
+                }
+                let lib = Arc::clone(&self.sh.lib);
+                let fallback_root = self
+                    .sh
+                    .backup_dir
+                    .parent()
+                    .map(|p| p.join("transfers"))
+                    .unwrap_or_else(|| self.sh.backup_dir.join("transfers"));
+                let dest_dir = run_blocking(move || {
+                    lib.folders()
+                        .ok()
+                        .and_then(|fs| {
+                            fs.into_iter()
+                                .map(|f| PathBuf::from(f.path))
+                                .find(|p| p.is_dir())
+                        })
+                        .unwrap_or(fallback_root)
+                })
+                .await
+                .unwrap_or_else(|_| self.sh.backup_dir.join("transfers"));
+
+                let safe_artist = sanitize_segment(&artist, "Unknown Artist");
+                let safe_album = sanitize_segment(&album, "Transfers");
+                let safe_name = sanitize_segment(&file_name, "track.audio");
+                let target_dir = dest_dir.join(safe_artist).join(safe_album);
+                if let Err(e) = std::fs::create_dir_all(&target_dir) {
+                    return self
+                        .send(&Msg::TransferPushDone {
+                            id,
+                            saved_path: None,
+                            error: Some(format!("could not create folder on computer: {e}")),
+                        })
+                        .await;
+                }
+                let final_path = target_dir.join(&safe_name);
+                let part_path = target_dir.join(format!(".{safe_name}.{id}.part"));
+                let file = match std::fs::File::create(&part_path) {
+                    Ok(f) => f,
+                    Err(e) => {
+                        return self
+                            .send(&Msg::TransferPushDone {
+                                id,
+                                saved_path: None,
+                                error: Some(format!("could not create file on computer: {e}")),
+                            })
+                            .await;
+                    }
+                };
+                InFlightPushRecv {
+                    dest_dir,
+                    part_path,
+                    final_path,
+                    file,
+                    expected_seq: 0,
+                }
+            }
+        };
+
+        if seq != recv.expected_seq {
+            let _ = std::fs::remove_file(&recv.part_path);
+            return self
+                .send(&Msg::TransferPushDone {
+                    id,
+                    saved_path: None,
+                    error: Some("out-of-order push chunk".into()),
+                })
+                .await;
+        }
+        let bytes = match b64_decode(&data_b64) {
+            Ok(b) => b,
+            Err(e) => {
+                let _ = std::fs::remove_file(&recv.part_path);
+                return self
+                    .send(&Msg::TransferPushDone {
+                        id,
+                        saved_path: None,
+                        error: Some(e),
+                    })
+                    .await;
+            }
+        };
+        if let Err(e) = recv.file.write_all(&bytes) {
+            let _ = std::fs::remove_file(&recv.part_path);
+            return self
+                .send(&Msg::TransferPushDone {
+                    id,
+                    saved_path: None,
+                    error: Some(format!("write error on computer: {e}")),
+                })
+                .await;
+        }
+        recv.expected_seq = recv.expected_seq.saturating_add(1);
+
+        if done {
+            let _ = recv.file.flush();
+            drop(recv.file);
+            if let Err(e) = std::fs::rename(&recv.part_path, &recv.final_path) {
+                let _ = std::fs::remove_file(&recv.part_path);
+                return self
+                    .send(&Msg::TransferPushDone {
+                        id,
+                        saved_path: None,
+                        error: Some(format!("could not finalize file on computer: {e}")),
+                    })
+                    .await;
+            }
+            let lib = Arc::clone(&self.sh.lib);
+            let dest_root = recv.dest_dir;
+            let final_str = crate::library::scan::display_path(&recv.final_path);
+            let final_str_for_scan = final_str.clone();
+            let _ = run_blocking(move || {
+                let root_str = crate::library::scan::display_path(&dest_root);
+                let folder_id = lib
+                    .folders()
+                    .ok()
+                    .and_then(|fs| fs.into_iter().find(|f| f.path == root_str).map(|f| f.id))
+                    .or_else(|| lib.add_folder(&root_str).ok());
+                if let Some(fid) = folder_id {
+                    let _ = lib.rescan_files(&[(final_str_for_scan, fid)]);
+                }
+                Ok::<_, String>(())
+            })
+            .await;
+            self.send(&Msg::TransferPushDone {
+                id,
+                saved_path: Some(final_str),
+                error: None,
+            })
+            .await
+        } else {
+            self.incoming_transfer_push.insert(id, recv);
+            Ok(())
+        }
     }
 }
 

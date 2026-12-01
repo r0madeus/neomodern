@@ -4787,6 +4787,10 @@ pub async fn sync_transfer_pull_track(track_id: i64) -> Result<String, String> {
     state.sync.transfer_pull_track(track_id, dest_dir).await
 }
 
+pub async fn sync_transfer_push_track(track_id: i64) -> Result<String, String> {
+    core()?.sync.transfer_push_track(track_id).await
+}
+
 // ---------------------------------------------------------------------
 // Tag Editor
 // ---------------------------------------------------------------------

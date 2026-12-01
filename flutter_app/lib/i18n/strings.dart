@@ -885,6 +885,13 @@ class AppStrings {
     'Transfer': 'Aktar',
     'No hidden tracks.': 'Gizlenmiş şarkı yok.',
     'Unhidden "{title}"': '"{title}" tekrar gösteriliyor',
+    'From PC': 'PC\'den Al',
+    'Send to PC': 'PC\'ye Gönder',
+    'Send to PC (Wi-Fi)': 'Bilgisayara Gönder (Wi-Fi)',
+    'Sent "{title}" to PC': '"{title}" bilgisayara gönderildi',
+    'Search songs on this device...': 'Bu cihazdaki şarkılarda ara...',
+    'No matching songs on this device.': 'Bu cihazda eşleşen şarkı bulunamadı.',
+    'Wi-Fi Transfer': 'Wi-Fi Aktarımı',
   };
 }
 

@@ -135,6 +135,8 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('Studio PC'), findsOneWidget);
+    expect(find.text('From PC'), findsOneWidget);
+    expect(find.text('Send to PC'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
   });
 }

@@ -861,6 +861,20 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  bool get hasConnectedComputer =>
+      _syncStatus?.peers.any((p) => p.connected && p.kind == 'computer') ??
+      false;
+
+  Future<String?> transferPushTrack(PlatformInt64 trackId) async {
+    try {
+      return await syncTransferPushTrack(trackId: trackId);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
   Future<void> playAllFromSearch(int startIndex) async {
     final query = _trackSearch.trim();
     await _runPlayerCmd(

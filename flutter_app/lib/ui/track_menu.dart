@@ -112,6 +112,7 @@ class TrackMenu {
     VoidCallback? onRemoveFromPlaylist,
   }) async {
     final isFav = controller.isFavorite(track.id);
+    final hasConnectedPc = controller.hasConnectedComputer;
     final useBottomSheet =
         Platform.isAndroid || MediaQuery.sizeOf(context).width < 700;
 
@@ -124,6 +125,7 @@ class TrackMenu {
         hasRemoveFromPlaylist: onRemoveFromPlaylist != null,
         hasArtist: track.artist.isNotEmpty && onOpenArtist != null,
         hasAlbum: track.albumId != null && onOpenAlbum != null,
+        hasConnectedPc: hasConnectedPc,
       );
     } else {
       final overlay =
@@ -206,6 +208,14 @@ class TrackMenu {
               value: 'album',
               child: _MenuRow(icon: AppIcons.albums, label: t('Go to Album')),
             ),
+          if (hasConnectedPc)
+            PopupMenuItem<String>(
+              value: 'send_to_pc',
+              child: _MenuRow(
+                icon: AppIcons.upload,
+                label: t('Send to PC (Wi-Fi)'),
+              ),
+            ),
           const PopupMenuDivider(),
           PopupMenuItem<String>(
             value: 'hide',
@@ -269,6 +279,19 @@ class TrackMenu {
       case 'album':
         if (track.albumId != null) {
           onOpenAlbum?.call(track.albumId!);
+        }
+      case 'send_to_pc':
+        final saved = await controller.transferPushTrack(track.id);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                saved != null
+                    ? t('Sent "{title}" to PC', {'title': track.title})
+                    : (controller.lastError ?? t('Track transfer failed.')),
+              ),
+            ),
+          );
         }
       case 'hide':
         final ok = await controller.hideTrack(track.id, hidden: true);
@@ -344,6 +367,7 @@ class TrackMenu {
     required bool hasRemoveFromPlaylist,
     required bool hasArtist,
     required bool hasAlbum,
+    required bool hasConnectedPc,
   }) {
     final subtitle = [
       if (track.artist.isNotEmpty) track.artist,
@@ -528,6 +552,13 @@ class TrackMenu {
                     label: t('Go to Album'),
                   ),
                 const Divider(height: 12, color: AppTheme.hairline),
+                if (hasConnectedPc)
+                  item(
+                    sheetCtx: sheetCtx,
+                    value: 'send_to_pc',
+                    icon: AppIcons.upload,
+                    label: t('Send to PC (Wi-Fi)'),
+                  ),
                 item(
                   sheetCtx: sheetCtx,
                   value: 'hide',

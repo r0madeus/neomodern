@@ -1705,6 +1705,37 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  /// Pairs this device with a host running NeoModern on the same LAN using
+  /// its `IP:port` address and 6-digit pairing code. Returns `null` on success
+  /// or an error string on failure.
+  Future<String?> connectPair(String address, String code) async {
+    try {
+      _syncStatus = await syncConnectPair(address: address, code: code);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      final err = e.toString();
+      _lastError = err;
+      notifyListeners();
+      return err;
+    }
+  }
+
+  /// Pairs this device using a scanned QR pairing link payload. Returns `null`
+  /// on success or an error string on failure.
+  Future<String?> connectPairLink(String linkText) async {
+    try {
+      _syncStatus = await syncConnectPairLink(linkText: linkText);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      final err = e.toString();
+      _lastError = err;
+      notifyListeners();
+      return err;
+    }
+  }
+
   Future<void> setPartyEnabled(bool enabled) async {
     try {
       _partyStatus = await partySetEnabled(enabled: enabled);

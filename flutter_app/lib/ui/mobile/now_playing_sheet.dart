@@ -2296,7 +2296,7 @@ class _QueueSheetState extends State<QueueSheet> {
                                 ),
                               );
                             }
-                            final cover =
+                            final cover = ctrl.trackCoverCached(item.path) ??
                                 MobileCoverCache.cachedTrackCover(item.path);
                             return InkWell(
                               onTap: () => ctrl.playIndex(queueIndex),

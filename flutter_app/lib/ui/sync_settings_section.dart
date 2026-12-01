@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
+import 'package:neomodern/platform/android_audio_bridge.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
+import 'package:neomodern/ui/widgets/error_toast.dart';
 
 class QrMatrixView extends StatelessWidget {
   const QrMatrixView({
@@ -78,14 +80,84 @@ class SyncSettingsSection extends StatefulWidget {
 
 class _SyncSettingsSectionState extends State<SyncSettingsSection> {
   final TextEditingController _deviceNameCtrl = TextEditingController();
+  final TextEditingController _pairAddressCtrl = TextEditingController();
+  final TextEditingController _pairCodeCtrl = TextEditingController();
   String? _seededDeviceName;
   String? _deviceNameError;
   bool _savingName = false;
+  bool _pairingBusy = false;
+  String? _pairError;
+  String? _pairSuccess;
 
   @override
   void dispose() {
     _deviceNameCtrl.dispose();
+    _pairAddressCtrl.dispose();
+    _pairCodeCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _connectManual() async {
+    final address = _pairAddressCtrl.text.trim();
+    final code = _pairCodeCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (address.isEmpty || code.length < 6) {
+      setState(() {
+        _pairSuccess = null;
+        _pairError = t(
+          'Enter your computer\'s IP:port and 6-digit pairing code, or scan its QR code.',
+        );
+      });
+      return;
+    }
+    setState(() {
+      _pairingBusy = true;
+      _pairError = null;
+      _pairSuccess = null;
+    });
+    final err = await widget.controller.connectPair(address, code);
+    if (!mounted) return;
+    setState(() {
+      _pairingBusy = false;
+      if (err == null) {
+        _pairAddressCtrl.clear();
+        _pairCodeCtrl.clear();
+        _pairSuccess = t('Paired successfully!');
+      } else {
+        _pairError = friendlyErrorMessage(err);
+      }
+    });
+  }
+
+  Future<void> _connectQr() async {
+    setState(() {
+      _pairingBusy = true;
+      _pairError = null;
+      _pairSuccess = null;
+    });
+    try {
+      final scanned = await AndroidPlatformBridge.scanQrCode();
+      final link = scanned?.trim();
+      if (link == null || link.isEmpty) {
+        if (mounted) setState(() => _pairingBusy = false);
+        return;
+      }
+      final err = await widget.controller.connectPairLink(link);
+      if (!mounted) return;
+      setState(() {
+        _pairingBusy = false;
+        if (err == null) {
+          _pairSuccess = t('Paired successfully!');
+        } else {
+          _pairError = friendlyErrorMessage(err);
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _pairingBusy = false;
+        _pairError = friendlyErrorMessage(e.toString());
+      });
+    }
   }
 
   Future<void> _saveDeviceName() async {
@@ -316,6 +388,82 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                   onRemove: () => ctrl.removeSyncPeer(peers[i].id),
                 ),
               ],
+          ],
+        ),
+        const SizedBox(height: 20),
+        _SectionCard(
+          title: t('Connect to a Computer'),
+          subtitle: t(
+            'Enter your computer\'s IP:port and 6-digit pairing code, or scan its QR code.',
+          ),
+          trailing: AndroidPlatformBridge.isAndroid
+              ? OutlinedButton.icon(
+                  onPressed: _pairingBusy ? null : _connectQr,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.accent400,
+                    side: const BorderSide(color: AppTheme.zinc800),
+                  ),
+                  icon: const Icon(AppIcons.qrScan, size: 16),
+                  label: Text(t('Scan QR')),
+                )
+              : null,
+          children: [
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: 220,
+                  child: TextField(
+                    controller: _pairAddressCtrl,
+                    enabled: !_pairingBusy,
+                    decoration: InputDecoration(
+                      labelText: t('Address (e.g. 192.168.1.20:47321)'),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 130,
+                  child: TextField(
+                    controller: _pairCodeCtrl,
+                    enabled: !_pairingBusy,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: t('6-digit code'),
+                      isDense: true,
+                    ),
+                    onSubmitted: (_) => _connectManual(),
+                  ),
+                ),
+                FilledButton(
+                  onPressed: _pairingBusy ? null : _connectManual,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.accent500,
+                    foregroundColor: AppTheme.zinc950,
+                  ),
+                  child: Text(
+                    t('Connect'),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            if (_pairError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _pairError!,
+                style: const TextStyle(fontSize: 12, color: AppTheme.danger),
+              ),
+            ],
+            if (_pairSuccess != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _pairSuccess!,
+                style: const TextStyle(fontSize: 12, color: AppTheme.accent400),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 20),

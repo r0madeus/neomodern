@@ -3386,6 +3386,22 @@ pub async fn sync_pair_close() -> Result<UiSyncStatus, String> {
     state.sync.status().await.map(Into::into)
 }
 
+pub async fn sync_connect_pair(address: String, code: String) -> Result<UiSyncStatus, String> {
+    core()?
+        .sync
+        .connect_pair(&address, &code)
+        .await
+        .map(Into::into)
+}
+
+pub async fn sync_connect_pair_link(link_text: String) -> Result<UiSyncStatus, String> {
+    core()?
+        .sync
+        .connect_pair_link(&link_text)
+        .await
+        .map(Into::into)
+}
+
 pub async fn sync_remove_peer(peer_id: String) -> Result<UiSyncStatus, String> {
     core()?.sync.remove_peer(&peer_id).await.map(Into::into)
 }

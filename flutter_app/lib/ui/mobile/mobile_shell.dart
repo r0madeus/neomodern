@@ -21,6 +21,7 @@ import 'package:neomodern/ui/online_album_dialog.dart';
 import 'package:neomodern/ui/profiles_dialog.dart';
 import 'package:neomodern/ui/sources_view.dart';
 import 'package:neomodern/ui/track_menu.dart';
+import 'package:neomodern/ui/widgets/error_toast.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/update_banner.dart';
@@ -157,6 +158,21 @@ class _MobileShellState extends State<MobileShell> {
 
     final code = scanned?.trim();
     if (code == null || code.isEmpty || !mounted) return;
+
+    final lower = code.toLowerCase();
+    if (lower.startsWith('foomodern://') || lower.startsWith('neomodern://')) {
+      final err = await widget.controller.connectPairLink(code);
+      if (!mounted) return;
+      if (err == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(t('Paired successfully!')),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
 
     await showDialog<void>(
       context: context,
@@ -483,52 +499,6 @@ class _MobileShellState extends State<MobileShell> {
                     child: UpdateBanner(controller: ctrl, compact: true),
                   ),
 
-                if (ctrl.lastError != null)
-                  SafeArea(
-                    bottom: false,
-                    top: _hasAudioPermission,
-                    child: Container(
-                      width: double.infinity,
-                      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.danger.withValues(alpha: 0.22),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            AppIcons.warning,
-                            size: 16,
-                            color: AppTheme.danger,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              ctrl.lastError!,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: AppTheme.zinc100,
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            iconSize: 16,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                            icon: const Icon(AppIcons.close),
-                            onPressed: ctrl.clearError,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
                 // Nested navigator keeps MiniPlayer + bottom nav persistent
                 // across Album, Artist, Playlist, Mix, Genre, and Settings.
                 Expanded(
@@ -594,6 +564,12 @@ class _MobileShellState extends State<MobileShell> {
                   ),
                 ),
               ),
+            ),
+
+            ErrorToastOverlay(
+              message: ctrl.lastError,
+              onDismiss: ctrl.clearError,
+              bottomOffset: bottomInset + 136,
             ),
 
             if (ctrl.isProfileLocked) ProfileLockOverlay(controller: ctrl),

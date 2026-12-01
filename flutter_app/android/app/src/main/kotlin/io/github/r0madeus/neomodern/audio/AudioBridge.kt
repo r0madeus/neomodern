@@ -277,7 +277,6 @@ class AudioBridge(private val context: Context) :
                 val enabled = call.argument<Boolean>("enabled") ?: false
                 val preampDb = call.argument<Number>("preampDb")?.toDouble() ?: 0.0
                 val gainsDb = parseGainsDb(call.argument<Any>("gainsDb"))
-                PlayerHolder.setAudioOffloadEnabled(!enabled)
                 fx.setEqualizer(player.audioSessionId, enabled, preampDb, gainsDb)
                 result.success(null)
             }

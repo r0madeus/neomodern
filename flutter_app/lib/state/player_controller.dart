@@ -2272,6 +2272,27 @@ class PlayerController extends ChangeNotifier {
     );
   }
 
+  Future<List<UiExternalTrack>> searchAllEnabledExternalSources(
+    String query, {
+    int limit = 15,
+  }) async {
+    final enabled = _sourceProviders.where((p) => p.enabled).toList();
+    if (enabled.isEmpty || query.trim().isEmpty) return const [];
+    final out = <UiExternalTrack>[];
+    for (final p in enabled) {
+      try {
+        final rows = await sourceProviderSearch(
+          providerId: p.id,
+          query: query,
+          limit: limit,
+        );
+        out.addAll(rows);
+        if (out.length >= limit) break;
+      } catch (_) {}
+    }
+    return out.take(limit).toList();
+  }
+
   String? _loadingExternalKey;
   int _externalPlaySeq = 0;
 

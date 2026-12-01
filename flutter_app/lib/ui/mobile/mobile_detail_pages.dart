@@ -664,6 +664,8 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
   }
 
   String? _autoEnrichedArtist;
+  List<UiExternalTrack> _externalTracks = const [];
+  bool _loadingExternal = false;
 
   Future<void> _load() async {
     try {
@@ -678,6 +680,22 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
             _autoEnrichedArtist != d.name) {
           _autoEnrichedArtist = d.name;
           unawaited(_enrichArtist());
+        }
+        if (d != null && d.tracks.isEmpty) {
+          setState(() => _loadingExternal = true);
+          unawaited(
+            widget.controller
+                .searchAllEnabledExternalSources(d.name, limit: 15)
+                .then((rows) {
+              if (!mounted) return;
+              setState(() {
+                _externalTracks = rows;
+                _loadingExternal = false;
+              });
+            }).catchError((_) {
+              if (mounted) setState(() => _loadingExternal = false);
+            }),
+          );
         }
       }
     } catch (_) {
@@ -861,10 +879,18 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
                   child: Text(
-                    t('{albums} albums · {tracks} tracks', {
-                      'albums': detail.albumCount,
-                      'tracks': detail.trackCount,
-                    }),
+                    (detail.trackCount > 0 || detail.albumCount > 0)
+                        ? t('{albums} albums · {tracks} tracks', {
+                            'albums': detail.albumCount,
+                            'tracks': detail.trackCount,
+                          })
+                        : [
+                            if (detail.onlineAlbums.isNotEmpty)
+                              t('{n} albums', {
+                                'n': detail.onlineAlbums.length,
+                              }),
+                            t('Online'),
+                          ].join(' · '),
                     style: AppTheme.monoStyle(
                       fontSize: 12,
                       color: AppTheme.zinc400,
@@ -961,8 +987,15 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
                               detail.tracks.any(
                                 (tr) => tr.path == ctrl.snapshot.current?.path,
                               ),
-                          disabled: detail.tracks.isEmpty,
-                          onPressed: () => ctrl.playArtist(detail.name),
+                          disabled: detail.tracks.isEmpty &&
+                              _externalTracks.isEmpty,
+                          onPressed: () {
+                            if (detail.tracks.isNotEmpty) {
+                              ctrl.playArtist(detail.name);
+                            } else if (_externalTracks.isNotEmpty) {
+                              ctrl.playExternalTrack(_externalTracks.first);
+                            }
+                          },
                         ),
                     ],
                   ),
@@ -1093,24 +1126,87 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
                 ],
                 if (detail.bio != null && detail.bio!.trim().isNotEmpty)
                   _buildAboutSection(detail.bio!),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                  child: Text(
-                    t('All Tracks'),
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                if (detail.tracks.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                    child: Text(
+                      t('All Tracks'),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
-                ),
-                for (var i = 0; i < detail.tracks.length; i++)
-                  MobileTrackTile(
-                    controller: ctrl,
-                    track: detail.tracks[i],
-                    onTap: () => ctrl.playArtist(detail.name, startIndex: i),
-                    onOpenAlbum: widget.onOpenAlbum,
+                  for (var i = 0; i < detail.tracks.length; i++)
+                    MobileTrackTile(
+                      controller: ctrl,
+                      track: detail.tracks[i],
+                      onTap: () => ctrl.playArtist(detail.name, startIndex: i),
+                      onOpenAlbum: widget.onOpenAlbum,
+                    ),
+                ] else if (_loadingExternal) ...[
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 28),
+                    child: Center(child: CircularProgressIndicator()),
                   ),
+                ] else if (_externalTracks.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                    child: Text(
+                      t('Online'),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  for (final tr in _externalTracks)
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                      ),
+                      leading: const Icon(
+                        AppIcons.songs,
+                        size: 18,
+                        color: AppTheme.accent400,
+                      ),
+                      title: Text(
+                        tr.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppTheme.zinc100,
+                        ),
+                      ),
+                      subtitle: Text(
+                        tr.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.zinc400,
+                        ),
+                      ),
+                      trailing: ctrl.isLoadingExternalTrack(tr)
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : IconButton(
+                              tooltip: t('Play'),
+                              icon: const Icon(
+                                AppIcons.play,
+                                color: AppTheme.accent400,
+                              ),
+                              onPressed: () => ctrl.playExternalTrack(tr),
+                            ),
+                      onTap: () => ctrl.playExternalTrack(tr),
+                    ),
+                ],
               ],
             ),
           Positioned(
@@ -1120,7 +1216,7 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
             child: MobilePageHeader(
               title: detail?.name ?? widget.artistName,
               scrolled: _docked,
-              dockedPlay: _docked && detail != null
+              dockedPlay: _docked && detail != null && detail.tracks.isNotEmpty
                   ? StickyPlayButton(
                       playing: ctrl.isPlaying,
                       docked: true,

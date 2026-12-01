@@ -3452,11 +3452,11 @@ pub fn library_artists_page(
 }
 
 pub fn library_artist_detail(name: String) -> Result<Option<UiArtistDetail>, String> {
-    let lib = &core()?.library;
-    let profile = lib.artist_profile(&name).map_err(|e| e.to_string())?;
-    if profile.track_count == 0 && profile.album_count == 0 {
+    if name.trim().is_empty() {
         return Ok(None);
     }
+    let lib = &core()?.library;
+    let profile = lib.artist_profile(&name).map_err(|e| e.to_string())?;
     Ok(Some(profile.into()))
 }
 
@@ -3505,12 +3505,7 @@ pub async fn artist_enrich(name: String) -> Result<Option<UiArtistDetail>, Strin
         .library
         .artist_profile(&name)
         .map_err(|e| e.to_string())?;
-    if profile.track_count == 0
-        && profile.album_count == 0
-        && info.image.is_none()
-        && info.bio.is_none()
-        && info.albums.is_empty()
-    {
+    if name.trim().is_empty() {
         return Ok(None);
     }
     let mut detail: UiArtistDetail = profile.into();

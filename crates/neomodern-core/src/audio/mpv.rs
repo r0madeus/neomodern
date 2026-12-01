@@ -510,6 +510,17 @@ impl MpvEngine {
             i.set_property("input-default-bindings", "no")?;
             i.set_property("terminal", "no")?;
             i.set_property("ytdl", "no")?;
+            // Keep HTTP audio streams seekable and resilient: buffer forward
+            // and backward in RAM so seeking never drops or silences the stream,
+            // and auto-reconnect on transient network resets.
+            i.set_property("cache", "yes")?;
+            i.set_property("demuxer-max-bytes", "64MiB")?;
+            i.set_property("demuxer-max-back-bytes", "64MiB")?;
+            i.set_property("force-seekable", "yes")?;
+            i.set_property(
+                "stream-lavf-o",
+                "reconnect=1,reconnect_streamed=1,reconnect_delay_max=5",
+            )?;
             #[cfg(feature = "legacy-online")]
             i.set_property("user-agent", crate::online::STREAM_USER_AGENT)?;
             #[cfg(not(feature = "legacy-online"))]

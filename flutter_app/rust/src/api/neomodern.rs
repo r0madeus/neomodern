@@ -5359,6 +5359,7 @@ pub async fn online_play_tracks(
     tracks: Vec<UiOnlineTrack>,
     start_index: u32,
 ) -> Result<UiPlayerSnapshot, String> {
+    let my_gen = EXTERNAL_PLAY_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
     let state = core()?;
     let mut rest = tracks
         .into_iter()
@@ -5366,16 +5367,49 @@ pub async fn online_play_tracks(
         .skip(start_index as usize);
     let first = rest.next().ok_or("no track to play")?;
     let bin = state.online.resolve_ytdlp_bin(&state.session);
-    let (stream_url, _) = state
-        .online
-        .resolve_stream(&first, &bin)
-        .await
-        .map_err(|e| e.to_string())?;
+
+    // Offline-first: use local stream cache if the first track is already cached.
+    let first_entry = if let Some(cached_path) = state.stream_cache.lookup("online", &first.id) {
+        Track {
+            path: cached_path,
+            title: (!first.title.trim().is_empty()).then_some(first.title.clone()),
+            artist: (!first.artist.trim().is_empty()).then_some(first.artist.clone()),
+        }
+    } else {
+        let (stream_url, _) = state
+            .online
+            .resolve_stream(&first, &bin)
+            .await
+            .map_err(|e| e.to_string())?;
+        if EXTERNAL_PLAY_GEN.load(std::sync::atomic::Ordering::SeqCst) != my_gen {
+            return Ok(state.player.snapshot().into());
+        }
+        // Cache the first track in the background while playback starts immediately.
+        if state.stream_cache.settings().enabled && stream_url.starts_with("http") {
+            let cache = state.stream_cache.clone();
+            let net = state.session.net_policy();
+            let bg_url = stream_url.clone();
+            let bg_id = first.id.clone();
+            let bg_title = first.title.clone();
+            let bg_artist = first.artist.clone();
+            tokio::spawn(async move {
+                let _ = cache
+                    .cache_url(&net, &bg_url, "online", &bg_id, &bg_title, &bg_artist)
+                    .await;
+            });
+        }
+        online_queue_entry(first, stream_url)
+    };
+
+    if EXTERNAL_PLAY_GEN.load(std::sync::atomic::Ordering::SeqCst) != my_gen {
+        return Ok(state.player.snapshot().into());
+    }
+
     let rest: Vec<OnlineTrack> = rest.collect();
     let hold = (!rest.is_empty()).then(|| state.autoplay.hold());
     let snap = state
         .player
-        .replace_queue(vec![online_queue_entry(first, stream_url)], 0)
+        .replace_queue(vec![first_entry], 0)
         .map_err(|e| e.to_string())?;
     let Some(mut anchor) = snap.current.as_ref().map(|c| c.id) else {
         return Ok(snap.into());
@@ -5386,18 +5420,61 @@ pub async fn online_play_tracks(
         let library = Arc::clone(&state.library);
         let session = Arc::clone(&state.session);
         let autoplay = Arc::clone(&state.autoplay);
+        let cache = state.stream_cache.clone();
         tokio::spawn(async move {
             let _hold = hold;
+            let net = session.net_policy();
             for track in rest {
+                // Stop prefetching immediately if the user started something else.
+                if EXTERNAL_PLAY_GEN.load(std::sync::atomic::Ordering::SeqCst) != my_gen {
+                    break;
+                }
                 let title = track.title.clone();
-                let stream_url = match online.resolve_stream(&track, &bin).await {
-                    Ok((url, _)) => url,
-                    Err(e) => {
-                        log::warn!("skipping '{title}': {e}");
-                        continue;
+                let entry = if let Some(cached_path) = cache.lookup("online", &track.id) {
+                    Track {
+                        path: cached_path,
+                        title: (!track.title.trim().is_empty()).then_some(track.title.clone()),
+                        artist: (!track.artist.trim().is_empty()).then_some(track.artist.clone()),
+                    }
+                } else {
+                    let stream_url = match online.resolve_stream(&track, &bin).await {
+                        Ok((url, _)) => url,
+                        Err(e) => {
+                            log::warn!("skipping '{title}': {e}");
+                            continue;
+                        }
+                    };
+                    if EXTERNAL_PLAY_GEN.load(std::sync::atomic::Ordering::SeqCst) != my_gen {
+                        break;
+                    }
+                    // Prefetch upcoming album tracks into the offline stream cache so
+                    // short internet drops never interrupt album playback.
+                    if cache.settings().enabled && stream_url.starts_with("http") {
+                        match cache
+                            .cache_url(
+                                &net,
+                                &stream_url,
+                                "online",
+                                &track.id,
+                                &track.title,
+                                &track.artist,
+                            )
+                            .await
+                        {
+                            Ok((_, local_path)) => Track {
+                                path: local_path,
+                                title: (!track.title.trim().is_empty())
+                                    .then_some(track.title.clone()),
+                                artist: (!track.artist.trim().is_empty())
+                                    .then_some(track.artist.clone()),
+                            },
+                            Err(_) => online_queue_entry(track, stream_url),
+                        }
+                    } else {
+                        online_queue_entry(track, stream_url)
                     }
                 };
-                match player.insert_after(anchor, online_queue_entry(track, stream_url)) {
+                match player.insert_after(anchor, entry) {
                     Ok(Some(id)) => anchor = id,
                     Ok(None) => break,
                     Err(e) => {
@@ -5407,8 +5484,10 @@ pub async fn online_play_tracks(
                 }
             }
             drop(_hold);
-            let snap = player.snapshot();
-            autoplay.on_state(&snap, session.autoplay(), player, library);
+            if EXTERNAL_PLAY_GEN.load(std::sync::atomic::Ordering::SeqCst) == my_gen {
+                let snap = player.snapshot();
+                autoplay.on_state(&snap, session.autoplay(), player, library);
+            }
         });
     }
     Ok(snap.into())

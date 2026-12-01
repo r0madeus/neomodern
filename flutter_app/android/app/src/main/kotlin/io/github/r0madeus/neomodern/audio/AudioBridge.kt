@@ -330,7 +330,13 @@ class AudioBridge(private val context: Context) :
 
             "seek" -> {
                 val seconds = call.argument<Number>("seconds")?.toDouble() ?: 0.0
-                player.seekTo((seconds * 1000.0).toLong().coerceAtLeast(0L))
+                val targetMs = (seconds * 1000.0).toLong().coerceAtLeast(0L)
+                if (player.playbackState == Player.STATE_IDLE ||
+                    player.playbackState == Player.STATE_ENDED
+                ) {
+                    player.prepare()
+                }
+                player.seekTo(targetMs)
                 emitPosition(force = true)
                 result.success(null)
             }

@@ -4,8 +4,11 @@ import android.content.Context
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.TrackSelectionParameters
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 
 /**
  * The single ExoPlayer instance, shared by [AudioBridge] (which drives it on
@@ -40,6 +43,7 @@ object PlayerHolder {
 
     fun get(context: Context): ExoPlayer {
         player?.let { return it }
+        val appContext = context.applicationContext
         val attributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -47,12 +51,26 @@ object PlayerHolder {
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
                 /* minBufferMs = */ 15_000,
-                /* maxBufferMs = */ 50_000,
+                /* maxBufferMs = */ 120_000,
                 /* bufferForPlaybackMs = */ 1_500,
                 /* bufferForPlaybackAfterRebufferMs = */ 2_500,
             )
+            // Retain 2 minutes of already-played audio in RAM so seeking
+            // backward/forward on HTTP streams is instant and never goes silent.
+            .setBackBuffer(
+                /* backBufferDurationMs = */ 120_000,
+                /* retainBackBufferFromKeyframe = */ true,
+            )
             .build()
-        val created = ExoPlayer.Builder(context.applicationContext)
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(15_000)
+        val mediaSourceFactory = DefaultMediaSourceFactory(
+            DefaultDataSource.Factory(appContext, httpFactory),
+        )
+        val created = ExoPlayer.Builder(appContext)
+            .setMediaSourceFactory(mediaSourceFactory)
             .setLoadControl(loadControl)
             .setAudioAttributes(attributes, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true)

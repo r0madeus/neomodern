@@ -29,7 +29,9 @@ class TrashDialog extends StatefulWidget {
 }
 
 class _TrashDialogState extends State<TrashDialog> {
+  int _tab = 0; // 0 = Trash, 1 = Hidden
   List<UiTrashedTrackRow> _items = const [];
+  List<UiTrackRow> _hidden = const [];
   int _autoPurgeDays = 30;
   bool _loading = true;
   bool _busy = false;
@@ -47,16 +49,36 @@ class _TrashDialogState extends State<TrashDialog> {
       _error = null;
     });
     final items = await widget.controller.listTrashedTracks();
+    final hidden = await widget.controller.listHiddenTracks();
     final days = await widget.controller.getTrashAutoPurgeDays();
     if (!mounted) return;
     setState(() {
       _loading = false;
       _autoPurgeDays = days;
       _items = items ?? const [];
-      if (items == null) {
+      _hidden = hidden ?? const [];
+      if (items == null && hidden == null) {
         _error = widget.controller.lastError ?? t('Could not load Trash.');
       }
     });
+  }
+
+  Future<void> _unhide(UiTrackRow track) async {
+    setState(() => _busy = true);
+    final ok = await widget.controller.hideTrack(track.id, hidden: false);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok) {
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(t('Unhidden "{title}"', {'title': track.title})),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _setAutoPurgeDays(int days) async {
@@ -210,7 +232,7 @@ class _TrashDialogState extends State<TrashDialog> {
                       ),
                     ),
                   ),
-                  if (_items.isNotEmpty)
+                  if (_tab == 0 && _items.isNotEmpty)
                     TextButton.icon(
                       onPressed: _busy ? null : _emptyTrash,
                       style: TextButton.styleFrom(
@@ -227,59 +249,80 @@ class _TrashDialogState extends State<TrashDialog> {
                 ],
               ),
             ),
-            const Divider(height: 1, color: AppTheme.zinc800),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
               child: Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      t('Auto-empty Trash'),
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppTheme.zinc400,
-                      ),
-                    ),
+                  ChoiceChip(
+                    label: Text('${t('Trash')} (${_items.length})'),
+                    selected: _tab == 0,
+                    onSelected: (_) => setState(() => _tab = 0),
                   ),
-                  DropdownButton<int>(
-                    value: const [0, 7, 14, 30, 90].contains(_autoPurgeDays)
-                        ? _autoPurgeDays
-                        : 30,
-                    dropdownColor: AppTheme.zinc900,
-                    underline: const SizedBox.shrink(),
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppTheme.zinc100,
-                    ),
-                    items: [
-                      DropdownMenuItem(value: 0, child: Text(t('Off'))),
-                      DropdownMenuItem(
-                        value: 7,
-                        child: Text(t('After {n} days', {'n': '7'})),
-                      ),
-                      DropdownMenuItem(
-                        value: 14,
-                        child: Text(t('After {n} days', {'n': '14'})),
-                      ),
-                      DropdownMenuItem(
-                        value: 30,
-                        child: Text(t('After {n} days', {'n': '30'})),
-                      ),
-                      DropdownMenuItem(
-                        value: 90,
-                        child: Text(t('After {n} days', {'n': '90'})),
-                      ),
-                    ],
-                    onChanged: _busy
-                        ? null
-                        : (v) {
-                            if (v != null) unawaited(_setAutoPurgeDays(v));
-                          },
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: Text('${t('Hidden')} (${_hidden.length})'),
+                    selected: _tab == 1,
+                    onSelected: (_) => setState(() => _tab = 1),
                   ),
                 ],
               ),
             ),
             const Divider(height: 1, color: AppTheme.zinc800),
+            if (_tab == 0) ...[
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        t('Auto-empty Trash'),
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppTheme.zinc400,
+                        ),
+                      ),
+                    ),
+                    DropdownButton<int>(
+                      value: const [0, 7, 14, 30, 90].contains(_autoPurgeDays)
+                          ? _autoPurgeDays
+                          : 30,
+                      dropdownColor: AppTheme.zinc900,
+                      underline: const SizedBox.shrink(),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppTheme.zinc100,
+                      ),
+                      items: [
+                        DropdownMenuItem(value: 0, child: Text(t('Off'))),
+                        DropdownMenuItem(
+                          value: 7,
+                          child: Text(t('After {n} days', {'n': '7'})),
+                        ),
+                        DropdownMenuItem(
+                          value: 14,
+                          child: Text(t('After {n} days', {'n': '14'})),
+                        ),
+                        DropdownMenuItem(
+                          value: 30,
+                          child: Text(t('After {n} days', {'n': '30'})),
+                        ),
+                        DropdownMenuItem(
+                          value: 90,
+                          child: Text(t('After {n} days', {'n': '90'})),
+                        ),
+                      ],
+                      onChanged: _busy
+                          ? null
+                          : (v) {
+                              if (v != null) unawaited(_setAutoPurgeDays(v));
+                            },
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1, color: AppTheme.zinc800),
+            ],
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
@@ -293,7 +336,74 @@ class _TrashDialogState extends State<TrashDialog> {
                             ),
                           ),
                         )
-                      : _items.isEmpty
+                      : _tab == 1
+                          ? (_hidden.isEmpty
+                              ? Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(24),
+                                    child: Text(
+                                      t('No hidden tracks.'),
+                                      style: const TextStyle(
+                                        color: AppTheme.zinc400,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : ListView.separated(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 8),
+                                  itemCount: _hidden.length,
+                                  separatorBuilder: (_, _) => const Divider(
+                                    height: 1,
+                                    color: AppTheme.zinc800,
+                                  ),
+                                  itemBuilder: (context, index) {
+                                    final tr = _hidden[index];
+                                    final sub = [
+                                      if (tr.artist.isNotEmpty) tr.artist,
+                                      if (tr.album.isNotEmpty) tr.album,
+                                    ].join(' · ');
+                                    return ListTile(
+                                      title: Text(
+                                        tr.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: AppTheme.zinc100,
+                                        ),
+                                      ),
+                                      subtitle: Text(
+                                        sub.isNotEmpty ? sub : tr.path,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppTheme.zinc400,
+                                        ),
+                                      ),
+                                      trailing: OutlinedButton.icon(
+                                        onPressed: _busy
+                                            ? null
+                                            : () => _unhide(tr),
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: AppTheme.accent400,
+                                          side: const BorderSide(
+                                            color: AppTheme.zinc800,
+                                          ),
+                                        ),
+                                        icon: const Icon(
+                                          AppIcons.eye,
+                                          size: 15,
+                                        ),
+                                        label: Text(t('Unhide')),
+                                      ),
+                                    );
+                                  },
+                                ))
+                          : _items.isEmpty
                           ? Center(
                               child: Padding(
                                 padding: const EdgeInsets.all(24),

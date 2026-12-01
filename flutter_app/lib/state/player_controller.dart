@@ -759,6 +759,16 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  Future<List<UiTrackRow>?> listHiddenTracks() async {
+    try {
+      return await libraryListHiddenTracks();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
   Future<UiTrashedTrackRow?> trashTrack(PlatformInt64 trackId) async {
     try {
       return await libraryTrashTrack(trackId: trackId);

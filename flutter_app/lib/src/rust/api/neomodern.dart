@@ -372,6 +372,9 @@ Future<void> librarySetTrackHidden({
   hidden: hidden,
 );
 
+Future<List<UiTrackRow>> libraryListHiddenTracks() =>
+    RustLib.instance.api.crateApiNeomodernLibraryListHiddenTracks();
+
 Future<int> libraryHideLowerQualityDuplicates() =>
     RustLib.instance.api.crateApiNeomodernLibraryHideLowerQualityDuplicates();
 

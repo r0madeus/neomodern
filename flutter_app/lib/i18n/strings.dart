@@ -883,6 +883,8 @@ class AppStrings {
     'Copied "{title}" to this device': '"{title}" bu cihaza kopyalandı',
     'Copy to this device': 'Bu cihaza kopyala',
     'Transfer': 'Aktar',
+    'No hidden tracks.': 'Gizlenmiş şarkı yok.',
+    'Unhidden "{title}"': '"{title}" tekrar gösteriliyor',
   };
 }
 

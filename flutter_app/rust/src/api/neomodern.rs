@@ -3315,6 +3315,14 @@ pub fn library_set_track_hidden(track_id: i64, hidden: bool) -> Result<(), Strin
         .map_err(|e| e.to_string())
 }
 
+pub fn library_list_hidden_tracks() -> Result<Vec<UiTrackRow>, String> {
+    core()?
+        .library
+        .list_hidden_tracks()
+        .map(|rows| rows.into_iter().map(Into::into).collect())
+        .map_err(|e| e.to_string())
+}
+
 pub fn library_hide_lower_quality_duplicates() -> Result<u32, String> {
     core()?
         .library

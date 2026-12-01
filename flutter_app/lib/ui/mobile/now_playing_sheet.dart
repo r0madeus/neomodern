@@ -12,6 +12,7 @@ import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/mobile/cover_tint.dart';
 import 'package:neomodern/ui/tinted_backdrop.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
+import 'package:neomodern/ui/widgets/open_audio_files.dart';
 
 int _findActiveLineIndex(List<UiSyncedLine> lines, double posSeconds) {
   final posMs = (posSeconds * 1000).round();
@@ -2156,6 +2157,17 @@ class _QueueSheetState extends State<QueueSheet> {
                           ),
                         ),
                       ),
+                      _QueuePillButton(
+                        label: t('Open files'),
+                        onTap: () => unawaited(
+                          pickAndOpenAudioFiles(
+                            context,
+                            ctrl,
+                            enqueueOnly: count > 0,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       if (count > 0) ...[
                         _QueuePillButton(
                           label: t('Clear'),

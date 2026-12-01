@@ -1,6 +1,6 @@
 # NeoModern – status and roadmap
 
-Last updated: 2026-11-20. The owner's decision notes live in the 2ncibeyn
+Last updated: 2026-12-01. The owner's decision notes live in the 2ncibeyn
 vault (`projects/muzik-calar/`); this file is the in-repo summary for
 contributors and agents.
 
@@ -230,28 +230,28 @@ contributors and agents.
 - Library commands run off the main thread.
 - HTTP responses are size-capped; at most 2 sync connections per address.
 
+### Flutter + `neomodern-core` migration & K30 Editorial Catalog (v0.12.0–v0.14.0)
+- Migrated UI from Tauri/Svelte to **Flutter** bridged via `flutter_rust_bridge` to `crates/neomodern-core` (K28); removed legacy `src-tauri/` and `src/`.
+- **K30 Editorial Catalog visual language**: warm ink/paper palette, bundled SIL OFL `Lora` / `Plus Jakarta Sans` / `JetBrains Mono`, Lucide `AppIcons`, unified `AppTheme`.
+- **K29 neutral `SourceProvider` boundary**: `HttpJson`, `Subsonic` (salted MD5 token auth), and desktop `Cli` (AppImage `LD_LIBRARY_PATH` sanitization & Windows `CREATE_NO_WINDOW`); legacy `online` isolated behind opt-in `legacy-online` Cargo feature.
+- **Verified `NMD1` binary delta updates** + `SHA256SUMS.txt` verification across Windows NSIS, Linux AppImage, and Android arm64 APK.
+- **Modern Android & battery/UX**: Media3 notification click → Now Playing, 5 selectable K30 launcher icons, 16 KB page alignment, R8, `allowBackup=false`, background `positionTick` throttling, lazy `SliverList`, `RepaintBoundary`, infinite `Autoplay` after external streams/albums.
+
+### v0.15.0–v0.17.1 (stability, library tools, offline cache, tray & full parity)
+- **v0.15.0**: Android app-switch audio glitch fix (`DefaultLoadControl`), HiDPI covers, mobile queue covers & drag-reorder, mobile playlist edit/cover editor, overwrite-guarded custom album/artist covers, audio format badges, startup incremental scan, title `feat.` parsing, Android SAF backup import/export, floating error toasts.
+- **v0.16.0**: Local time-of-day **Daylist** (`MIX_DAYLIST`), **Audio Quality Scoring & Duplicates Manager** (schema v18, reversible hide + explicit delete confirmation), **CSV / M3U Playlist Importer** (Spotify/Exportify, YouTube Music/Takeout, M3U/M3U8).
+- **v0.17.0**: **Offline LRU Stream Cache** (256 MB–5 GB, offline-first playback, save-to-library), native desktop **Close-to-Tray** (Windows Win32 `Shell_NotifyIconW`, Linux GTK), **LAN Listen Together (Jam v2)** (NTP clock sync + soft PLL drift control + encrypted audio chunk fallback).
+- **v0.17.1 (parity & delta update pack)**: **Party Queue / Listen Together Guest UI** (join via QR or IP:port + 6-digit code, view host now playing & queue, search host library & add tracks), **LAN Remote Control sheet**, **automatic LAN computer discovery**, **Sync mass-delete guard confirmation**, **Diagnostics / Problem Report** dialog (`Settings → System`), full **desktop keyboard shortcuts** (`Ctrl+Left/Right`, `Ctrl+Up/Down`, `M`, `S`, `R`, `Ctrl+O`), **direct audio file opening** (`Ctrl+O` on desktop / `Open files` in mobile queue), and **cross-platform NMD1 delta update fixes** (Android `applicationInfo.sourceDir` + `/proc/self/maps` fix, Windows per-file LZMA NSIS + Downloads base fallback, 3-release delta generation window, stale update pruning, and delta savings notice).
+
 ## Next
 
-0. **Large-library leftovers** (`docs/PERFORMANCE.md`): stats for 90 days
-   and all time (0.3 / 0.9 s at 200k listens) and ~0.6 s of sync work per
-   idle round.
-1. **Try metadata matching on real albums** (desktop and phone): the
-   MusicBrainz responses so far are recorded fixtures. A live check:
-   `cd src-tauri && cargo test live_musicbrainz -- --ignored --nocapture`.
-2. **First signed NeoModern release** (Android keystore secrets are set)
-   and an app/tray icon.
-3. **Later, not decided**: AcoustID fingerprinting for untagged files;
-   matching a whole library in the background.
+1. **Real-device verification**: delta updates (`NMD1`), Android audio/notification/icon selector, PC ↔ Phone Sync + Remote Control + Listen Together, and desktop Close-to-Tray.
+2. **WinGet manifest update**: update `r0madeus.NeoModern` package manifest to the latest release.
+3. **Large-library leftovers** (`docs/PERFORMANCE.md`): 90-day / all-time stats optimization and idle sync round overhead.
+4. **Later, not decided**: K29 `SourceProvider` optional auth headers & `/playlists` endpoints for external bridges (e.g. `ytmusicapi`); AcoustID fingerprinting for untagged files.
 
 ## Known limitations
-- Online search/download is desktop only and depends on `yt-dlp`
-  (and YouTube); a wrong recording is still possible when no hit is
-  close to the album track.
-- Metadata matching has only been tested against recorded MusicBrainz
-  responses, not the live service.
-- Artist splitting is heuristic: a lone "A & B" stays one name (it may be
-  a duo or a band); in a comma list the last `&` splits, except for a short
-  list of known comma bands and tails such as "& Sons" or "& The …".
-- Android: online search and download are desktop only. "Open files"
-  (queue screen) plays files stored on the phone; files from a cloud
-  drive have no path and are skipped with a note.
+- Metadata matching has only been tested against recorded MusicBrainz responses, not the live service.
+- Artist splitting is heuristic: a lone "A & B" stays one name (it may be a duo or a band); in a comma list the last `&` splits, except for a short list of known comma bands and tails such as "& Sons" or "& The …".
+- Android: "Open files" plays files that expose a local filesystem path; cloud-only document URIs without a local path are skipped with a notice.
+

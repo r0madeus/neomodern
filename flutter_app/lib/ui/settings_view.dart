@@ -14,6 +14,7 @@ import 'package:neomodern/ui/backup_settings_section.dart';
 import 'package:neomodern/ui/modules_settings_section.dart';
 import 'package:neomodern/ui/move_folder_dialog.dart';
 import 'package:neomodern/ui/playlist_import_dialog.dart';
+import 'package:neomodern/ui/problem_report_dialog.dart';
 import 'package:neomodern/ui/quality_duplicates_view.dart';
 import 'package:neomodern/ui/stream_cache_view.dart';
 import 'package:neomodern/ui/sync_settings_section.dart';
@@ -1177,6 +1178,8 @@ class _SettingsViewState extends State<SettingsView> {
         if (_show(_SettingsCategory.system)) ...[
           _buildUpdatesSection(ctrl),
           const SizedBox(height: 20),
+          _buildDiagnosticsSection(ctrl),
+          const SizedBox(height: 20),
           BackupSettingsSection(controller: widget.controller),
           const SizedBox(height: 20),
         ],
@@ -1653,6 +1656,31 @@ class _SettingsViewState extends State<SettingsView> {
       'busy' => t('Sharing lyrics to LRCLIB...'),
       _ => currentTrack.title,
     };
+  }
+
+  Widget _buildDiagnosticsSection(PlayerController ctrl) {
+    return _SettingsSection(
+      title: t('Diagnostics & Problem Report'),
+      subtitle: t('Collect app info, settings, and recent logs with home paths hidden'),
+      trailing: OutlinedButton.icon(
+        onPressed: () => showProblemReportDialog(context, ctrl),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppTheme.zinc100,
+          side: const BorderSide(color: AppTheme.zinc800),
+        ),
+        icon: const Icon(AppIcons.bug, size: 16),
+        label: Text(t('Report a Problem')),
+      ),
+      children: [
+        Text(
+          t('Generates a redacted plain-text report you can copy, save, or attach to a GitHub issue.'),
+          style: const TextStyle(
+            fontSize: 12.5,
+            color: AppTheme.zinc400,
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildUpdatesSection(PlayerController ctrl) {

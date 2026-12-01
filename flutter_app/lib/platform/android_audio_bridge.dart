@@ -209,6 +209,19 @@ class AndroidPlatformBridge {
     return ok ?? false;
   }
 
+  /// Returns the running Android app's installed `base.apk` path
+  /// (`applicationInfo.sourceDir`), used as the verified base for NMD1 binary
+  /// delta updates. Returns `null` on non-Android platforms.
+  static Future<String?> getInstalledApkPath() async {
+    if (!isAndroid) return null;
+    try {
+      final path = await channel.invokeMethod<String>('getInstalledApkPath');
+      return (path == null || path.isEmpty) ? null : path;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Hands a verified update APK in `<cacheDir>/updates` to Android's package
   /// installer. Returns `'launched'` when the installer activity started,
   /// `'permission_required'` if the user was sent to enable unknown-sources

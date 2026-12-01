@@ -5,6 +5,7 @@ use neomodern_core::audio::mpv::{MpvEngine, MpvOptions};
 use neomodern_core::audio::{AudioEngine, Equalizer, NetGuardedEngine, ReplayGain};
 use neomodern_core::autoplay::Autoplay;
 use neomodern_core::backup::{self, BackupState, auto as backup_auto, swap as backup_swap};
+use neomodern_core::diagnostics::{self, ReportInfo};
 use neomodern_core::library::{
     AlbumDetail, AlbumRow, ArtistProfile, ArtistRow, ArtistTopTrack, BucketStat, DynamicMix,
     FolderInfo, GenreRow, HomeFeed, HomeMixDetail, Hooks, Library, ListeningStats, MAX_PROFILES,
@@ -34,9 +35,13 @@ use neomodern_core::source_provider::{
     ExternalTrack, ProviderConfig, ProviderRegistry, build_provider, load_provider_configs,
     parse_provider_kind, save_provider_configs,
 };
+use neomodern_core::sync::jam::guest::JamGuestStatus;
 use neomodern_core::sync::jam::host::JamStatus;
+use neomodern_core::sync::jam::{JamSearchPage, JamState};
 use neomodern_core::sync::pair_link::PairQr;
-use neomodern_core::sync::service::{PairingOpen, SyncStatus};
+use neomodern_core::sync::protocol::GuardSummary;
+use neomodern_core::sync::remote::{QueuePage, RemoteCmd, RemoteState, RemoteStatus};
+use neomodern_core::sync::service::{FoundComputerInfo, PairingOpen, SyncStatus};
 use neomodern_core::sync::{
     EventSink, RemoteFeed, SyncConfig, SyncService, default_device_name, link,
 };
@@ -50,12 +55,32 @@ use tokio::sync::broadcast;
 
 struct CoreEventSink {
     event_tx: broadcast::Sender<UiEvent>,
+    jam_guest_state: Arc<Mutex<Option<JamState>>>,
 }
 
 impl EventSink for CoreEventSink {
-    fn emit(&self, event: &str, _payload: serde_json::Value) {
-        if event == "sync://status" || event == "jam://status" {
-            let _ = self.event_tx.send(UiEvent::SyncChanged);
+    fn emit(&self, event: &str, payload: serde_json::Value) {
+        match event {
+            "sync://status" | "jam://status" => {
+                let _ = self.event_tx.send(UiEvent::SyncChanged);
+            }
+            "remote://state" => {
+                let _ = self.event_tx.send(UiEvent::RemoteChanged);
+            }
+            "jam://guest" => {
+                let _ = self.event_tx.send(UiEvent::JamGuestChanged);
+            }
+            "jam://state" => {
+                if let Ok(parsed) = serde_json::from_value::<Option<JamState>>(payload) {
+                    let mut guard = self
+                        .jam_guest_state
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner());
+                    *guard = parsed;
+                }
+                let _ = self.event_tx.send(UiEvent::JamGuestChanged);
+            }
+            _ => {}
         }
     }
 }
@@ -72,6 +97,7 @@ struct CoreState {
     metadata: Arc<MetadataService>,
     online: Arc<OnlineService>,
     sync: SyncService,
+    jam_guest_state: Arc<Mutex<Option<JamState>>>,
     profile_lock: AtomicBool,
     source_config_path: PathBuf,
     source_configs: Mutex<Vec<ProviderConfig>>,
@@ -783,6 +809,42 @@ pub struct UiProfilesState {
 }
 
 #[derive(Debug, Clone)]
+pub struct UiSyncSongLoss {
+    pub name: String,
+    pub removed: u64,
+    pub total: u64,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiSyncGuardSummary {
+    pub favorites_turned_off: u64,
+    pub local_favorites: u64,
+    pub playlists_deleted: u64,
+    pub playlist_names: Vec<String>,
+    pub songs_removed: Vec<UiSyncSongLoss>,
+}
+
+impl From<GuardSummary> for UiSyncGuardSummary {
+    fn from(g: GuardSummary) -> Self {
+        Self {
+            favorites_turned_off: g.favorites_turned_off as u64,
+            local_favorites: g.local_favorites as u64,
+            playlists_deleted: g.playlists_deleted as u64,
+            playlist_names: g.playlist_names,
+            songs_removed: g
+                .songs_removed
+                .into_iter()
+                .map(|s| UiSyncSongLoss {
+                    name: s.name,
+                    removed: s.removed as u64,
+                    total: s.total as u64,
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct UiPeerStatus {
     pub id: String,
     pub name: String,
@@ -794,6 +856,7 @@ pub struct UiPeerStatus {
     pub profile_name: String,
     pub profile_id: i64,
     pub last_error: Option<String>,
+    pub pending_guard: Option<UiSyncGuardSummary>,
     pub rounds: u64,
 }
 
@@ -841,7 +904,117 @@ impl From<SyncStatus> for UiSyncStatus {
                     profile_name: p.profile_name,
                     profile_id: p.profile_id,
                     last_error: p.last_error,
+                    pending_guard: p.pending_guard.map(Into::into),
                     rounds: p.rounds,
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct UiFoundComputer {
+    pub device_id: String,
+    pub name: String,
+    pub address: String,
+}
+
+impl From<FoundComputerInfo> for UiFoundComputer {
+    fn from(f: FoundComputerInfo) -> Self {
+        Self {
+            device_id: f.device_id,
+            name: f.name,
+            address: f.address,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct UiRemoteTrack {
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration: Option<f64>,
+    pub key: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiRemoteState {
+    pub status: String,
+    pub current: Option<UiRemoteTrack>,
+    pub current_index: Option<u32>,
+    pub queue_length: u32,
+    pub queue_version: u64,
+    pub volume: f64,
+    pub shuffle: bool,
+    pub repeat: String,
+    pub position: f64,
+}
+
+impl From<RemoteState> for UiRemoteState {
+    fn from(r: RemoteState) -> Self {
+        let status = match r.status {
+            RemoteStatus::Playing => "playing",
+            RemoteStatus::Paused => "paused",
+            RemoteStatus::Stopped => "stopped",
+        }
+        .to_string();
+        let repeat = match r.repeat {
+            RepeatMode::Off => "off",
+            RepeatMode::All => "all",
+            RepeatMode::One => "one",
+        }
+        .to_string();
+        Self {
+            status,
+            current: r.current.map(|c| UiRemoteTrack {
+                title: c.title,
+                artist: c.artist,
+                album: c.album,
+                duration: c.duration,
+                key: c.key,
+            }),
+            current_index: r.current_index.and_then(|i| u32::try_from(i).ok()),
+            queue_length: u32::try_from(r.queue_length).unwrap_or(u32::MAX),
+            queue_version: r.queue_version,
+            volume: r.volume,
+            shuffle: r.shuffle,
+            repeat,
+            position: r.position,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct UiRemoteQueueEntry {
+    pub index: u32,
+    pub title: String,
+    pub artist: String,
+    pub key: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiRemoteQueuePage {
+    pub offset: u32,
+    pub total: u32,
+    pub queue_version: u64,
+    pub entries: Vec<UiRemoteQueueEntry>,
+}
+
+impl From<QueuePage> for UiRemoteQueuePage {
+    fn from(p: QueuePage) -> Self {
+        Self {
+            offset: u32::try_from(p.offset).unwrap_or(u32::MAX),
+            total: u32::try_from(p.total).unwrap_or(u32::MAX),
+            queue_version: p.queue_version,
+            entries: p
+                .entries
+                .into_iter()
+                .map(|e| UiRemoteQueueEntry {
+                    index: u32::try_from(e.index).unwrap_or(u32::MAX),
+                    title: e.title,
+                    artist: e.artist,
+                    key: e.key,
                 })
                 .collect(),
         }
@@ -950,6 +1123,120 @@ impl From<JamStatus> for UiPartyStatus {
                 .collect(),
         }
     }
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPartyGuestStatus {
+    pub enabled: bool,
+    pub joined: bool,
+    pub host_name: Option<String>,
+    pub connecting: bool,
+    pub error: Option<String>,
+}
+
+impl From<JamGuestStatus> for UiPartyGuestStatus {
+    fn from(s: JamGuestStatus) -> Self {
+        Self {
+            enabled: s.enabled,
+            joined: s.joined,
+            host_name: s.host_name,
+            connecting: s.connecting,
+            error: s.error,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPartyNowPlaying {
+    pub title: String,
+    pub artist: String,
+    pub duration_ms: Option<u64>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPartyUpNext {
+    pub title: String,
+    pub artist: String,
+    pub duration_ms: Option<u64>,
+    pub added_by: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPartyGuestState {
+    pub host_name: String,
+    pub now_playing: Option<UiPartyNowPlaying>,
+    pub playing: bool,
+    pub up_next: Vec<UiPartyUpNext>,
+    pub listen_together: bool,
+    pub position_ms: u64,
+    pub playback_speed: f64,
+}
+
+impl From<JamState> for UiPartyGuestState {
+    fn from(s: JamState) -> Self {
+        Self {
+            host_name: s.host_name,
+            now_playing: s.now_playing.map(|n| UiPartyNowPlaying {
+                title: n.title,
+                artist: n.artist,
+                duration_ms: n.duration_ms,
+            }),
+            playing: s.playing,
+            up_next: s
+                .up_next
+                .into_iter()
+                .map(|u| UiPartyUpNext {
+                    title: u.title,
+                    artist: u.artist,
+                    duration_ms: u.duration_ms,
+                    added_by: u.added_by,
+                })
+                .collect(),
+            listen_together: s.listen_together,
+            position_ms: s.position_ms,
+            playback_speed: s.playback_speed,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPartySearchTrack {
+    pub track_id: i64,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration_ms: Option<u64>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPartySearchPage {
+    pub total: u64,
+    pub items: Vec<UiPartySearchTrack>,
+}
+
+impl From<JamSearchPage> for UiPartySearchPage {
+    fn from(p: JamSearchPage) -> Self {
+        Self {
+            total: p.total,
+            items: p
+                .items
+                .into_iter()
+                .map(|t| UiPartySearchTrack {
+                    track_id: t.track_id,
+                    title: t.title,
+                    artist: t.artist,
+                    album: t.album,
+                    duration_ms: t.duration_ms,
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct UiProblemReport {
+    pub report: String,
+    pub issue_url: String,
 }
 
 #[derive(Debug, Clone)]
@@ -1409,6 +1696,8 @@ pub enum UiEvent {
         done: bool,
     },
     SyncChanged,
+    RemoteChanged,
+    JamGuestChanged,
     DownloadsChanged,
     ArtistScanProgress {
         running: bool,
@@ -1858,12 +2147,14 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
         let online = online.with_tools_dir(data_path.join("tools"));
         let online = Arc::new(online);
 
+        let jam_guest_state: Arc<Mutex<Option<JamState>>> = Arc::new(Mutex::new(None));
         let sync = SyncService::new(
             Arc::clone(&library),
             Some(Arc::clone(&player)),
             remote_feed,
             Arc::new(CoreEventSink {
                 event_tx: event_tx.clone(),
+                jam_guest_state: Arc::clone(&jam_guest_state),
             }),
             SyncConfig {
                 port: link::DEFAULT_PORT,
@@ -1918,6 +2209,7 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
             metadata,
             online,
             sync,
+            jam_guest_state,
             profile_lock,
             source_config_path,
             source_configs: Mutex::new(configs),
@@ -1979,8 +2271,11 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
 
     tokio::spawn(async move {
         sync.start(allow_phones).await;
-        if party_enabled && let Err(e) = sync.jam_set_enabled(true).await {
-            log::info!("party queue: {e}");
+        if party_enabled {
+            let _ = sync.jam_guest_set_enabled(true);
+            if let Err(e) = sync.jam_set_enabled(true).await {
+                log::info!("party queue: {e}");
+            }
         }
     });
 
@@ -3774,6 +4069,177 @@ pub async fn party_set_listen_together(enabled: bool) -> Result<UiPartyStatus, S
         .map(Into::into)
 }
 
+pub async fn sync_discover() -> Result<Vec<UiFoundComputer>, String> {
+    let found = core()?.sync.discover().await?;
+    Ok(found.into_iter().map(Into::into).collect())
+}
+
+pub async fn sync_forget() -> Result<UiSyncStatus, String> {
+    core()?.sync.forget().await.map(Into::into)
+}
+
+pub async fn sync_guard_decide(peer_id: String, apply: bool) -> Result<UiSyncStatus, String> {
+    core()?
+        .sync
+        .guard_decide(&peer_id, apply)
+        .await
+        .map(Into::into)
+}
+
+pub fn sync_remote_state() -> Result<Option<UiRemoteState>, String> {
+    Ok(core()?.sync.remote_state().map(Into::into))
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn sync_remote_command(
+    kind: String,
+    seconds: Option<f64>,
+    percent: Option<f64>,
+    on: Option<bool>,
+    repeat_mode: Option<String>,
+    index: Option<u32>,
+    queue_version: Option<u64>,
+) -> Result<(), String> {
+    let cmd = match kind.as_str() {
+        "togglePause" => RemoteCmd::TogglePause {},
+        "play" => RemoteCmd::Play {},
+        "pause" => RemoteCmd::Pause {},
+        "next" => RemoteCmd::Next {},
+        "previous" => RemoteCmd::Previous {},
+        "seek" => RemoteCmd::Seek {
+            seconds: seconds.ok_or_else(|| "missing seek seconds".to_string())?,
+        },
+        "setVolume" => RemoteCmd::SetVolume {
+            percent: percent.ok_or_else(|| "missing volume percent".to_string())?,
+        },
+        "setShuffle" => RemoteCmd::SetShuffle {
+            on: on.ok_or_else(|| "missing shuffle flag".to_string())?,
+        },
+        "setRepeat" => {
+            let mode = match repeat_mode.as_deref().unwrap_or("off") {
+                "all" => RepeatMode::All,
+                "one" => RepeatMode::One,
+                _ => RepeatMode::Off,
+            };
+            RemoteCmd::SetRepeat { mode }
+        }
+        "playIndex" => RemoteCmd::PlayIndex {
+            index: index.ok_or_else(|| "missing index".to_string())? as usize,
+            queue_version: queue_version.ok_or_else(|| "missing queue_version".to_string())?,
+        },
+        other => return Err(format!("unknown remote command: {other}")),
+    };
+    core()?.sync.remote_send(cmd).await
+}
+
+pub async fn sync_remote_queue_page(
+    offset: u32,
+    limit: u32,
+    _up_next: bool,
+) -> Result<UiRemoteQueuePage, String> {
+    core()?
+        .sync
+        .remote_queue_page(offset as usize, limit as usize)
+        .await
+        .map(Into::into)
+}
+
+pub fn party_guest_status() -> Result<UiPartyGuestStatus, String> {
+    Ok(core()?.sync.jam_guest_status().into())
+}
+
+pub fn party_guest_state() -> Result<Option<UiPartyGuestState>, String> {
+    let state = core()?;
+    let guard = state
+        .jam_guest_state
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    Ok(guard.clone().map(Into::into))
+}
+
+pub fn party_guest_set_enabled(enabled: bool) -> Result<UiPartyGuestStatus, String> {
+    let state = core()?;
+    let status = state.sync.jam_guest_set_enabled(enabled);
+    state.session.set_jam_enabled(enabled);
+    state.session.save_now(&state.player.export_session());
+    Ok(status.into())
+}
+
+pub async fn party_guest_join(
+    address: Option<String>,
+    code: String,
+) -> Result<UiPartyGuestStatus, String> {
+    core()?
+        .sync
+        .jam_join(address.as_deref(), &code)
+        .await
+        .map(Into::into)
+}
+
+pub async fn party_guest_join_link(link_text: String) -> Result<UiPartyGuestStatus, String> {
+    core()?.sync.jam_join_link(&link_text).await.map(Into::into)
+}
+
+pub fn party_guest_leave() -> Result<UiPartyGuestStatus, String> {
+    let state = core()?;
+    state.sync.jam_leave();
+    {
+        let mut guard = state
+            .jam_guest_state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        *guard = None;
+    }
+    Ok(state.sync.jam_guest_status().into())
+}
+
+pub async fn party_guest_search(
+    query: String,
+    offset: u32,
+    limit: u32,
+) -> Result<UiPartySearchPage, String> {
+    core()?
+        .sync
+        .jam_search(&query, offset as usize, limit as usize)
+        .await
+        .map(Into::into)
+}
+
+pub async fn party_guest_add(track_id: i64) -> Result<(), String> {
+    core()?.sync.jam_add(track_id).await
+}
+
+pub fn diagnostics_build_report(app_version: String) -> Result<UiProblemReport, String> {
+    let state = core()?;
+    let stats = state.library.stats().ok();
+    let settings_json = serde_json::to_string_pretty(&serde_json::json!({
+        "offlineMode": state.session.offline_mode(),
+        "allowPhoneConnections": state.session.allow_phone_connections(),
+        "jamEnabled": state.session.jam_enabled(),
+        "closeToTray": state.session.close_to_tray(),
+        "autoplay": state.session.autoplay(),
+        "activeProfile": state.library.active_profile().0,
+    }))
+    .ok();
+    let log_dir = state.data_dir.join("logs");
+    let log_dir_opt = log_dir.is_dir().then_some(log_dir.as_path());
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from);
+    let info = ReportInfo {
+        version: &app_version,
+        webview: Some("Flutter".to_string()),
+        tracks: stats.as_ref().map(|s| s.tracks),
+        albums: stats.as_ref().map(|s| s.albums),
+        settings_json,
+    };
+    let report = diagnostics::build_report(&info, log_dir_opt, home.as_deref());
+    Ok(UiProblemReport {
+        report,
+        issue_url: diagnostics::ISSUE_URL.to_string(),
+    })
+}
+
 // ---------------------------------------------------------------------
 // External Sources (K29 neutral SourceProvider)
 // ---------------------------------------------------------------------
@@ -4839,20 +5305,45 @@ pub async fn app_check_update() -> Result<UiUpdateInfo, String> {
 /// Downloads and SHA-256-verifies the newer release's installer/artifact for
 /// the current platform into `<cache_dir>/updates`, emitting
 /// [`UiEvent::UpdateProgress`] events along the way, and returns its path.
-pub async fn app_download_update() -> Result<String, String> {
+#[derive(Debug, Clone)]
+pub struct UiUpdateDownload {
+    pub path: String,
+    pub used_delta: bool,
+    pub downloaded_bytes: u64,
+    pub final_bytes: u64,
+}
+
+pub async fn app_download_update(
+    base_package_path: Option<String>,
+) -> Result<UiUpdateDownload, String> {
     let state = core()?;
     let current = neomodern_core::VERSION.to_string();
     let policy = state.session.net_policy();
     let updates_dir = state.cache_dir.join("updates");
     let tx = state.event_tx.clone();
-    let path = update::download_update(&current, &policy, &updates_dir, &|p| {
-        let _ = tx.send(UiEvent::UpdateProgress {
-            received: p.received,
-            total: p.total,
-        });
-    })
+    let base_buf = base_package_path
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    let outcome = update::download_update_detailed(
+        &current,
+        &policy,
+        &updates_dir,
+        base_buf.as_deref(),
+        &|p| {
+            let _ = tx.send(UiEvent::UpdateProgress {
+                received: p.received,
+                total: p.total,
+            });
+        },
+    )
     .await?;
-    Ok(path.to_string_lossy().into_owned())
+    Ok(UiUpdateDownload {
+        path: outcome.path.to_string_lossy().into_owned(),
+        used_delta: outcome.used_delta,
+        downloaded_bytes: outcome.downloaded_bytes,
+        final_bytes: outcome.final_bytes,
+    })
 }
 
 // ---------------------------------------------------------------------

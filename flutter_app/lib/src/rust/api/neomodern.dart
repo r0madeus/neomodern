@@ -12,7 +12,7 @@ part 'neomodern.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `auto_backup_to_ui`, `build_net_settings`, `build_profiles_state`, `build_tracks`, `cache_album_proposals`, `cache_track_proposals`, `cached_cover_color_only`, `cadence_to_string`, `compute_and_cache_cover_color`, `core`, `current_online_status`, `find_track_id_for_path`, `generate_provider_id`, `genre_row_to_ui`, `load_ui_prefs`, `lyrics_for_track_inner`, `map_apply_outcome`, `map_field_diff`, `map_lyrics_result`, `map_share_status`, `map_source_configs`, `normalize_language`, `online_queue_entry`, `parse_cadence`, `parse_pinned_kind`, `playlist_cover_mode_and_value`, `prefer_turkish_bio`, `qr_parts`, `refresh_player_meta`, `resolve_stream_save_folder`, `rgb_to_argb`, `sanitize_width`, `save_ui_prefs`, `share_block_label`, `source_label`, `stats_to_ui`, `track_candidate_id`, `validate_and_normalize_ui_prefs`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CoreEventSink`, `CoreState`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `emit`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `emit`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 Future<UiPlayerSnapshot> initCore({
   required String dataDir,
@@ -670,6 +670,96 @@ Future<UiPartyStatus> partySetListenTogether({required bool enabled}) => RustLib
     .api
     .crateApiNeomodernPartySetListenTogether(enabled: enabled);
 
+Future<List<UiFoundComputer>> syncDiscover() =>
+    RustLib.instance.api.crateApiNeomodernSyncDiscover();
+
+Future<UiSyncStatus> syncForget() =>
+    RustLib.instance.api.crateApiNeomodernSyncForget();
+
+Future<UiSyncStatus> syncGuardDecide({
+  required String peerId,
+  required bool apply,
+}) => RustLib.instance.api.crateApiNeomodernSyncGuardDecide(
+  peerId: peerId,
+  apply: apply,
+);
+
+Future<UiRemoteState?> syncRemoteState() =>
+    RustLib.instance.api.crateApiNeomodernSyncRemoteState();
+
+Future<void> syncRemoteCommand({
+  required String kind,
+  double? seconds,
+  double? percent,
+  bool? on_,
+  String? repeatMode,
+  int? index,
+  BigInt? queueVersion,
+}) => RustLib.instance.api.crateApiNeomodernSyncRemoteCommand(
+  kind: kind,
+  seconds: seconds,
+  percent: percent,
+  on_: on_,
+  repeatMode: repeatMode,
+  index: index,
+  queueVersion: queueVersion,
+);
+
+Future<UiRemoteQueuePage> syncRemoteQueuePage({
+  required int offset,
+  required int limit,
+  required bool upNext,
+}) => RustLib.instance.api.crateApiNeomodernSyncRemoteQueuePage(
+  offset: offset,
+  limit: limit,
+  upNext: upNext,
+);
+
+Future<UiPartyGuestStatus> partyGuestStatus() =>
+    RustLib.instance.api.crateApiNeomodernPartyGuestStatus();
+
+Future<UiPartyGuestState?> partyGuestState() =>
+    RustLib.instance.api.crateApiNeomodernPartyGuestState();
+
+Future<UiPartyGuestStatus> partyGuestSetEnabled({required bool enabled}) =>
+    RustLib.instance.api.crateApiNeomodernPartyGuestSetEnabled(
+      enabled: enabled,
+    );
+
+Future<UiPartyGuestStatus> partyGuestJoin({
+  String? address,
+  required String code,
+}) => RustLib.instance.api.crateApiNeomodernPartyGuestJoin(
+  address: address,
+  code: code,
+);
+
+Future<UiPartyGuestStatus> partyGuestJoinLink({required String linkText}) =>
+    RustLib.instance.api.crateApiNeomodernPartyGuestJoinLink(
+      linkText: linkText,
+    );
+
+Future<UiPartyGuestStatus> partyGuestLeave() =>
+    RustLib.instance.api.crateApiNeomodernPartyGuestLeave();
+
+Future<UiPartySearchPage> partyGuestSearch({
+  required String query,
+  required int offset,
+  required int limit,
+}) => RustLib.instance.api.crateApiNeomodernPartyGuestSearch(
+  query: query,
+  offset: offset,
+  limit: limit,
+);
+
+Future<void> partyGuestAdd({required PlatformInt64 trackId}) =>
+    RustLib.instance.api.crateApiNeomodernPartyGuestAdd(trackId: trackId);
+
+Future<UiProblemReport> diagnosticsBuildReport({required String appVersion}) =>
+    RustLib.instance.api.crateApiNeomodernDiagnosticsBuildReport(
+      appVersion: appVersion,
+    );
+
 Future<List<UiSourceProvider>> sourceProvidersList() =>
     RustLib.instance.api.crateApiNeomodernSourceProvidersList();
 
@@ -861,11 +951,10 @@ Future<UiNetSettings> appSetLyricsNetease({required bool enabled}) =>
 Future<UiUpdateInfo> appCheckUpdate() =>
     RustLib.instance.api.crateApiNeomodernAppCheckUpdate();
 
-/// Downloads and SHA-256-verifies the newer release's installer/artifact for
-/// the current platform into `<cache_dir>/updates`, emitting
-/// [`UiEvent::UpdateProgress`] events along the way, and returns its path.
-Future<String> appDownloadUpdate() =>
-    RustLib.instance.api.crateApiNeomodernAppDownloadUpdate();
+Future<UiUpdateDownload> appDownloadUpdate({String? basePackagePath}) => RustLib
+    .instance
+    .api
+    .crateApiNeomodernAppDownloadUpdate(basePackagePath: basePackagePath);
 
 Future<List<UiPinnedItem>> pinnedList() =>
     RustLib.instance.api.crateApiNeomodernPinnedList();
@@ -1690,6 +1779,8 @@ sealed class UiEvent with _$UiEvent {
     required bool done,
   }) = UiEvent_ScanProgress;
   const factory UiEvent.syncChanged() = UiEvent_SyncChanged;
+  const factory UiEvent.remoteChanged() = UiEvent_RemoteChanged;
+  const factory UiEvent.jamGuestChanged() = UiEvent_JamGuestChanged;
   const factory UiEvent.downloadsChanged() = UiEvent_DownloadsChanged;
   const factory UiEvent.artistScanProgress({
     required bool running,
@@ -1770,6 +1861,30 @@ class UiFolderInfo {
           runtimeType == other.runtimeType &&
           id == other.id &&
           path == other.path;
+}
+
+class UiFoundComputer {
+  final String deviceId;
+  final String name;
+  final String address;
+
+  const UiFoundComputer({
+    required this.deviceId,
+    required this.name,
+    required this.address,
+  });
+
+  @override
+  int get hashCode => deviceId.hashCode ^ name.hashCode ^ address.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiFoundComputer &&
+          runtimeType == other.runtimeType &&
+          deviceId == other.deviceId &&
+          name == other.name &&
+          address == other.address;
 }
 
 class UiGenreDetail {
@@ -2484,6 +2599,108 @@ class UiPartyGuestInfo {
           connected == other.connected;
 }
 
+class UiPartyGuestState {
+  final String hostName;
+  final UiPartyNowPlaying? nowPlaying;
+  final bool playing;
+  final List<UiPartyUpNext> upNext;
+  final bool listenTogether;
+  final BigInt positionMs;
+  final double playbackSpeed;
+
+  const UiPartyGuestState({
+    required this.hostName,
+    this.nowPlaying,
+    required this.playing,
+    required this.upNext,
+    required this.listenTogether,
+    required this.positionMs,
+    required this.playbackSpeed,
+  });
+
+  @override
+  int get hashCode =>
+      hostName.hashCode ^
+      nowPlaying.hashCode ^
+      playing.hashCode ^
+      upNext.hashCode ^
+      listenTogether.hashCode ^
+      positionMs.hashCode ^
+      playbackSpeed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPartyGuestState &&
+          runtimeType == other.runtimeType &&
+          hostName == other.hostName &&
+          nowPlaying == other.nowPlaying &&
+          playing == other.playing &&
+          upNext == other.upNext &&
+          listenTogether == other.listenTogether &&
+          positionMs == other.positionMs &&
+          playbackSpeed == other.playbackSpeed;
+}
+
+class UiPartyGuestStatus {
+  final bool enabled;
+  final bool joined;
+  final String? hostName;
+  final bool connecting;
+  final String? error;
+
+  const UiPartyGuestStatus({
+    required this.enabled,
+    required this.joined,
+    this.hostName,
+    required this.connecting,
+    this.error,
+  });
+
+  @override
+  int get hashCode =>
+      enabled.hashCode ^
+      joined.hashCode ^
+      hostName.hashCode ^
+      connecting.hashCode ^
+      error.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPartyGuestStatus &&
+          runtimeType == other.runtimeType &&
+          enabled == other.enabled &&
+          joined == other.joined &&
+          hostName == other.hostName &&
+          connecting == other.connecting &&
+          error == other.error;
+}
+
+class UiPartyNowPlaying {
+  final String title;
+  final String artist;
+  final BigInt? durationMs;
+
+  const UiPartyNowPlaying({
+    required this.title,
+    required this.artist,
+    this.durationMs,
+  });
+
+  @override
+  int get hashCode => title.hashCode ^ artist.hashCode ^ durationMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPartyNowPlaying &&
+          runtimeType == other.runtimeType &&
+          title == other.title &&
+          artist == other.artist &&
+          durationMs == other.durationMs;
+}
+
 class UiPartyRecent {
   final String title;
   final String artist;
@@ -2506,6 +2723,59 @@ class UiPartyRecent {
           title == other.title &&
           artist == other.artist &&
           addedBy == other.addedBy;
+}
+
+class UiPartySearchPage {
+  final BigInt total;
+  final List<UiPartySearchTrack> items;
+
+  const UiPartySearchPage({required this.total, required this.items});
+
+  @override
+  int get hashCode => total.hashCode ^ items.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPartySearchPage &&
+          runtimeType == other.runtimeType &&
+          total == other.total &&
+          items == other.items;
+}
+
+class UiPartySearchTrack {
+  final PlatformInt64 trackId;
+  final String title;
+  final String artist;
+  final String album;
+  final BigInt? durationMs;
+
+  const UiPartySearchTrack({
+    required this.trackId,
+    required this.title,
+    required this.artist,
+    required this.album,
+    this.durationMs,
+  });
+
+  @override
+  int get hashCode =>
+      trackId.hashCode ^
+      title.hashCode ^
+      artist.hashCode ^
+      album.hashCode ^
+      durationMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPartySearchTrack &&
+          runtimeType == other.runtimeType &&
+          trackId == other.trackId &&
+          title == other.title &&
+          artist == other.artist &&
+          album == other.album &&
+          durationMs == other.durationMs;
 }
 
 class UiPartyStatus {
@@ -2563,6 +2833,34 @@ class UiPartyStatus {
           recent == other.recent;
 }
 
+class UiPartyUpNext {
+  final String title;
+  final String artist;
+  final BigInt? durationMs;
+  final String? addedBy;
+
+  const UiPartyUpNext({
+    required this.title,
+    required this.artist,
+    this.durationMs,
+    this.addedBy,
+  });
+
+  @override
+  int get hashCode =>
+      title.hashCode ^ artist.hashCode ^ durationMs.hashCode ^ addedBy.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPartyUpNext &&
+          runtimeType == other.runtimeType &&
+          title == other.title &&
+          artist == other.artist &&
+          durationMs == other.durationMs &&
+          addedBy == other.addedBy;
+}
+
 class UiPeerStatus {
   final String id;
   final String name;
@@ -2574,6 +2872,7 @@ class UiPeerStatus {
   final String profileName;
   final PlatformInt64 profileId;
   final String? lastError;
+  final UiSyncGuardSummary? pendingGuard;
   final BigInt rounds;
 
   const UiPeerStatus({
@@ -2587,6 +2886,7 @@ class UiPeerStatus {
     required this.profileName,
     required this.profileId,
     this.lastError,
+    this.pendingGuard,
     required this.rounds,
   });
 
@@ -2602,6 +2902,7 @@ class UiPeerStatus {
       profileName.hashCode ^
       profileId.hashCode ^
       lastError.hashCode ^
+      pendingGuard.hashCode ^
       rounds.hashCode;
 
   @override
@@ -2619,6 +2920,7 @@ class UiPeerStatus {
           profileName == other.profileName &&
           profileId == other.profileId &&
           lastError == other.lastError &&
+          pendingGuard == other.pendingGuard &&
           rounds == other.rounds;
 }
 
@@ -2900,6 +3202,24 @@ class UiPrefs {
           showFormatBadges == other.showFormatBadges;
 }
 
+class UiProblemReport {
+  final String report;
+  final String issueUrl;
+
+  const UiProblemReport({required this.report, required this.issueUrl});
+
+  @override
+  int get hashCode => report.hashCode ^ issueUrl.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiProblemReport &&
+          runtimeType == other.runtimeType &&
+          report == other.report &&
+          issueUrl == other.issueUrl;
+}
+
 class UiProfile {
   final PlatformInt64 id;
   final String name;
@@ -3161,6 +3481,151 @@ class UiRelocateResult {
           rewrittenTracks == other.rewrittenTracks;
 }
 
+class UiRemoteQueueEntry {
+  final int index;
+  final String title;
+  final String artist;
+  final String key;
+
+  const UiRemoteQueueEntry({
+    required this.index,
+    required this.title,
+    required this.artist,
+    required this.key,
+  });
+
+  @override
+  int get hashCode =>
+      index.hashCode ^ title.hashCode ^ artist.hashCode ^ key.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiRemoteQueueEntry &&
+          runtimeType == other.runtimeType &&
+          index == other.index &&
+          title == other.title &&
+          artist == other.artist &&
+          key == other.key;
+}
+
+class UiRemoteQueuePage {
+  final int offset;
+  final int total;
+  final BigInt queueVersion;
+  final List<UiRemoteQueueEntry> entries;
+
+  const UiRemoteQueuePage({
+    required this.offset,
+    required this.total,
+    required this.queueVersion,
+    required this.entries,
+  });
+
+  @override
+  int get hashCode =>
+      offset.hashCode ^
+      total.hashCode ^
+      queueVersion.hashCode ^
+      entries.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiRemoteQueuePage &&
+          runtimeType == other.runtimeType &&
+          offset == other.offset &&
+          total == other.total &&
+          queueVersion == other.queueVersion &&
+          entries == other.entries;
+}
+
+class UiRemoteState {
+  final String status;
+  final UiRemoteTrack? current;
+  final int? currentIndex;
+  final int queueLength;
+  final BigInt queueVersion;
+  final double volume;
+  final bool shuffle;
+  final String repeat;
+  final double position;
+
+  const UiRemoteState({
+    required this.status,
+    this.current,
+    this.currentIndex,
+    required this.queueLength,
+    required this.queueVersion,
+    required this.volume,
+    required this.shuffle,
+    required this.repeat,
+    required this.position,
+  });
+
+  @override
+  int get hashCode =>
+      status.hashCode ^
+      current.hashCode ^
+      currentIndex.hashCode ^
+      queueLength.hashCode ^
+      queueVersion.hashCode ^
+      volume.hashCode ^
+      shuffle.hashCode ^
+      repeat.hashCode ^
+      position.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiRemoteState &&
+          runtimeType == other.runtimeType &&
+          status == other.status &&
+          current == other.current &&
+          currentIndex == other.currentIndex &&
+          queueLength == other.queueLength &&
+          queueVersion == other.queueVersion &&
+          volume == other.volume &&
+          shuffle == other.shuffle &&
+          repeat == other.repeat &&
+          position == other.position;
+}
+
+class UiRemoteTrack {
+  final String title;
+  final String artist;
+  final String album;
+  final double? duration;
+  final String key;
+
+  const UiRemoteTrack({
+    required this.title,
+    required this.artist,
+    required this.album,
+    this.duration,
+    required this.key,
+  });
+
+  @override
+  int get hashCode =>
+      title.hashCode ^
+      artist.hashCode ^
+      album.hashCode ^
+      duration.hashCode ^
+      key.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiRemoteTrack &&
+          runtimeType == other.runtimeType &&
+          title == other.title &&
+          artist == other.artist &&
+          album == other.album &&
+          duration == other.duration &&
+          key == other.key;
+}
+
 class UiSourceProvider {
   final String id;
   final String name;
@@ -3349,6 +3814,65 @@ class UiStreamCacheStatus {
           entryCount == other.entryCount &&
           totalBytes == other.totalBytes &&
           entries == other.entries;
+}
+
+class UiSyncGuardSummary {
+  final BigInt favoritesTurnedOff;
+  final BigInt localFavorites;
+  final BigInt playlistsDeleted;
+  final List<String> playlistNames;
+  final List<UiSyncSongLoss> songsRemoved;
+
+  const UiSyncGuardSummary({
+    required this.favoritesTurnedOff,
+    required this.localFavorites,
+    required this.playlistsDeleted,
+    required this.playlistNames,
+    required this.songsRemoved,
+  });
+
+  @override
+  int get hashCode =>
+      favoritesTurnedOff.hashCode ^
+      localFavorites.hashCode ^
+      playlistsDeleted.hashCode ^
+      playlistNames.hashCode ^
+      songsRemoved.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiSyncGuardSummary &&
+          runtimeType == other.runtimeType &&
+          favoritesTurnedOff == other.favoritesTurnedOff &&
+          localFavorites == other.localFavorites &&
+          playlistsDeleted == other.playlistsDeleted &&
+          playlistNames == other.playlistNames &&
+          songsRemoved == other.songsRemoved;
+}
+
+class UiSyncSongLoss {
+  final String name;
+  final BigInt removed;
+  final BigInt total;
+
+  const UiSyncSongLoss({
+    required this.name,
+    required this.removed,
+    required this.total,
+  });
+
+  @override
+  int get hashCode => name.hashCode ^ removed.hashCode ^ total.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiSyncSongLoss &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          removed == other.removed &&
+          total == other.total;
 }
 
 class UiSyncStatus {
@@ -3779,6 +4303,40 @@ class UiTrackTags {
           discNumber == other.discNumber &&
           year == other.year &&
           genre == other.genre;
+}
+
+/// Downloads and SHA-256-verifies the newer release's installer/artifact for
+/// the current platform into `<cache_dir>/updates`, emitting
+/// [`UiEvent::UpdateProgress`] events along the way, and returns its path.
+class UiUpdateDownload {
+  final String path;
+  final bool usedDelta;
+  final BigInt downloadedBytes;
+  final BigInt finalBytes;
+
+  const UiUpdateDownload({
+    required this.path,
+    required this.usedDelta,
+    required this.downloadedBytes,
+    required this.finalBytes,
+  });
+
+  @override
+  int get hashCode =>
+      path.hashCode ^
+      usedDelta.hashCode ^
+      downloadedBytes.hashCode ^
+      finalBytes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiUpdateDownload &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          usedDelta == other.usedDelta &&
+          downloadedBytes == other.downloadedBytes &&
+          finalBytes == other.finalBytes;
 }
 
 class UiUpdateInfo {

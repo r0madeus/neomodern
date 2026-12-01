@@ -5,6 +5,8 @@ import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
+import 'package:neomodern/ui/party_guest_sheet.dart';
+import 'package:neomodern/ui/remote_control_sheet.dart';
 import 'package:neomodern/ui/widgets/error_toast.dart';
 
 class QrMatrixView extends StatelessWidget {
@@ -82,19 +84,103 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
   final TextEditingController _deviceNameCtrl = TextEditingController();
   final TextEditingController _pairAddressCtrl = TextEditingController();
   final TextEditingController _pairCodeCtrl = TextEditingController();
+  final TextEditingController _partyAddressCtrl = TextEditingController();
+  final TextEditingController _partyCodeCtrl = TextEditingController();
   String? _seededDeviceName;
   String? _deviceNameError;
   bool _savingName = false;
   bool _pairingBusy = false;
   String? _pairError;
   String? _pairSuccess;
+  bool _discovering = false;
+  List<UiFoundComputer> _foundComputers = const [];
+  bool _partyJoining = false;
+  String? _partyJoinError;
 
   @override
   void dispose() {
     _deviceNameCtrl.dispose();
     _pairAddressCtrl.dispose();
     _pairCodeCtrl.dispose();
+    _partyAddressCtrl.dispose();
+    _partyCodeCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _discoverComputers() async {
+    setState(() {
+      _discovering = true;
+      _pairError = null;
+    });
+    final found = await widget.controller.discoverSyncComputers();
+    if (!mounted) return;
+    setState(() {
+      _discovering = false;
+      _foundComputers = found;
+      if (found.isEmpty) {
+        _pairError = t('No computers found on this Wi-Fi network.');
+      }
+    });
+  }
+
+  Future<void> _joinPartyManual() async {
+    final address = _partyAddressCtrl.text.trim();
+    final code = _partyCodeCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (code.length < 6) {
+      setState(() {
+        _partyJoinError = t('Enter the 6-digit Party Queue code.');
+      });
+      return;
+    }
+    setState(() {
+      _partyJoining = true;
+      _partyJoinError = null;
+    });
+    final err = await widget.controller.joinPartyGuest(
+      address: address.isEmpty ? null : address,
+      code: code,
+    );
+    if (!mounted) return;
+    setState(() {
+      _partyJoining = false;
+      _partyJoinError = err == null ? null : friendlyErrorMessage(err);
+      if (err == null) {
+        _partyCodeCtrl.clear();
+      }
+    });
+    if (err == null && mounted) {
+      await showPartyGuestSheet(context, widget.controller);
+    }
+  }
+
+  Future<void> _joinPartyQr() async {
+    setState(() {
+      _partyJoining = true;
+      _partyJoinError = null;
+    });
+    try {
+      final scanned = await AndroidPlatformBridge.scanQrCode();
+      final link = scanned?.trim();
+      if (link == null || link.isEmpty) {
+        if (mounted) setState(() => _partyJoining = false);
+        return;
+      }
+      final err = await widget.controller.joinPartyGuestLink(link);
+      if (!mounted) return;
+      setState(() {
+        _partyJoining = false;
+        _partyJoinError = err == null ? null : friendlyErrorMessage(err);
+      });
+      if (err == null && mounted) {
+        await showPartyGuestSheet(context, widget.controller);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _partyJoining = false;
+        _partyJoinError = friendlyErrorMessage(e.toString());
+      });
+    }
   }
 
   Future<void> _connectManual() async {
@@ -386,6 +472,12 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                 _PeerRow(
                   peer: peers[i],
                   onRemove: () => ctrl.removeSyncPeer(peers[i].id),
+                  onOpenRemote: peers[i].connected && peers[i].kind == 'computer'
+                      ? () => showRemoteControlSheet(context, ctrl, peers[i].name)
+                      : null,
+                  onGuardDecide: peers[i].pendingGuard != null
+                      ? (apply) => ctrl.decideSyncGuard(peers[i].id, apply)
+                      : null,
                 ),
               ],
           ],
@@ -396,8 +488,28 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
           subtitle: t(
             'Enter your computer\'s IP:port and 6-digit pairing code, or scan its QR code.',
           ),
-          trailing: AndroidPlatformBridge.isAndroid
-              ? OutlinedButton.icon(
+          trailing: Wrap(
+            spacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: (_pairingBusy || _discovering)
+                    ? null
+                    : _discoverComputers,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.zinc100,
+                  side: const BorderSide(color: AppTheme.zinc800),
+                ),
+                icon: _discovering
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(AppIcons.search, size: 16),
+                label: Text(t('Find on Wi-Fi')),
+              ),
+              if (AndroidPlatformBridge.isAndroid)
+                OutlinedButton.icon(
                   onPressed: _pairingBusy ? null : _connectQr,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.accent400,
@@ -405,9 +517,34 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                   ),
                   icon: const Icon(AppIcons.qrScan, size: 16),
                   label: Text(t('Scan QR')),
-                )
-              : null,
+                ),
+            ],
+          ),
           children: [
+            if (_foundComputers.isNotEmpty) ...[
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final c in _foundComputers)
+                    ActionChip(
+                      avatar: const Icon(
+                        Icons.computer_rounded,
+                        size: 16,
+                        color: AppTheme.accent400,
+                      ),
+                      label: Text('${c.name} (${c.address})'),
+                      onPressed: () {
+                        setState(() {
+                          _pairAddressCtrl.text = c.address;
+                          _partyAddressCtrl.text = c.address;
+                        });
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
             Wrap(
               spacing: 10,
               runSpacing: 10,
@@ -448,6 +585,14 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
+                if (sync?.role == 'phone' && peers.isNotEmpty)
+                  TextButton(
+                    onPressed: _pairingBusy ? null : ctrl.forgetSyncComputer,
+                    child: Text(
+                      t('Forget Computer'),
+                      style: const TextStyle(color: AppTheme.danger),
+                    ),
+                  ),
               ],
             ),
             if (_pairError != null) ...[
@@ -467,7 +612,10 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
           ],
         ),
         const SizedBox(height: 20),
-        _SectionCard(
+        if (sync?.role == 'phone')
+          _buildPartyGuestCard(context, ctrl)
+        else
+          _SectionCard(
           title: t('Experimental — Party Queue'),
           subtitle: partyRunning
               ? 'Session active (${party?.guests.length ?? 0} guests)'
@@ -699,6 +847,146 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
     );
   }
 
+  Widget _buildPartyGuestCard(BuildContext context, PlayerController ctrl) {
+    final guest = ctrl.partyGuestStatus;
+    final state = ctrl.partyGuestState;
+    final enabled = guest?.enabled ?? false;
+    final joined = guest?.joined ?? false;
+
+    return _SectionCard(
+      title: t('Experimental — Party Queue (Guest)'),
+      subtitle: joined
+          ? t('Joined {host}', {'host': guest?.hostName ?? t('Host')})
+          : t('Join a computer\'s local Party Queue or Listen Together session'),
+      trailing: Switch(
+        value: enabled,
+        onChanged: ctrl.setPartyGuestEnabled,
+      ),
+      children: [
+        if (!enabled)
+          Text(
+            t('Disabled by default. Turn on to join a nearby Party Queue.'),
+            style: const TextStyle(fontSize: 12.5, color: AppTheme.zinc400),
+          )
+        else if (joined) ...[
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      state?.nowPlaying != null
+                          ? '${state!.nowPlaying!.title} — ${state.nowPlaying!.artist}'
+                          : t('Connected to {host}', {
+                              'host': guest?.hostName ?? t('Host'),
+                            }),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.zinc100,
+                      ),
+                    ),
+                    if (state?.listenTogether == true)
+                      Text(
+                        t('Listen Together active — playback synced with host'),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppTheme.accent400,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: () => showPartyGuestSheet(context, ctrl),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.accent500,
+                  foregroundColor: AppTheme.zinc950,
+                ),
+                child: Text(
+                  t('Open Party Queue'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(width: 6),
+              TextButton(
+                onPressed: ctrl.leavePartyGuest,
+                child: Text(
+                  t('Leave'),
+                  style: const TextStyle(color: AppTheme.danger),
+                ),
+              ),
+            ],
+          ),
+        ] else ...[
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(
+                width: 210,
+                child: TextField(
+                  controller: _partyAddressCtrl,
+                  enabled: !_partyJoining,
+                  decoration: InputDecoration(
+                    labelText: t('Host IP:port (optional)'),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 130,
+                child: TextField(
+                  controller: _partyCodeCtrl,
+                  enabled: !_partyJoining,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: t('6-digit code'),
+                    isDense: true,
+                  ),
+                  onSubmitted: (_) => _joinPartyManual(),
+                ),
+              ),
+              FilledButton(
+                onPressed: _partyJoining ? null : _joinPartyManual,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.accent500,
+                  foregroundColor: AppTheme.zinc950,
+                ),
+                child: Text(
+                  t('Join'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+              if (AndroidPlatformBridge.isAndroid)
+                OutlinedButton.icon(
+                  onPressed: _partyJoining ? null : _joinPartyQr,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.accent400,
+                    side: const BorderSide(color: AppTheme.zinc800),
+                  ),
+                  icon: const Icon(AppIcons.qrScan, size: 16),
+                  label: Text(t('Scan QR')),
+                ),
+            ],
+          ),
+          if (_partyJoinError != null || guest?.error != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _partyJoinError ?? friendlyErrorMessage(guest!.error!),
+              style: const TextStyle(fontSize: 12, color: AppTheme.danger),
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+
   String _formatPinCode(String code) {
     if (code.length == 6) {
       return '${code.substring(0, 3)} ${code.substring(3)}';
@@ -708,82 +996,171 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
 }
 
 class _PeerRow extends StatelessWidget {
-  const _PeerRow({required this.peer, required this.onRemove});
+  const _PeerRow({
+    required this.peer,
+    required this.onRemove,
+    this.onOpenRemote,
+    this.onGuardDecide,
+  });
 
   final UiPeerStatus peer;
   final VoidCallback onRemove;
+  final VoidCallback? onOpenRemote;
+  final Future<String?> Function(bool apply)? onGuardDecide;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final guard = peer.pendingGuard;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Icon(
-          peer.kind == 'phone'
-              ? AppIcons.smartphone
-              : Icons.computer_rounded,
-          size: 18,
-          color: peer.connected ? AppTheme.accent500 : AppTheme.zinc500,
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        Row(
+          children: [
+            Icon(
+              peer.kind == 'phone'
+                  ? AppIcons.smartphone
+                  : Icons.computer_rounded,
+              size: 18,
+              color: peer.connected ? AppTheme.accent500 : AppTheme.zinc500,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Flexible(
-                    child: Text(
-                      peer.name,
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          peer.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: AppTheme.zinc100,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        peer.syncing
+                            ? t('Syncing...')
+                            : (peer.connected ? t('Connected') : t('Offline')),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: peer.connected
+                              ? const Color(0xFF30A46C)
+                              : AppTheme.zinc500,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    'Profile: ${peer.profileName} · ${peer.rounds} rounds',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppTheme.zinc400,
+                    ),
+                  ),
+                  if (peer.lastError != null)
+                    Text(
+                      peer.lastError!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: AppTheme.zinc100,
+                        fontSize: 11.5,
+                        color: AppTheme.danger,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    peer.syncing
-                        ? 'Syncing...'
-                        : (peer.connected ? 'Connected' : 'Offline'),
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: peer.connected
-                          ? const Color(0xFF30A46C)
-                          : AppTheme.zinc500,
-                    ),
-                  ),
                 ],
               ),
-              Text(
-                'Profile: ${peer.profileName} · ${peer.rounds} rounds',
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  color: AppTheme.zinc400,
+            ),
+            if (onOpenRemote != null) ...[
+              OutlinedButton.icon(
+                onPressed: onOpenRemote,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.accent400,
+                  side: const BorderSide(color: AppTheme.zinc800),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                 ),
+                icon: const Icon(AppIcons.play, size: 14),
+                label: Text(t('Remote')),
               ),
-              if (peer.lastError != null)
+              const SizedBox(width: 6),
+            ],
+            TextButton(
+              onPressed: onRemove,
+              child: Text(
+                t('Remove'),
+                style: const TextStyle(color: AppTheme.danger),
+              ),
+            ),
+          ],
+        ),
+        if (guard != null && onGuardDecide != null) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppTheme.zinc950,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppTheme.danger.withValues(alpha: 0.5)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  peer.lastError!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  t('Large deletion blocked by Sync Guard'),
                   style: const TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
                     color: AppTheme.danger,
                   ),
                 ),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  t(
+                    'This sync would remove {favs} favorites and delete {pls} playlists. Apply anyway?',
+                    {
+                      'favs': guard.favoritesTurnedOff.toString(),
+                      'pls': guard.playlistsDeleted.toString(),
+                    },
+                  ),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.zinc300,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    OutlinedButton(
+                      onPressed: () => onGuardDecide!(false),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.zinc200,
+                        side: const BorderSide(color: AppTheme.zinc800),
+                      ),
+                      child: Text(t('Skip')),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: () => onGuardDecide!(true),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.danger,
+                        foregroundColor: Colors.white,
+                      ),
+                      child: Text(t('Apply')),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-        TextButton(
-          onPressed: onRemove,
-          child: const Text(
-            'Remove',
-            style: TextStyle(color: AppTheme.danger),
-          ),
-        ),
+        ],
       ],
     );
   }

@@ -20,7 +20,9 @@ OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\NeoModern"
 InstallDirRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\NeoModern" "InstallLocation"
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
+; Per-file LZMA keeps unchanged DLLs (libmpv, Flutter engine, fonts) byte-identical
+; across releases so NMD1 binary delta updates stay small.
+SetCompressor lzma
 
 !define MUI_ICON "..\assets\icons\icon.ico"
 !define MUI_UNICON "..\assets\icons\icon.ico"

@@ -138,6 +138,8 @@ pub struct UiPlayerSnapshot {
     pub eq_preamp_db: f64,
     pub eq_gains_db: Vec<f64>,
     pub crossfade_seconds: f64,
+    pub playback_speed: f64,
+    pub audio_device: String,
     pub sleep_ends_at: Option<i64>,
     pub sleep_end_of_track: bool,
     pub previous_track: Option<UiTrackInfo>,
@@ -183,6 +185,8 @@ impl From<PlayerSnapshot> for UiPlayerSnapshot {
             eq_preamp_db: s.equalizer.preamp_db,
             eq_gains_db: s.equalizer.gains_db.to_vec(),
             crossfade_seconds: s.crossfade_seconds,
+            playback_speed: s.playback_speed,
+            audio_device: s.audio_device,
             sleep_ends_at: s.sleep_ends_at,
             sleep_end_of_track: s.sleep_end_of_track,
             previous_track: s.previous_track.map(Into::into),
@@ -2203,6 +2207,42 @@ pub fn player_set_crossfade(seconds: f64) -> Result<UiPlayerSnapshot, String> {
     core()?
         .player
         .set_crossfade(seconds)
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+}
+
+#[derive(Debug, Clone)]
+pub struct UiAudioOutputDevice {
+    pub name: String,
+    pub description: String,
+}
+
+pub fn player_set_playback_speed(speed: f64) -> Result<UiPlayerSnapshot, String> {
+    core()?
+        .player
+        .set_playback_speed(speed)
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+}
+
+pub fn player_list_audio_devices() -> Result<Vec<UiAudioOutputDevice>, String> {
+    let devices = core()?
+        .player
+        .list_audio_devices()
+        .map_err(|e| e.to_string())?;
+    Ok(devices
+        .into_iter()
+        .map(|d| UiAudioOutputDevice {
+            name: d.name,
+            description: d.description,
+        })
+        .collect())
+}
+
+pub fn player_set_audio_device(name: String) -> Result<UiPlayerSnapshot, String> {
+    core()?
+        .player
+        .set_audio_device(&name)
         .map(Into::into)
         .map_err(|e| e.to_string())
 }

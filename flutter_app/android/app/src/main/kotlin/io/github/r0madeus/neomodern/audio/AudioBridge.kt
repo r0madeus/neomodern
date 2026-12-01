@@ -259,21 +259,48 @@ class AudioBridge(private val context: Context) :
                 if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) {
                     player.prepare()
                 }
-                player.play()
-                if (player.playbackState == Player.STATE_READY) {
-                    startArmedCrossfadeIfNeeded()
+                val doMicroFade = !player.isPlaying && armedFadeIn == null && pendingFadeIn == null
+                if (doMicroFade) {
+                    val token = ++fadeToken
+                    fadeFactor = 0f
+                    applyVolume()
+                    player.play()
+                    fx.ramp(MICRO_FADE_SECS, { token == fadeToken }, { k ->
+                        fadeFactor = k
+                        applyVolume()
+                    }) {
+                        fadeFactor = 1f
+                        applyVolume()
+                    }
+                } else {
+                    player.play()
+                    if (player.playbackState == Player.STATE_READY) {
+                        startArmedCrossfadeIfNeeded()
+                    }
                 }
                 result.success(null)
             }
 
             "pause" -> {
-                fadeToken++
+                val token = ++fadeToken
                 armedFadeIn = null
                 pendingFadeIn = null
-                fadeFactor = 1f
                 fx.stopTail()
-                applyVolume()
-                player.pause()
+                if (player.isPlaying) {
+                    val startFactor = fadeFactor
+                    fx.ramp(MICRO_FADE_SECS, { token == fadeToken }, { k ->
+                        fadeFactor = startFactor * (1f - k)
+                        applyVolume()
+                    }) {
+                        player.pause()
+                        fadeFactor = 1f
+                        applyVolume()
+                    }
+                } else {
+                    fadeFactor = 1f
+                    applyVolume()
+                    player.pause()
+                }
                 result.success(null)
             }
 
@@ -331,6 +358,14 @@ class AudioBridge(private val context: Context) :
                 val preampDb = call.argument<Number>("preampDb")?.toDouble() ?: 0.0
                 val gainsDb = parseGainsDb(call.argument<Any>("gainsDb"))
                 fx.setEqualizer(player.audioSessionId, enabled, preampDb, gainsDb)
+                result.success(null)
+            }
+
+            "setPlaybackSpeed" -> {
+                val speed = (call.argument<Number>("speed")?.toDouble() ?: 1.0)
+                    .coerceIn(0.5, 2.0)
+                    .toFloat()
+                player.setPlaybackSpeed(speed)
                 result.success(null)
             }
 
@@ -509,5 +544,7 @@ class AudioBridge(private val context: Context) :
         private const val CROSSFADE_POLL_WINDOW_MS = 15_000L
         /** Fallback timeout before starting fade-in if STATE_READY is delayed. */
         private const val FADE_IN_READY_TIMEOUT_MS = 300L
+        /** Anti-click ramp duration on play/pause. */
+        private const val MICRO_FADE_SECS = 0.045
     }
 }

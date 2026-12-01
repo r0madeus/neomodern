@@ -745,6 +745,14 @@ class AppStrings {
     'This permanently deletes the audio file from your device. You can hide it instead if you want to keep the file.':
         'Bu işlem ses dosyasını cihazından kalıcı olarak siler. Dosyayı korumak istiyorsan bunun yerine gizleyebilirsin.',
     'Delete file': 'Dosyayı sil',
+    'Playback speed': 'Oynatma hızı',
+    'Adjust playback tempo with pitch preservation':
+        'Ses perdesini koruyarak oynatma hızını ayarla',
+    'Audio output device': 'Ses çıkış cihazı',
+    'Choose which speaker, headphones, or DAC receives audio':
+        'Sesin hangi hoparlör, kulaklık veya DAC üzerinden verileceğini seç',
+    'System default': 'Sistem varsayılanı',
+    'Refresh devices': 'Cihazları yenile',
   };
 }
 

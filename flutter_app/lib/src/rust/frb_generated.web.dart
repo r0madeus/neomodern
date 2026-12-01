@@ -138,6 +138,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiArtistTopTrack> dco_decode_list_ui_artist_top_track(dynamic raw);
 
   @protected
+  List<UiAudioOutputDevice> dco_decode_list_ui_audio_output_device(dynamic raw);
+
+  @protected
   List<UiDownloadJob> dco_decode_list_ui_download_job(dynamic raw);
 
   @protected
@@ -303,6 +306,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiArtistTopTrack dco_decode_ui_artist_top_track(dynamic raw);
+
+  @protected
+  UiAudioOutputDevice dco_decode_ui_audio_output_device(dynamic raw);
 
   @protected
   UiAutoBackupStatus dco_decode_ui_auto_backup_status(dynamic raw);
@@ -621,6 +627,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<UiAudioOutputDevice> sse_decode_list_ui_audio_output_device(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<UiDownloadJob> sse_decode_list_ui_download_job(
     SseDeserializer deserializer,
   );
@@ -850,6 +861,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiArtistTopTrack sse_decode_ui_artist_top_track(SseDeserializer deserializer);
+
+  @protected
+  UiAudioOutputDevice sse_decode_ui_audio_output_device(
+    SseDeserializer deserializer,
+  );
 
   @protected
   UiAutoBackupStatus sse_decode_ui_auto_backup_status(
@@ -1237,6 +1253,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_ui_audio_output_device(
+    List<UiAudioOutputDevice> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_ui_download_job(
     List<UiDownloadJob> self,
     SseSerializer serializer,
@@ -1521,6 +1543,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_ui_artist_top_track(
     UiArtistTopTrack self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_audio_output_device(
+    UiAudioOutputDevice self,
     SseSerializer serializer,
   );
 

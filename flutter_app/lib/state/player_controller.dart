@@ -39,6 +39,8 @@ class PlayerController extends ChangeNotifier {
     eqPreampDb: 0,
     eqGainsDb: Float64List(10),
     crossfadeSeconds: 0,
+    playbackSpeed: 1.0,
+    audioDevice: 'auto',
     sleepEndsAt: null,
     sleepEndOfTrack: false,
     previousTrack: null,
@@ -405,6 +407,8 @@ class PlayerController extends ChangeNotifier {
       eqPreampDb: _snapshot.eqPreampDb,
       eqGainsDb: _snapshot.eqGainsDb,
       crossfadeSeconds: _snapshot.crossfadeSeconds,
+      playbackSpeed: _snapshot.playbackSpeed,
+      audioDevice: _snapshot.audioDevice,
       sleepEndsAt: _snapshot.sleepEndsAt,
       sleepEndOfTrack: _snapshot.sleepEndOfTrack,
       previousTrack: _snapshot.previousTrack,
@@ -773,6 +777,24 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> setCrossfade(double seconds) async {
     await _runPlayerCmd(() => playerSetCrossfade(seconds: seconds));
+  }
+
+  Future<void> setPlaybackSpeed(double speed) async {
+    await _runPlayerCmd(() => playerSetPlaybackSpeed(speed: speed));
+  }
+
+  Future<List<UiAudioOutputDevice>> listAudioDevices() async {
+    try {
+      return await playerListAudioDevices();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return const [];
+    }
+  }
+
+  Future<void> setAudioDevice(String name) async {
+    await _runPlayerCmd(() => playerSetAudioDevice(name: name));
   }
 
   Future<void> setSleepTimer({double? minutes, bool endOfTrack = false}) async {

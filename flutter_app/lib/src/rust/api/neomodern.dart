@@ -12,7 +12,7 @@ part 'neomodern.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `auto_backup_to_ui`, `build_net_settings`, `build_profiles_state`, `build_tracks`, `cache_album_proposals`, `cache_track_proposals`, `cached_cover_color_only`, `cadence_to_string`, `compute_and_cache_cover_color`, `core`, `current_online_status`, `find_track_id_for_path`, `generate_provider_id`, `genre_row_to_ui`, `load_ui_prefs`, `lyrics_for_track_inner`, `map_apply_outcome`, `map_field_diff`, `map_lyrics_result`, `map_share_status`, `map_source_configs`, `normalize_language`, `online_queue_entry`, `parse_cadence`, `parse_pinned_kind`, `playlist_cover_mode_and_value`, `prefer_turkish_bio`, `qr_parts`, `refresh_player_meta`, `rgb_to_argb`, `sanitize_width`, `save_ui_prefs`, `share_block_label`, `source_label`, `stats_to_ui`, `track_candidate_id`, `validate_and_normalize_ui_prefs`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CoreEventSink`, `CoreState`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `emit`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `emit`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 Future<UiPlayerSnapshot> initCore({
   required String dataDir,
@@ -91,6 +91,15 @@ Future<UiPlayerSnapshot> playerSetEqualizer({
 
 Future<UiPlayerSnapshot> playerSetCrossfade({required double seconds}) =>
     RustLib.instance.api.crateApiNeomodernPlayerSetCrossfade(seconds: seconds);
+
+Future<UiPlayerSnapshot> playerSetPlaybackSpeed({required double speed}) =>
+    RustLib.instance.api.crateApiNeomodernPlayerSetPlaybackSpeed(speed: speed);
+
+Future<List<UiAudioOutputDevice>> playerListAudioDevices() =>
+    RustLib.instance.api.crateApiNeomodernPlayerListAudioDevices();
+
+Future<UiPlayerSnapshot> playerSetAudioDevice({required String name}) =>
+    RustLib.instance.api.crateApiNeomodernPlayerSetAudioDevice(name: name);
 
 Future<UiPlayerSnapshot> playerSetSleepTimer({
   double? minutes,
@@ -1201,6 +1210,24 @@ class UiArtistTopTrack {
           track == other.track &&
           playCount == other.playCount &&
           listenedMs == other.listenedMs;
+}
+
+class UiAudioOutputDevice {
+  final String name;
+  final String description;
+
+  const UiAudioOutputDevice({required this.name, required this.description});
+
+  @override
+  int get hashCode => name.hashCode ^ description.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiAudioOutputDevice &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          description == other.description;
 }
 
 class UiAutoBackupStatus {
@@ -2555,6 +2582,8 @@ class UiPlayerSnapshot {
   final double eqPreampDb;
   final Float64List eqGainsDb;
   final double crossfadeSeconds;
+  final double playbackSpeed;
+  final String audioDevice;
   final PlatformInt64? sleepEndsAt;
   final bool sleepEndOfTrack;
   final UiTrackInfo? previousTrack;
@@ -2579,6 +2608,8 @@ class UiPlayerSnapshot {
     required this.eqPreampDb,
     required this.eqGainsDb,
     required this.crossfadeSeconds,
+    required this.playbackSpeed,
+    required this.audioDevice,
     this.sleepEndsAt,
     required this.sleepEndOfTrack,
     this.previousTrack,
@@ -2605,6 +2636,8 @@ class UiPlayerSnapshot {
       eqPreampDb.hashCode ^
       eqGainsDb.hashCode ^
       crossfadeSeconds.hashCode ^
+      playbackSpeed.hashCode ^
+      audioDevice.hashCode ^
       sleepEndsAt.hashCode ^
       sleepEndOfTrack.hashCode ^
       previousTrack.hashCode ^
@@ -2633,6 +2666,8 @@ class UiPlayerSnapshot {
           eqPreampDb == other.eqPreampDb &&
           eqGainsDb == other.eqGainsDb &&
           crossfadeSeconds == other.crossfadeSeconds &&
+          playbackSpeed == other.playbackSpeed &&
+          audioDevice == other.audioDevice &&
           sleepEndsAt == other.sleepEndsAt &&
           sleepEndOfTrack == other.sleepEndOfTrack &&
           previousTrack == other.previousTrack &&

@@ -98,6 +98,10 @@ pub struct PlayerSnapshot {
     pub equalizer: Equalizer,
     /// Crossfade length in seconds; 0 = off.
     pub crossfade_seconds: f64,
+    /// Playback speed multiplier (`0.5..=2.0`), pitch-preserved.
+    pub playback_speed: f64,
+    /// Selected desktop audio output device (`"auto"` for system default).
+    pub audio_device: String,
     /// Sleep timer: when it pauses (unix ms), if it is set to a time.
     pub sleep_ends_at: Option<i64>,
     /// Sleep timer set to "end of this track".
@@ -183,6 +187,8 @@ struct Inner {
     wasapi_exclusive: bool,
     equalizer: Equalizer,
     crossfade: f64,
+    playback_speed: f64,
+    audio_device: String,
     /// Entry for which a crossfade was already tried (no second try).
     crossfaded: Option<EntryId>,
     sleep: Option<Sleep>,
@@ -268,6 +274,8 @@ impl Inner {
             wasapi_exclusive: self.wasapi_exclusive,
             equalizer: self.equalizer.clone(),
             crossfade_seconds: self.crossfade,
+            playback_speed: self.playback_speed,
+            audio_device: self.audio_device.clone(),
             sleep_ends_at: match self.sleep {
                 Some(Sleep::At(_, ms)) => Some(ms),
                 _ => None,
@@ -504,6 +512,8 @@ impl Player {
                 wasapi_exclusive: false,
                 equalizer: Equalizer::default(),
                 crossfade: 0.0,
+                playback_speed: 1.0,
+                audio_device: "auto".to_owned(),
                 crossfaded: None,
                 sleep: None,
                 sleep_fading: false,
@@ -601,6 +611,26 @@ impl Player {
         }
         s.equalizer = eq;
         s.crossfade = state.crossfade_seconds.clamp(0.0, MAX_CROSSFADE_SECS);
+        let speed = if state.playback_speed.is_finite() {
+            state.playback_speed.clamp(0.5, 2.0)
+        } else {
+            1.0
+        };
+        if let Err(e) = s.engine.set_playback_speed(speed) {
+            log::warn!("failed to restore playback speed: {e}");
+        }
+        s.playback_speed = speed;
+        let device = if state.audio_device.trim().is_empty() {
+            "auto".to_owned()
+        } else {
+            state.audio_device.trim().to_owned()
+        };
+        if device != "auto"
+            && let Err(e) = s.engine.set_audio_device(&device)
+        {
+            log::warn!("failed to restore audio device '{device}': {e}");
+        }
+        s.audio_device = device;
         s.eof_advance = false;
         let tracks: Vec<Track> = state
             .queue
@@ -684,6 +714,8 @@ impl Player {
             wasapi_exclusive: s.wasapi_exclusive,
             equalizer: s.equalizer.clone(),
             crossfade_seconds: s.crossfade,
+            playback_speed: s.playback_speed,
+            audio_device: s.audio_device.clone(),
             ..SessionState::default()
         }
         .normalized()
@@ -1094,6 +1126,40 @@ impl Player {
             } else {
                 0.0
             };
+            Ok(())
+        })
+    }
+
+    /// Playback speed multiplier (`0.5..=2.0`) with pitch preservation.
+    pub fn set_playback_speed(&self, speed: f64) -> Result<PlayerSnapshot, PlayerError> {
+        self.run(|s| {
+            let speed = if speed.is_finite() {
+                speed.clamp(0.5, 2.0)
+            } else {
+                1.0
+            };
+            s.engine.set_playback_speed(speed)?;
+            s.playback_speed = speed;
+            Ok(())
+        })
+    }
+
+    /// Available audio output devices reported by the desktop backend.
+    pub fn list_audio_devices(&self) -> Result<Vec<crate::audio::AudioOutputDevice>, PlayerError> {
+        let s = self.lock();
+        Ok(s.engine.list_audio_devices()?)
+    }
+
+    /// Switch the desktop audio output device (`"auto"` for system default).
+    pub fn set_audio_device(&self, name: &str) -> Result<PlayerSnapshot, PlayerError> {
+        self.run(|s| {
+            let dev = if name.trim().is_empty() {
+                "auto"
+            } else {
+                name.trim()
+            };
+            s.engine.set_audio_device(dev)?;
+            s.audio_device = dev.to_owned();
             Ok(())
         })
     }

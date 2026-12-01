@@ -98,6 +98,10 @@ struct Shared {
     volume: f64,
     replaygain: ReplayGain,
     gapless: bool,
+    /// Playback speed multiplier (`0.5..=2.0`) with pitch preservation.
+    speed: f64,
+    /// Selected mpv audio output device (`"auto"` for system default).
+    audio_device: String,
     /// Current `af` value (equalizer), empty when off.
     af: String,
     exclusive: bool,
@@ -111,6 +115,8 @@ impl Default for Shared {
             volume: 100.0,
             replaygain: ReplayGain::default(),
             gapless: true,
+            speed: 1.0,
+            audio_device: "auto".to_owned(),
             af: String::new(),
             exclusive: false,
             pending_crossfade: None,
@@ -493,6 +499,7 @@ impl MpvEngine {
             i.set_property("keep-open", "no")?;
             i.set_property("prefetch-playlist", "yes")?;
             i.set_property("gapless-audio", "weak")?;
+            i.set_property("audio-pitch-correction", "yes")?;
             #[cfg(target_os = "windows")]
             if !custom_ao {
                 i.set_property("audio-exclusive", "no")?;
@@ -642,6 +649,38 @@ impl AudioEngine for MpvEngine {
 
     fn play(&self) -> EngineResult<()> {
         let (mpv, _) = self.active_handles();
+        let was_paused = mpv.get_property::<bool>("pause").unwrap_or(false);
+        let idle = mpv.get_property::<bool>("idle-active").unwrap_or(true);
+        let do_micro_fade = !self.options.untimed
+            && was_paused
+            && !idle
+            && !self.fade_active.load(Ordering::SeqCst);
+        if do_micro_fade {
+            let target_vol = shared_lock(&self.shared).volume;
+            let _ = mpv.set_property("volume", 0.0);
+            mpv.set_property("pause", false)
+                .map_err(|e| cmd_err("pause", e))?;
+            let mine = self.fade_token.fetch_add(1, Ordering::SeqCst) + 1;
+            let token = Arc::clone(&self.fade_token);
+            let mpv_clone = Arc::clone(&mpv);
+            let _ = std::thread::Builder::new()
+                .name("mpv-microfade".into())
+                .spawn(move || {
+                    for step in 1..=6 {
+                        if token.load(Ordering::SeqCst) != mine {
+                            return;
+                        }
+                        let k = step as f64 / 6.0;
+                        let _ =
+                            mpv_clone.set_property("volume", mpv_equal_power_vol(target_vol, k));
+                        std::thread::sleep(Duration::from_millis(7));
+                    }
+                    if token.load(Ordering::SeqCst) == mine {
+                        let _ = mpv_clone.set_property("volume", target_vol.clamp(0.0, 100.0));
+                    }
+                });
+            return Ok(());
+        }
         mpv.set_property("pause", false)
             .map_err(|e| cmd_err("pause", e))
     }
@@ -650,6 +689,24 @@ impl AudioEngine for MpvEngine {
         // A paused player should be silent: drop any crossfade tail too.
         self.cancel_crossfade();
         let (mpv, _) = self.active_handles();
+        let already_paused = mpv.get_property::<bool>("pause").unwrap_or(true);
+        let idle = mpv.get_property::<bool>("idle-active").unwrap_or(true);
+        if !self.options.untimed && !already_paused && !idle {
+            let start_vol = mpv
+                .get_property::<f64>("volume")
+                .unwrap_or_else(|_| shared_lock(&self.shared).volume);
+            for step in 1..=6 {
+                let k = 1.0 - (step as f64 / 6.0);
+                let _ = mpv.set_property("volume", mpv_equal_power_vol(start_vol, k));
+                std::thread::sleep(Duration::from_millis(7));
+            }
+            let res = mpv
+                .set_property("pause", true)
+                .map_err(|e| cmd_err("pause", e));
+            let restore_vol = shared_lock(&self.shared).volume;
+            let _ = mpv.set_property("volume", restore_vol.clamp(0.0, 100.0));
+            return res;
+        }
         mpv.set_property("pause", true)
             .map_err(|e| cmd_err("pause", e))
     }
@@ -728,6 +785,39 @@ impl AudioEngine for MpvEngine {
             .map_err(|e| cmd_err("af", e))
     }
 
+    fn set_playback_speed(&self, speed: f64) -> EngineResult<()> {
+        let speed = if speed.is_finite() {
+            speed.clamp(0.5, 2.0)
+        } else {
+            1.0
+        };
+        shared_lock(&self.shared).speed = speed;
+        let (mpv, _) = self.active_handles();
+        mpv.set_property("speed", speed)
+            .map_err(|e| cmd_err("speed", e))
+    }
+
+    fn list_audio_devices(&self) -> EngineResult<Vec<super::AudioOutputDevice>> {
+        let (mpv, _) = self.active_handles();
+        let raw = mpv
+            .get_property::<String>("audio-device-list")
+            .unwrap_or_else(|_| "[]".to_owned());
+        let parsed: Vec<super::AudioOutputDevice> = serde_json::from_str(&raw).unwrap_or_default();
+        Ok(parsed)
+    }
+
+    fn set_audio_device(&self, name: &str) -> EngineResult<()> {
+        let dev = if name.trim().is_empty() {
+            "auto"
+        } else {
+            name.trim()
+        };
+        shared_lock(&self.shared).audio_device = dev.to_owned();
+        let (mpv, _) = self.active_handles();
+        mpv.set_property("audio-device", dev)
+            .map_err(|e| cmd_err("audio-device", e))
+    }
+
     fn begin_crossfade(&self, seconds: f64) -> EngineResult<bool> {
         let settings = shared_lock(&self.shared).clone();
         // Exclusive output allows one stream only.
@@ -772,6 +862,10 @@ impl AudioEngine for MpvEngine {
             .set_property("replaygain", settings.replaygain.mpv_value());
         let _ = new_active.mpv.set_property("af", settings.af.as_str());
         let _ = new_active.mpv.set_property("gapless-audio", gapless_val);
+        let _ = new_active.mpv.set_property("speed", settings.speed);
+        let _ = new_active
+            .mpv
+            .set_property("audio-device", settings.audio_device.as_str());
         let _ = new_active.mpv.set_property("volume", 0.0);
 
         // Swap decks: the outgoing track keeps playing UNINTERRUPTED on

@@ -2422,6 +2422,35 @@ class PlayerController extends ChangeNotifier {
     );
   }
 
+  /// Saves the currently playing online/streamed track from the offline stream
+  /// cache into the local music library. Returns the saved file path, or `null`
+  /// if the stream has not finished caching yet.
+  Future<String?> saveCurrentOnlineToLibrary() async {
+    final current = _snapshot.current;
+    if (!_initialized || current == null) return null;
+    try {
+      final st = await streamCacheStatus();
+      final title = current.title.trim().toLowerCase();
+      final artist = current.artist.trim().toLowerCase();
+      UiCachedStreamEntry? match;
+      for (final entry in st.entries) {
+        final tOk = entry.title.trim().toLowerCase() == title;
+        final aOk = artist.isEmpty ||
+            entry.artist.trim().toLowerCase() == artist;
+        if (tOk && aOk) {
+          match = entry;
+          break;
+        }
+      }
+      if (match == null) return null;
+      return await streamCacheSaveToLibrary(key: match.key);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
   Future<int?> exportAllPlaylistsM3u(String destDir) async {
     try {
       return await libraryExportAllPlaylistsM3U(destDir: destDir);

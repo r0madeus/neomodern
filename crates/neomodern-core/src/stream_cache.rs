@@ -183,6 +183,29 @@ impl StreamCache {
         path.is_file().then_some(path)
     }
 
+    /// Looks up a cached local file by case-insensitive `(title, artist)` pair.
+    /// Used when restoring persisted sessions so expired remote stream URLs
+    /// automatically upgrade to their local cached copy.
+    pub fn lookup_by_meta(&self, title: &str, artist: &str) -> Option<PathBuf> {
+        let t = title.trim();
+        let a = artist.trim();
+        if t.is_empty() {
+            return None;
+        }
+        let guard = self.lock();
+        for entry in guard.entries.values() {
+            let title_ok = entry.title.trim().eq_ignore_ascii_case(t);
+            let artist_ok = a.is_empty() || entry.artist.trim().eq_ignore_ascii_case(a);
+            if title_ok && artist_ok {
+                let path = self.dir.join(&entry.file_name);
+                if path.is_file() {
+                    return Some(path);
+                }
+            }
+        }
+        None
+    }
+
     /// Stores raw bytes into the cache (atomically via a `.part` file), runs
     /// LRU eviction, and returns the cached entry + full path.
     pub fn put_bytes(
@@ -231,7 +254,8 @@ impl StreamCache {
     }
 
     /// Copies a cached stream permanently into `target_dir` with a clean
-    /// `<Artist> - <Title>.<ext>` filename and records `saved_path`.
+    /// `<Artist> - <Title>.<ext>` filename, embeds Title/Artist tags
+    /// (best-effort), and records `saved_path`.
     pub fn save_to_folder(&self, key: &str, target_dir: &Path) -> Result<PathBuf, String> {
         let (src, entry) = {
             let guard = self.lock();
@@ -270,6 +294,23 @@ impl StreamCache {
             suffix += 1;
         }
         std::fs::copy(&src, &dest).map_err(|e| e.to_string())?;
+
+        // Best-effort tag embedding so saved streams carry clean Title/Artist
+        // metadata in NeoModern and any other music player.
+        let title_tag =
+            (!entry.title.trim().is_empty()).then(|| Some(entry.title.trim().to_owned()));
+        let artist_tag =
+            (!entry.artist.trim().is_empty()).then(|| Some(entry.artist.trim().to_owned()));
+        if title_tag.is_some() || artist_tag.is_some() {
+            let changes = crate::library::tags::TagChanges {
+                title: title_tag,
+                artist: artist_tag,
+                ..Default::default()
+            };
+            if let Err(e) = crate::library::tags::write_tags(&dest, &changes) {
+                log::warn!("saved stream tag embed skipped: {e}");
+            }
+        }
 
         let mut guard = self.lock();
         if let Some(e) = guard.entries.get_mut(key) {

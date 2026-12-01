@@ -110,6 +110,23 @@ pub fn is_lossless_codec(codec: &str) -> bool {
     )
 }
 
+/// Detects ALAC stored inside an MP4/M4A container without misclassifying
+/// multichannel (5.1/7.1) high-bitrate AAC as lossless.
+fn detect_mp4_alac(
+    codec: &str,
+    bit_depth: Option<u8>,
+    channels: Option<u8>,
+    bitrate_kbps: Option<u32>,
+) -> bool {
+    if codec != "AAC" {
+        return false;
+    }
+    if bit_depth.is_some() {
+        return true;
+    }
+    channels.unwrap_or(2) <= 2 && bitrate_kbps.is_some_and(|b| b >= 550)
+}
+
 /// Extract audio quality properties from a `lofty` `TaggedFile` and path.
 pub fn extract_from_tagged(tagged: &lofty::file::TaggedFile, path: &Path) -> AudioQualityInfo {
     let props = tagged.properties();
@@ -119,9 +136,7 @@ pub fn extract_from_tagged(tagged: &lofty::file::TaggedFile, path: &Path) -> Aud
     let bit_depth = props.bit_depth();
     let channels = props.channels();
 
-    // Detect ALAC inside an MP4/M4A container: lofty sets bit_depth for ALAC
-    // (and/or bitrate is typically > 500 kbps for stereo CD audio).
-    if codec == "AAC" && (bit_depth.is_some() || bitrate_kbps.is_some_and(|b| b >= 550)) {
+    if detect_mp4_alac(&codec, bit_depth, channels, bitrate_kbps) {
         codec = "ALAC".to_owned();
     }
 
@@ -172,11 +187,13 @@ pub fn compute_quality_score(
         let sr = sample_rate_hz.unwrap_or(44_100);
         let bd = bit_depth.unwrap_or(16);
         if bd >= 24 || sr >= 88_200 {
-            let bonus = u8::from(sr >= 96_000) + u8::from(sr >= 192_000) + u8::from(bd >= 24);
+            let bonus = u8::from(bd >= 24) + u8::from(sr >= 88_200);
             return (96 + bonus).min(100);
         }
         if sr >= 44_100 && bd >= 16 {
-            return if sr >= 48_000 { 93 } else { 90 };
+            // Treat 16/44.1 (CD) and 16/48 equally so video-resampled 48 kHz
+            // files do not outrank genuine 44.1 kHz CD rips.
+            return 90;
         }
         return 84;
     }
@@ -343,8 +360,17 @@ pub struct DuplicateCandidate {
     pub hidden: bool,
 }
 
-/// Group duplicate candidates by normalized `(primary_artist, title)` and rank
-/// each group from highest to lowest audio quality.
+/// Returns true when a track title or album explicitly marks a remastered edition
+/// so the duplicates manager does not conflate distinct masters (e.g. an original
+/// dynamic CD master vs a brickwalled 24-bit remaster).
+fn is_remaster_edition(title: &str, album: &str) -> bool {
+    let t = title.to_ascii_lowercase();
+    let a = album.to_ascii_lowercase();
+    t.contains("remaster") || a.contains("remaster")
+}
+
+/// Group duplicate candidates by normalized `(primary_artist, title, edition)`
+/// and rank each group from highest to lowest audio quality.
 pub fn group_duplicates(candidates: Vec<DuplicateCandidate>) -> Vec<DuplicateGroup> {
     let mut buckets: HashMap<String, Vec<DuplicateCandidate>> = HashMap::new();
     for c in candidates {
@@ -353,7 +379,12 @@ pub fn group_duplicates(candidates: Vec<DuplicateCandidate>) -> Vec<DuplicateGro
             continue;
         }
         let artist_key = normalize_primary_artist(&c.artist);
-        let key = format!("{artist_key}\u{0}{title_key}");
+        let edition = if is_remaster_edition(&c.title, &c.album) {
+            "remaster"
+        } else {
+            "orig"
+        };
+        let key = format!("{artist_key}\u{0}{title_key}\u{0}{edition}");
         buckets.entry(key).or_default().push(c);
     }
 
@@ -443,11 +474,13 @@ mod tests {
     fn lossless_and_hires_rank_above_lossy() {
         let hi_res = compute_quality_score("FLAC", Some(2800), Some(96_000), Some(24));
         let cd_flac = compute_quality_score("FLAC", Some(950), Some(44_100), Some(16));
+        let dat_flac = compute_quality_score("FLAC", Some(1000), Some(48_000), Some(16));
         let mp3_320 = compute_quality_score("MP3", Some(320), Some(44_100), None);
         let opus_160 = compute_quality_score("OPUS", Some(160), Some(48_000), None);
         let mp3_128 = compute_quality_score("MP3", Some(128), Some(44_100), None);
 
         assert!(hi_res > cd_flac);
+        assert_eq!(cd_flac, dat_flac);
         assert!(cd_flac > mp3_320);
         assert!(mp3_320 > opus_160);
         assert!(opus_160 > mp3_128);
@@ -455,6 +488,14 @@ mod tests {
         assert_eq!(quality_tier(cd_flac), "lossless");
         assert_eq!(quality_tier(mp3_320), "high");
         assert_eq!(quality_tier(mp3_128), "low");
+    }
+
+    #[test]
+    fn multichannel_aac_is_not_misclassified_as_alac() {
+        assert!(!detect_mp4_alac("AAC", None, Some(6), Some(640)));
+        assert!(detect_mp4_alac("AAC", Some(16), Some(2), Some(900)));
+        assert!(detect_mp4_alac("AAC", None, Some(2), Some(850)));
+        assert!(!detect_mp4_alac("AAC", None, Some(2), Some(256)));
     }
 
     #[test]
@@ -480,7 +521,7 @@ mod tests {
         let groups = group_duplicates(vec![
             DuplicateCandidate {
                 id: 1,
-                title: "Song A".into(),
+                title: "Song A (Official Audio)".into(),
                 artist: "Artist X".into(),
                 album: "Album 1".into(),
                 path: "/music/song_a.mp3".into(),
@@ -495,7 +536,7 @@ mod tests {
             },
             DuplicateCandidate {
                 id: 2,
-                title: "Song A (Remastered)".into(),
+                title: "Song A".into(),
                 artist: "Artist X".into(),
                 album: "Album 1".into(),
                 path: "/music/song_a.flac".into(),
@@ -531,5 +572,43 @@ mod tests {
         assert!(groups[0].tracks[0].recommended_keep);
         assert_eq!(groups[0].tracks[1].id, 1);
         assert!(!groups[0].tracks[1].recommended_keep);
+    }
+
+    #[test]
+    fn keeps_original_and_remaster_separate_in_duplicates() {
+        let groups = group_duplicates(vec![
+            DuplicateCandidate {
+                id: 10,
+                title: "Classic Track".into(),
+                artist: "Band Z".into(),
+                album: "Original Album (1991)".into(),
+                path: "/music/orig.flac".into(),
+                duration_ms: Some(240_000),
+                file_size: 25_000_000,
+                codec: Some("FLAC".into()),
+                bitrate_kbps: Some(900),
+                sample_rate_hz: Some(44_100),
+                bit_depth: Some(16),
+                quality_score: None,
+                hidden: false,
+            },
+            DuplicateCandidate {
+                id: 11,
+                title: "Classic Track (2020 Remaster)".into(),
+                artist: "Band Z".into(),
+                album: "Original Album (2020 Remaster)".into(),
+                path: "/music/remaster.flac".into(),
+                duration_ms: Some(240_000),
+                file_size: 80_000_000,
+                codec: Some("FLAC".into()),
+                bitrate_kbps: Some(2800),
+                sample_rate_hz: Some(96_000),
+                bit_depth: Some(24),
+                quality_score: None,
+                hidden: false,
+            },
+        ]);
+
+        assert!(groups.is_empty());
     }
 }

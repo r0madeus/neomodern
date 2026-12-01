@@ -27,7 +27,7 @@ A free, open-source, cross-platform music player combining **foobar2000-level au
 ### Private LAN Sync, Wi-Fi Transfer & Local Jam *(Optional, Off by Default)*
 - **Encrypted PC ↔ Phone Sync:** Pair over local Wi-Fi via QR code or 6-digit SPAKE2 code (Noise-encrypted, no cloud account, no internet). Syncs favorites, playlists, and listening history with a mass-delete guard — never deletes or modifies your audio files.
 - **LAN Remote Control:** Control desktop playback, queue, volume, shuffle, and repeat directly from your phone.
-- **One-Way Wi-Fi Track Transfer (PC → Phone):** Search your paired computer's library from your phone and copy tracks straight into your phone's library over encrypted Wi-Fi.
+- **Manual Wi-Fi Track Transfer (PC ↔ Phone):** Pull tracks from your paired computer or send tracks from your phone straight into your PC's library over encrypted Wi-Fi (manual copy only — never auto-deletes files).
 - **Local Jam / Party Queue:** Friends on the same Wi-Fi scan a temporary code to search the host's library and queue songs on the host computer.
 
 ### Optional External Sources & Offline Cache

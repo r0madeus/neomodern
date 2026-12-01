@@ -1314,3 +1314,64 @@ fn wifi_transfer_searches_and_copies_track_byte_for_byte() {
         pair.phone.svc.shutdown().await;
     });
 }
+
+#[test]
+fn wifi_transfer_pushes_track_from_phone_to_pc_byte_for_byte() {
+    rt(async {
+        let phone_src = TempDir::new().unwrap();
+        let wav_path = phone_src.path().join("Phone Artist - Phone Demo.wav");
+        let spec = hound::WavSpec {
+            channels: 2,
+            sample_rate: 44100,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        {
+            let mut w = hound::WavWriter::create(&wav_path, spec).unwrap();
+            for i in 0..2048i16 {
+                w.write_sample(i).unwrap();
+                w.write_sample(-i).unwrap();
+            }
+            w.finalize().unwrap();
+        }
+        let original_bytes = std::fs::read(&wav_path).unwrap();
+        let src_dir_str = phone_src.path().to_str().unwrap().to_owned();
+        let wav_path_str = crate::library::scan::display_path(&wav_path);
+
+        let pair = paired(|_, phone| {
+            let fid = phone.lib.add_folder(&src_dir_str).unwrap();
+            phone
+                .lib
+                .rescan_files(&[(wav_path_str.clone(), fid)])
+                .unwrap();
+        })
+        .await;
+
+        let phone_track_id = pair
+            .phone
+            .lib
+            .track_id_by_path(&wav_path_str)
+            .unwrap()
+            .expect("scanned track on phone");
+
+        let saved_on_pc = pair
+            .phone
+            .svc
+            .transfer_push_track(phone_track_id)
+            .await
+            .unwrap();
+        let copied_bytes = std::fs::read(&saved_on_pc).unwrap();
+        assert_eq!(copied_bytes, original_bytes);
+        assert!(
+            pair.pc
+                .lib
+                .track_id_by_path(&saved_on_pc)
+                .unwrap()
+                .is_some(),
+            "pushed track should be immediately indexed in the PC library"
+        );
+
+        pair.pc.svc.shutdown().await;
+        pair.phone.svc.shutdown().await;
+    });
+}

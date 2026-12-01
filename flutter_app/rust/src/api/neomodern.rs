@@ -4561,7 +4561,7 @@ pub async fn source_provider_play(
                         }
                     }
                 }
-                Err(e) => log::debug!("stream cache skipped: {e}"),
+                Err(e) => log::warn!("stream cache skipped: {e}"),
             }
         });
     }

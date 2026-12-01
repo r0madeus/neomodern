@@ -1049,6 +1049,21 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  Future<void> refreshPlaylists() async {
+    await _refreshPlaylists();
+    notifyListeners();
+  }
+
+  Future<void> notifyLibraryChanged() async {
+    await refreshHome();
+    notifyListeners();
+  }
+
+  void reportError(String message) {
+    _lastError = message;
+    notifyListeners();
+  }
+
   Future<void> playPlaylist(
     PlatformInt64 playlistId,
     int startIndex, {

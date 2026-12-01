@@ -66,6 +66,8 @@ class AppIcons {
   static const IconData playlistAdd = LucideIcons.listPlus;
   static const IconData playlistPlay = LucideIcons.listStart;
   static const IconData delete = LucideIcons.trash2;
+  static const IconData eye = LucideIcons.eye;
+  static const IconData eyeOff = LucideIcons.eyeOff;
   static const IconData tag = LucideIcons.tag;
   static const IconData copy = LucideIcons.copy;
   static const IconData qrScan = LucideIcons.scanLine;

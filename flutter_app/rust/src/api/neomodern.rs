@@ -2729,6 +2729,225 @@ pub fn playlists_import_m3u(src_path: String, name: String) -> Result<UiPlaylist
     Ok(imported.playlist.into())
 }
 
+#[derive(Debug, Clone)]
+pub struct UiImportMatchRow {
+    pub source_label: String,
+    pub track_id: i64,
+    pub matched_title: String,
+    pub matched_artist: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPlaylistImportPreview {
+    pub suggested_name: String,
+    pub detected_format: String,
+    pub total_entries: u32,
+    pub matched_count: u32,
+    pub unmatched_count: u32,
+    pub matched_track_ids: Vec<i64>,
+    pub matched_preview: Vec<UiImportMatchRow>,
+    pub unmatched_samples: Vec<String>,
+}
+
+impl From<neomodern_core::library::PlaylistImportPreview> for UiPlaylistImportPreview {
+    fn from(p: neomodern_core::library::PlaylistImportPreview) -> Self {
+        Self {
+            suggested_name: p.suggested_name,
+            detected_format: p.detected_format,
+            total_entries: p.total_entries,
+            matched_count: p.matched_count,
+            unmatched_count: p.unmatched_count,
+            matched_track_ids: p.matched_track_ids,
+            matched_preview: p
+                .matched_preview
+                .into_iter()
+                .map(|r| UiImportMatchRow {
+                    source_label: r.source_label,
+                    track_id: r.track_id,
+                    matched_title: r.matched_title,
+                    matched_artist: r.matched_artist,
+                })
+                .collect(),
+            unmatched_samples: p.unmatched_samples,
+        }
+    }
+}
+
+pub fn playlists_preview_import_file(src_path: String) -> Result<UiPlaylistImportPreview, String> {
+    let src = src_path.trim();
+    if src.is_empty() {
+        return Err("source path must not be empty".to_string());
+    }
+    let path = Path::new(src);
+    let bytes = std::fs::read(path).map_err(|e| format!("could not read {src}: {e}"))?;
+    let text = String::from_utf8_lossy(&bytes);
+    let filename = path
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| src.to_string());
+    core()?
+        .library
+        .preview_playlist_import(&filename, &text, path.parent())
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+}
+
+pub fn playlists_preview_import_text(
+    filename: String,
+    content: String,
+) -> Result<UiPlaylistImportPreview, String> {
+    core()?
+        .library
+        .preview_playlist_import(&filename, &content, None)
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+}
+
+pub fn playlists_commit_import(
+    name: String,
+    track_ids: Vec<i64>,
+) -> Result<UiPlaylistInfo, String> {
+    let clean_name = name.trim();
+    if clean_name.is_empty() {
+        return Err("playlist name must not be empty".to_string());
+    }
+    if track_ids.is_empty() {
+        return Err("no matched tracks to import".to_string());
+    }
+    core()?
+        .library
+        .commit_playlist_import(clean_name, &track_ids)
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+}
+
+#[derive(Debug, Clone)]
+pub struct UiQualitySummary {
+    pub total_tracks: u64,
+    pub analyzed_tracks: u64,
+    pub unanalyzed_tracks: u64,
+    pub hi_res_count: u64,
+    pub lossless_count: u64,
+    pub high_count: u64,
+    pub standard_count: u64,
+    pub low_count: u64,
+    pub duplicate_groups: u64,
+    pub extra_duplicate_tracks: u64,
+    pub reclaimable_bytes: u64,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiDuplicateTrack {
+    pub id: i64,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub path: String,
+    pub duration_ms: Option<u64>,
+    pub file_size: u64,
+    pub codec: String,
+    pub bitrate_kbps: Option<u32>,
+    pub sample_rate_hz: Option<u32>,
+    pub bit_depth: Option<u8>,
+    pub quality_score: u8,
+    pub quality_tier: String,
+    pub recommended_keep: bool,
+    pub hidden: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiDuplicateGroup {
+    pub key: String,
+    pub display_title: String,
+    pub display_artist: String,
+    pub tracks: Vec<UiDuplicateTrack>,
+}
+
+pub fn library_analyze_quality(batch_limit: u32) -> Result<u32, String> {
+    let limit = batch_limit.clamp(1, 5000);
+    core()?
+        .library
+        .analyze_quality(limit)
+        .map_err(|e| e.to_string())
+}
+
+pub fn library_quality_summary() -> Result<UiQualitySummary, String> {
+    let s = core()?
+        .library
+        .quality_summary()
+        .map_err(|e| e.to_string())?;
+    Ok(UiQualitySummary {
+        total_tracks: s.total_tracks,
+        analyzed_tracks: s.analyzed_tracks,
+        unanalyzed_tracks: s.unanalyzed_tracks,
+        hi_res_count: s.hi_res_count,
+        lossless_count: s.lossless_count,
+        high_count: s.high_count,
+        standard_count: s.standard_count,
+        low_count: s.low_count,
+        duplicate_groups: s.duplicate_groups,
+        extra_duplicate_tracks: s.extra_duplicate_tracks,
+        reclaimable_bytes: s.reclaimable_bytes,
+    })
+}
+
+pub fn library_find_duplicates() -> Result<Vec<UiDuplicateGroup>, String> {
+    let groups = core()?
+        .library
+        .find_duplicates()
+        .map_err(|e| e.to_string())?;
+    Ok(groups
+        .into_iter()
+        .map(|g| UiDuplicateGroup {
+            key: g.key,
+            display_title: g.display_title,
+            display_artist: g.display_artist,
+            tracks: g
+                .tracks
+                .into_iter()
+                .map(|t| UiDuplicateTrack {
+                    id: t.id,
+                    title: t.title,
+                    artist: t.artist,
+                    album: t.album,
+                    path: t.path,
+                    duration_ms: t.duration_ms,
+                    file_size: t.file_size,
+                    codec: t.codec,
+                    bitrate_kbps: t.bitrate_kbps,
+                    sample_rate_hz: t.sample_rate_hz,
+                    bit_depth: t.bit_depth,
+                    quality_score: t.quality_score,
+                    quality_tier: t.quality_tier,
+                    recommended_keep: t.recommended_keep,
+                    hidden: t.hidden,
+                })
+                .collect(),
+        })
+        .collect())
+}
+
+pub fn library_set_track_hidden(track_id: i64, hidden: bool) -> Result<(), String> {
+    core()?
+        .library
+        .set_track_hidden(track_id, hidden)
+        .map_err(|e| e.to_string())
+}
+
+pub fn library_hide_lower_quality_duplicates() -> Result<u32, String> {
+    core()?
+        .library
+        .hide_lower_quality_duplicates()
+        .map_err(|e| e.to_string())
+}
+
+pub fn library_delete_duplicate_track(track_id: i64) -> Result<bool, String> {
+    core()?
+        .library
+        .delete_duplicate_track(track_id)
+        .map_err(|e| e.to_string())
+}
+
 pub fn playlists_play(id: i64, start_index: u32) -> Result<UiPlayerSnapshot, String> {
     let state = core()?;
     let tracks = state

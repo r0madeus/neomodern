@@ -59,6 +59,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt dco_decode_box_autoadd_u_64(dynamic raw);
 
   @protected
+  int dco_decode_box_autoadd_u_8(dynamic raw);
+
+  @protected
   UiAlbumDetail dco_decode_box_autoadd_ui_album_detail(dynamic raw);
 
   @protected
@@ -138,6 +141,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiDownloadJob> dco_decode_list_ui_download_job(dynamic raw);
 
   @protected
+  List<UiDuplicateGroup> dco_decode_list_ui_duplicate_group(dynamic raw);
+
+  @protected
+  List<UiDuplicateTrack> dco_decode_list_ui_duplicate_track(dynamic raw);
+
+  @protected
   List<UiDynamicMix> dco_decode_list_ui_dynamic_mix(dynamic raw);
 
   @protected
@@ -151,6 +160,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiGenreStat> dco_decode_list_ui_genre_stat(dynamic raw);
+
+  @protected
+  List<UiImportMatchRow> dco_decode_list_ui_import_match_row(dynamic raw);
 
   @protected
   List<UiMetadataFieldDiff> dco_decode_list_ui_metadata_field_diff(dynamic raw);
@@ -239,6 +251,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
 
   @protected
+  int? dco_decode_opt_box_autoadd_u_8(dynamic raw);
+
+  @protected
   UiAlbumDetail? dco_decode_opt_box_autoadd_ui_album_detail(dynamic raw);
 
   @protected
@@ -308,6 +323,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiDownloadJob dco_decode_ui_download_job(dynamic raw);
 
   @protected
+  UiDuplicateGroup dco_decode_ui_duplicate_group(dynamic raw);
+
+  @protected
+  UiDuplicateTrack dco_decode_ui_duplicate_track(dynamic raw);
+
+  @protected
   UiDynamicMix dco_decode_ui_dynamic_mix(dynamic raw);
 
   @protected
@@ -333,6 +354,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiHomeMixDetail dco_decode_ui_home_mix_detail(dynamic raw);
+
+  @protected
+  UiImportMatchRow dco_decode_ui_import_match_row(dynamic raw);
 
   @protected
   UiLyrics dco_decode_ui_lyrics(dynamic raw);
@@ -395,6 +419,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiPlayerSnapshot dco_decode_ui_player_snapshot(dynamic raw);
 
   @protected
+  UiPlaylistImportPreview dco_decode_ui_playlist_import_preview(dynamic raw);
+
+  @protected
   UiPlaylistInfo dco_decode_ui_playlist_info(dynamic raw);
 
   @protected
@@ -405,6 +432,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiProfilesState dco_decode_ui_profiles_state(dynamic raw);
+
+  @protected
+  UiQualitySummary dco_decode_ui_quality_summary(dynamic raw);
 
   @protected
   UiRecentListenEvent dco_decode_ui_recent_listen_event(dynamic raw);
@@ -492,6 +522,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_box_autoadd_u_8(SseDeserializer deserializer);
 
   @protected
   UiAlbumDetail sse_decode_box_autoadd_ui_album_detail(
@@ -593,6 +626,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<UiDuplicateGroup> sse_decode_list_ui_duplicate_group(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiDuplicateTrack> sse_decode_list_ui_duplicate_track(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<UiDynamicMix> sse_decode_list_ui_dynamic_mix(
     SseDeserializer deserializer,
   );
@@ -612,6 +655,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiGenreStat> sse_decode_list_ui_genre_stat(SseDeserializer deserializer);
+
+  @protected
+  List<UiImportMatchRow> sse_decode_list_ui_import_match_row(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<UiMetadataFieldDiff> sse_decode_list_ui_metadata_field_diff(
@@ -734,6 +782,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
 
   @protected
+  int? sse_decode_opt_box_autoadd_u_8(SseDeserializer deserializer);
+
+  @protected
   UiAlbumDetail? sse_decode_opt_box_autoadd_ui_album_detail(
     SseDeserializer deserializer,
   );
@@ -827,6 +878,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiDownloadJob sse_decode_ui_download_job(SseDeserializer deserializer);
 
   @protected
+  UiDuplicateGroup sse_decode_ui_duplicate_group(SseDeserializer deserializer);
+
+  @protected
+  UiDuplicateTrack sse_decode_ui_duplicate_track(SseDeserializer deserializer);
+
+  @protected
   UiDynamicMix sse_decode_ui_dynamic_mix(SseDeserializer deserializer);
 
   @protected
@@ -852,6 +909,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiHomeMixDetail sse_decode_ui_home_mix_detail(SseDeserializer deserializer);
+
+  @protected
+  UiImportMatchRow sse_decode_ui_import_match_row(SseDeserializer deserializer);
 
   @protected
   UiLyrics sse_decode_ui_lyrics(SseDeserializer deserializer);
@@ -926,6 +986,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiPlayerSnapshot sse_decode_ui_player_snapshot(SseDeserializer deserializer);
 
   @protected
+  UiPlaylistImportPreview sse_decode_ui_playlist_import_preview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UiPlaylistInfo sse_decode_ui_playlist_info(SseDeserializer deserializer);
 
   @protected
@@ -936,6 +1001,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiProfilesState sse_decode_ui_profiles_state(SseDeserializer deserializer);
+
+  @protected
+  UiQualitySummary sse_decode_ui_quality_summary(SseDeserializer deserializer);
 
   @protected
   UiRecentListenEvent sse_decode_ui_recent_listen_event(
@@ -1038,6 +1106,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_u_8(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_ui_album_detail(
@@ -1172,6 +1243,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_ui_duplicate_group(
+    List<UiDuplicateGroup> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_duplicate_track(
+    List<UiDuplicateTrack> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_ui_dynamic_mix(
     List<UiDynamicMix> self,
     SseSerializer serializer,
@@ -1198,6 +1281,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_ui_genre_stat(
     List<UiGenreStat> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_import_match_row(
+    List<UiImportMatchRow> self,
     SseSerializer serializer,
   );
 
@@ -1352,6 +1441,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_u_8(int? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_ui_album_detail(
     UiAlbumDetail? self,
     SseSerializer serializer,
@@ -1466,6 +1558,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_ui_download_job(UiDownloadJob self, SseSerializer serializer);
 
   @protected
+  void sse_encode_ui_duplicate_group(
+    UiDuplicateGroup self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_duplicate_track(
+    UiDuplicateTrack self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ui_dynamic_mix(UiDynamicMix self, SseSerializer serializer);
 
   @protected
@@ -1495,6 +1599,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_ui_home_mix_detail(
     UiHomeMixDetail self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_import_match_row(
+    UiImportMatchRow self,
     SseSerializer serializer,
   );
 
@@ -1589,6 +1699,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_ui_playlist_import_preview(
+    UiPlaylistImportPreview self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ui_playlist_info(
     UiPlaylistInfo self,
     SseSerializer serializer,
@@ -1603,6 +1719,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_ui_profiles_state(
     UiProfilesState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_quality_summary(
+    UiQualitySummary self,
     SseSerializer serializer,
   );
 

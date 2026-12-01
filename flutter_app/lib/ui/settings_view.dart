@@ -13,6 +13,8 @@ import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/backup_settings_section.dart';
 import 'package:neomodern/ui/modules_settings_section.dart';
 import 'package:neomodern/ui/move_folder_dialog.dart';
+import 'package:neomodern/ui/playlist_import_dialog.dart';
+import 'package:neomodern/ui/quality_duplicates_view.dart';
 import 'package:neomodern/ui/sync_settings_section.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
@@ -154,18 +156,10 @@ class _SettingsViewState extends State<SettingsView> {
   }
 
   Future<void> _importM3u() async {
-    final files = await FilePicker.pickFiles(
-      dialogTitle: t('Import M3U Playlist'),
-      type: FileType.custom,
-      allowedExtensions: const ['m3u', 'm3u8'],
+    final imported = await showPlaylistImportDialog(
+      context: context,
+      controller: widget.controller,
     );
-    if (files.isEmpty) return;
-    final path = files.first.path;
-    if (path == null || path.isEmpty) return;
-    final baseName = File(path).uri.pathSegments.last;
-    final dotIdx = baseName.lastIndexOf('.');
-    final stem = dotIdx > 0 ? baseName.substring(0, dotIdx) : baseName;
-    final imported = await widget.controller.importPlaylistM3u(path, stem);
     if (imported != null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -603,14 +597,34 @@ class _SettingsViewState extends State<SettingsView> {
 
         const SizedBox(height: 20),
 
-        // Playlists & M3U Section
+        // Library tools & playlist import
         _SettingsSection(
-          title: t('Playlists & M3U'),
+          title: t('Library tools'),
           children: [
             _SettingRow(
-              title: t('Import M3U Playlist'),
-              subtitle:
-                  t('Import an .m3u or .m3u8 playlist file into your library'),
+              title: t('Audio quality & duplicates'),
+              subtitle: t(
+                'Inspect audio quality scores and review or hide lower-quality duplicate tracks',
+              ),
+              trailing: OutlinedButton.icon(
+                onPressed: () => showQualityDuplicatesView(
+                  context: context,
+                  controller: ctrl,
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.zinc100,
+                  side: const BorderSide(color: AppTheme.zinc800),
+                ),
+                icon: const Icon(AppIcons.albums, size: 16),
+                label: Text(t('Inspect')),
+              ),
+            ),
+            const Divider(height: 1, color: AppTheme.zinc800),
+            _SettingRow(
+              title: t('Import playlist (M3U / CSV)'),
+              subtitle: t(
+                'Import .m3u, .m3u8, Spotify/Exportify or YouTube Music CSV playlists matched to your local library',
+              ),
               trailing: OutlinedButton.icon(
                 onPressed: _importM3u,
                 style: OutlinedButton.styleFrom(
@@ -618,7 +632,7 @@ class _SettingsViewState extends State<SettingsView> {
                   side: const BorderSide(color: AppTheme.zinc800),
                 ),
                 icon: const Icon(AppIcons.file, size: 16),
-                label: Text(t('Import M3U')),
+                label: Text(t('Import')),
               ),
             ),
           ],

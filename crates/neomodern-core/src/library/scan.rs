@@ -95,6 +95,7 @@ struct Parsed {
     year: Option<i64>,
     genre: Option<String>,
     duration_ms: Option<i64>,
+    quality: super::quality::AudioQualityInfo,
     /// Embedded picture, kept only for the first file of its album group in
     /// the current batch; written in `flush` once the album year is known.
     picture: Option<Picture>,
@@ -124,6 +125,7 @@ struct Tags {
     year: Option<i64>,
     genre: Option<String>,
     duration_ms: Option<i64>,
+    quality: super::quality::AudioQualityInfo,
     picture: Option<Picture>,
 }
 
@@ -140,6 +142,7 @@ fn read_tags(
     let mut out = Tags::default();
     let ms = tagged.properties().duration().as_millis();
     out.duration_ms = (ms > 0).then(|| i64::try_from(ms).unwrap_or(i64::MAX));
+    out.quality = super::quality::extract_from_tagged(&tagged, path);
     if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
         out.title = non_empty(tag.title());
         out.artist = non_empty(tag.artist());
@@ -313,6 +316,7 @@ impl Scanner<'_> {
             year: tags.year,
             genre: tags.genre,
             duration_ms: tags.duration_ms,
+            quality: tags.quality,
             picture,
         }
     }
@@ -369,14 +373,19 @@ impl Scanner<'_> {
                 )?;
                 let mut upsert_track = tx.prepare_cached(
                     "INSERT INTO tracks(folder_id, path, mtime, size, title, artist, album_id,
-                        track_no, disc_no, year, duration_ms, genre, added_at)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+                        track_no, disc_no, year, duration_ms, genre, added_at,
+                        codec, bitrate_kbps, sample_rate_hz, bit_depth, channels, quality_score)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13,
+                             ?14, ?15, ?16, ?17, ?18, ?19)
                      ON CONFLICT(path) DO UPDATE SET
                         folder_id = excluded.folder_id, mtime = excluded.mtime,
                         size = excluded.size, title = excluded.title, artist = excluded.artist,
                         album_id = excluded.album_id, track_no = excluded.track_no,
                         disc_no = excluded.disc_no, year = excluded.year,
-                        duration_ms = excluded.duration_ms, genre = excluded.genre
+                        duration_ms = excluded.duration_ms, genre = excluded.genre,
+                        codec = excluded.codec, bitrate_kbps = excluded.bitrate_kbps,
+                        sample_rate_hz = excluded.sample_rate_hz, bit_depth = excluded.bit_depth,
+                        channels = excluded.channels, quality_score = excluded.quality_score
                      RETURNING id",
                 )?;
                 for (t, album) in batch.iter().zip(&album_of) {
@@ -404,7 +413,13 @@ impl Scanner<'_> {
                             t.year,
                             t.duration_ms,
                             t.genre,
-                            self.now
+                            self.now,
+                            t.quality.codec,
+                            t.quality.bitrate_kbps.map(i64::from),
+                            t.quality.sample_rate_hz.map(i64::from),
+                            t.quality.bit_depth.map(i64::from),
+                            t.quality.channels.map(i64::from),
+                            t.quality.quality_score.map(i64::from),
                         ],
                         |r| r.get(0),
                     )?;

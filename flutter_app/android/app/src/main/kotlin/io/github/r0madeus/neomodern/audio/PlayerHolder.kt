@@ -19,6 +19,25 @@ object PlayerHolder {
     /** Called for "next" / "previous" from the notification or a headset. */
     var onRemoteCommand: ((String) -> Unit)? = null
 
+    /** Called for custom notification buttons ("toggleShuffle", "toggleFavorite"). */
+    var onNotificationAction: ((String) -> Unit)? = null
+
+    /** Registered by [PlaybackService] to refresh Media3 custom button icons. */
+    var onNotificationStateChanged: (() -> Unit)? = null
+
+    var shuffleEnabled: Boolean = false
+        private set
+
+    var favoriteActive: Boolean = false
+        private set
+
+    fun updateNotificationState(shuffle: Boolean, favorite: Boolean) {
+        if (shuffleEnabled == shuffle && favoriteActive == favorite) return
+        shuffleEnabled = shuffle
+        favoriteActive = favorite
+        onNotificationStateChanged?.invoke()
+    }
+
     fun get(context: Context): ExoPlayer {
         player?.let { return it }
         val attributes = AudioAttributes.Builder()

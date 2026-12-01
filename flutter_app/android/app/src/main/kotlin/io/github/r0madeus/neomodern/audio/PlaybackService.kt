@@ -2,10 +2,16 @@ package io.github.r0madeus.neomodern.audio
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.Bundle
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
+import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import io.github.r0madeus.neomodern.MainActivity
 
 /**
@@ -19,7 +25,77 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         session = MediaSession.Builder(this, RemotePlayer(PlayerHolder.get(this)))
             .setSessionActivity(buildSessionActivityPendingIntent())
+            .setCallback(SessionCallback())
+            .setMediaButtonPreferences(buildCustomButtons())
             .build()
+        PlayerHolder.onNotificationStateChanged = {
+            session?.setMediaButtonPreferences(buildCustomButtons())
+        }
+    }
+
+    private fun buildCustomButtons(): List<CommandButton> {
+        val shuffleOn = PlayerHolder.shuffleEnabled
+        val favoriteOn = PlayerHolder.favoriteActive
+        val shuffleButton = CommandButton.Builder(
+            if (shuffleOn) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF
+        )
+            .setDisplayName(if (shuffleOn) "Shuffle on" else "Shuffle off")
+            .setSessionCommand(CMD_TOGGLE_SHUFFLE)
+            .build()
+        val favoriteButton = CommandButton.Builder(
+            if (favoriteOn) {
+                CommandButton.ICON_CHECK_CIRCLE_FILLED
+            } else {
+                CommandButton.ICON_PLUS_CIRCLE_UNFILLED
+            }
+        )
+            .setDisplayName(if (favoriteOn) "Saved to Favorites" else "Save to Favorites")
+            .setSessionCommand(CMD_TOGGLE_FAVORITE)
+            .build()
+        return listOf(shuffleButton, favoriteButton)
+    }
+
+    private inner class SessionCallback : MediaSession.Callback {
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult {
+            val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+                .buildUpon()
+                .add(CMD_TOGGLE_SHUFFLE)
+                .add(CMD_TOGGLE_FAVORITE)
+                .build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(sessionCommands)
+                .build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            when (customCommand.customAction) {
+                ACTION_TOGGLE_SHUFFLE -> {
+                    PlayerHolder.updateNotificationState(
+                        shuffle = !PlayerHolder.shuffleEnabled,
+                        favorite = PlayerHolder.favoriteActive,
+                    )
+                    PlayerHolder.onNotificationAction?.invoke("toggleShuffle")
+                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
+                ACTION_TOGGLE_FAVORITE -> {
+                    PlayerHolder.updateNotificationState(
+                        shuffle = PlayerHolder.shuffleEnabled,
+                        favorite = !PlayerHolder.favoriteActive,
+                    )
+                    PlayerHolder.onNotificationAction?.invoke("toggleFavorite")
+                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
+            }
+            return super.onCustomCommand(session, controller, customCommand, args)
+        }
     }
 
     private fun buildSessionActivityPendingIntent(): PendingIntent {
@@ -47,6 +123,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        PlayerHolder.onNotificationStateChanged = null
         // The player itself belongs to PlayerHolder and is not released here.
         session?.release()
         session = null
@@ -57,6 +134,12 @@ class PlaybackService : MediaSessionService() {
         const val ACTION_OPEN_NOW_PLAYING =
             "io.github.r0madeus.neomodern.ACTION_OPEN_NOW_PLAYING"
         const val EXTRA_OPEN_NOW_PLAYING = "open_now_playing"
+        private const val ACTION_TOGGLE_SHUFFLE =
+            "io.github.r0madeus.neomodern.ACTION_TOGGLE_SHUFFLE"
+        private const val ACTION_TOGGLE_FAVORITE =
+            "io.github.r0madeus.neomodern.ACTION_TOGGLE_FAVORITE"
+        private val CMD_TOGGLE_SHUFFLE = SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY)
+        private val CMD_TOGGLE_FAVORITE = SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY)
         private const val SESSION_ACTIVITY_REQUEST_CODE = 4201
     }
 }

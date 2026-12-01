@@ -167,6 +167,9 @@ class AudioBridge(private val context: Context) :
         PlayerHolder.onRemoteCommand = { action ->
             emit(mapOf("type" to "media", "action" to action))
         }
+        PlayerHolder.onNotificationAction = { action ->
+            emit(mapOf("type" to "notificationAction", "action" to action))
+        }
         if (controller == null) {
             // Binding a controller creates PlaybackService; Media3 promotes it to
             // a foreground service with a media notification during playback.
@@ -181,6 +184,9 @@ class AudioBridge(private val context: Context) :
         fx.release()
         if (PlayerHolder.onRemoteCommand != null) {
             PlayerHolder.onRemoteCommand = null
+        }
+        if (PlayerHolder.onNotificationAction != null) {
+            PlayerHolder.onNotificationAction = null
         }
         eventSink = null
         controller?.let { MediaController.releaseFuture(it) }
@@ -382,6 +388,13 @@ class AudioBridge(private val context: Context) :
                         }
                     }
                 }
+                result.success(null)
+            }
+
+            "updateNotificationState" -> {
+                val shuffle = call.argument<Boolean>("shuffle") ?: false
+                val favorite = call.argument<Boolean>("isFavorite") ?: false
+                PlayerHolder.updateNotificationState(shuffle = shuffle, favorite = favorite)
                 result.success(null)
             }
 

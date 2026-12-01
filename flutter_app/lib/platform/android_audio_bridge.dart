@@ -63,10 +63,37 @@ class AndroidAudioBridge {
     }
   }
 
+  VoidCallback? onToggleShuffle;
+  VoidCallback? onToggleFavorite;
+
   void _onPlatformEvent(dynamic raw) {
+    if (raw is Map && raw['type'] == 'notificationAction') {
+      final action = raw['action'];
+      if (action == 'toggleShuffle') {
+        onToggleShuffle?.call();
+      } else if (action == 'toggleFavorite') {
+        onToggleFavorite?.call();
+      }
+      return;
+    }
     final parsed = parseAndroidAudioEvent(raw);
     if (parsed != null) {
       unawaited(_reportSafely(parsed));
+    }
+  }
+
+  Future<void> updateNotificationState({
+    required bool shuffle,
+    required bool isFavorite,
+  }) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _methodChannel.invokeMethod<void>(
+        'updateNotificationState',
+        <String, Object?>{'shuffle': shuffle, 'isFavorite': isFavorite},
+      );
+    } catch (_) {
+      // Best-effort Media3 notification custom button sync.
     }
   }
 

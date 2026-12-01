@@ -263,6 +263,12 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> init() async {
+    if (Platform.isAndroid) {
+      AndroidAudioBridge.instance.onToggleShuffle =
+          () => unawaited(toggleShuffle());
+      AndroidAudioBridge.instance.onToggleFavorite =
+          () => unawaited(toggleCurrentFavorite());
+    }
     try {
       final dirs = await _resolveDirectories();
       final snap = await initCore(dataDir: dirs.$1, cacheDir: dirs.$2);
@@ -2857,8 +2863,34 @@ class PlayerController extends ChangeNotifier {
     return missing;
   }
 
+  bool? _lastNotifShuffle;
+  bool? _lastNotifFavorite;
+
+  @override
+  void notifyListeners() {
+    if (Platform.isAndroid && _initialized) {
+      final shuffle = _snapshot.shuffle;
+      final fav = isCurrentFavorite;
+      if (shuffle != _lastNotifShuffle || fav != _lastNotifFavorite) {
+        _lastNotifShuffle = shuffle;
+        _lastNotifFavorite = fav;
+        unawaited(
+          AndroidAudioBridge.instance.updateNotificationState(
+            shuffle: shuffle,
+            isFavorite: fav,
+          ),
+        );
+      }
+    }
+    super.notifyListeners();
+  }
+
   @override
   void dispose() {
+    if (Platform.isAndroid) {
+      AndroidAudioBridge.instance.onToggleShuffle = null;
+      AndroidAudioBridge.instance.onToggleFavorite = null;
+    }
     _stopInterpTimer();
     _eventSub?.cancel();
     positionNotifier.dispose();

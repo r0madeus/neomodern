@@ -33,7 +33,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-pub use db::{FolderBrowseEntry, FolderBrowsePage, SortDir, SortOrder, SortSpec};
+pub use db::{FolderBrowseEntry, FolderBrowsePage, SortDir, SortOrder, SortSpec, TrashedTrackRow};
 pub use playlist_import::{ImportMatchRow, PlaylistImportPreview};
 pub use profiles::{
     DEFAULT_FIRST_PROFILE_NAME, MAX_PROFILES, PROFILE_COLORS, Profile, ProfileId, ProfileSummary,
@@ -436,6 +436,8 @@ pub struct Library {
     /// User data: images the user chose (playlist covers). Never in the
     /// cache, so clearing the cache does not lose them.
     user_images_dir: PathBuf,
+    /// User data: recoverable Trash folder for deleted tracks.
+    trash_dir: PathBuf,
     version: AtomicU64,
     scanning: AtomicBool,
     queue: Mutex<VecDeque<(i64, PathBuf)>>,
@@ -486,7 +488,11 @@ impl Library {
         db::register_collation(&conn)?;
         backup_before_profiles(&conn, db_path)?;
         db::init_with_first_profile(&conn, first_profile_name)?;
-        Ok(Self::with_connection(conn, covers_dir, hooks))
+        let mut lib = Self::with_connection(conn, covers_dir, hooks);
+        if let Some(dir) = db_path.parent() {
+            lib.trash_dir = dir.join("trash");
+        }
+        Ok(lib)
     }
 
     fn with_connection(conn: Connection, covers_dir: &Path, hooks: Hooks) -> Self {
@@ -494,6 +500,7 @@ impl Library {
             conn: Mutex::new(conn),
             covers_dir: covers_dir.to_path_buf(),
             user_images_dir: covers_dir.to_path_buf(),
+            trash_dir: covers_dir.join("trash"),
             version: AtomicU64::new(1),
             scanning: AtomicBool::new(false),
             queue: Mutex::new(VecDeque::new()),
@@ -1583,16 +1590,139 @@ impl Library {
 
     /// Deletes a duplicate track from the database and removes its audio file
     /// from disk. Must only be called after explicit user confirmation.
+    /// Moves a duplicate track into the recoverable Trash bin instead of
+    /// permanently deleting it.
     pub fn delete_duplicate_track(&self, track_id: i64) -> Result<bool> {
-        let Some(path) = db::delete_track_by_id(&self.conn(), track_id)? else {
+        Ok(self.trash_track(track_id)?.is_some())
+    }
+
+    /// Moves a track's audio file into the recoverable Trash folder and removes
+    /// it from the active library index.
+    pub fn trash_track(&self, track_id: i64) -> Result<Option<TrashedTrackRow>> {
+        let meta = {
+            let conn = self.conn();
+            db::track_meta_for_trash(&conn, track_id)?
+        };
+        let Some(meta) = meta else {
+            return Ok(None);
+        };
+
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        let now_secs = (now_ms / 1000) as i64;
+
+        let src = Path::new(&meta.path);
+        let file_name = src
+            .file_name()
+            .and_then(|n| n.to_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("track.audio");
+        std::fs::create_dir_all(&self.trash_dir)?;
+        let trashed_file = self
+            .trash_dir
+            .join(format!("{track_id}_{now_ms}_{file_name}"));
+
+        if src.exists() {
+            move_file_safe(src, &trashed_file)?;
+        }
+
+        let trashed_path_str = trashed_file.to_string_lossy().into_owned();
+        let row = {
+            let conn = self.conn();
+            let _ = db::delete_track_by_id(&conn, track_id)?;
+            db::insert_trashed_track(
+                &conn,
+                meta.folder_id,
+                &meta.path,
+                &trashed_path_str,
+                &meta.title,
+                &meta.artist,
+                &meta.album,
+                meta.size,
+                now_secs,
+            )?
+        };
+        self.bump();
+        Ok(Some(row))
+    }
+
+    pub fn list_trashed_tracks(&self) -> Result<Vec<TrashedTrackRow>> {
+        db::list_trashed_tracks(&self.conn())
+    }
+
+    /// Restores a trashed track back to its original path and re-indexes it.
+    pub fn restore_trashed_track(&self, trash_id: i64) -> Result<bool> {
+        let entry = {
+            let conn = self.conn();
+            db::get_trashed_track(&conn, trash_id)?
+        };
+        let Some(entry) = entry else {
             return Ok(false);
         };
-        let p = Path::new(&path);
+
+        let src = Path::new(&entry.trashed_path);
+        let dst = Path::new(&entry.original_path);
+        if dst.exists() {
+            return Err(LibraryError::Io(std::io::Error::new(
+                std::io::ErrorKind::AlreadyExists,
+                format!("A file already exists at {}", entry.original_path),
+            )));
+        }
+        if src.exists() {
+            move_file_safe(src, dst)?;
+        }
+
+        {
+            let conn = self.conn();
+            db::delete_trashed_track_row(&conn, trash_id)?;
+        }
+        if dst.exists() {
+            let _ = self.rescan_files(&[(entry.original_path, entry.folder_id)]);
+        } else {
+            self.bump();
+        }
+        Ok(true)
+    }
+
+    /// Permanently deletes a single trashed track from disk and removes its
+    /// Trash record.
+    pub fn delete_trashed_track_permanently(&self, trash_id: i64) -> Result<bool> {
+        let entry = {
+            let conn = self.conn();
+            db::get_trashed_track(&conn, trash_id)?
+        };
+        let Some(entry) = entry else {
+            return Ok(false);
+        };
+        let p = Path::new(&entry.trashed_path);
         if p.exists() {
             std::fs::remove_file(p)?;
         }
-        self.bump();
+        {
+            let conn = self.conn();
+            db::delete_trashed_track_row(&conn, trash_id)?;
+        }
         Ok(true)
+    }
+
+    /// Permanently deletes all trashed tracks from disk and clears the Trash.
+    pub fn empty_trash(&self) -> Result<u64> {
+        let entries = self.list_trashed_tracks()?;
+        let mut count = 0u64;
+        for entry in entries {
+            let p = Path::new(&entry.trashed_path);
+            if p.exists() {
+                std::fs::remove_file(p)?;
+            }
+            {
+                let conn = self.conn();
+                db::delete_trashed_track_row(&conn, entry.id)?;
+            }
+            count += 1;
+        }
+        Ok(count)
     }
 
     pub fn browse_folder(&self, folder_path: Option<&str>) -> Result<FolderBrowsePage> {
@@ -1722,4 +1852,79 @@ fn move_into(cache: &Path, to: &Path, old: &str) -> Result<Option<String>> {
         let _ = std::fs::remove_file(old_path);
     }
     Ok(Some(scan::display_path(&new_path)))
+}
+
+fn move_file_safe(src: &Path, dst: &Path) -> std::io::Result<()> {
+    if let Some(parent) = dst.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    if std::fs::rename(src, dst).is_err() {
+        std::fs::copy(src, dst)?;
+        std::fs::remove_file(src)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod trash_tests {
+    use super::*;
+
+    #[test]
+    fn trash_restore_and_empty_roundtrip() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("library.sqlite3");
+        let covers = dir.path().join("covers");
+        let music_dir = dir.path().join("music");
+        std::fs::create_dir_all(&music_dir).unwrap();
+
+        let track_file = music_dir.join("Artist - Demo Song.wav");
+        let spec = hound::WavSpec {
+            channels: 2,
+            sample_rate: 44100,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        {
+            let mut writer = hound::WavWriter::create(&track_file, spec).unwrap();
+            for _ in 0..441 {
+                writer.write_sample(0i16).unwrap();
+                writer.write_sample(0i16).unwrap();
+            }
+            writer.finalize().unwrap();
+        }
+
+        let lib = Library::open(&db_path, &covers, Hooks::none()).unwrap();
+        let folder_id = lib.add_folder(music_dir.to_str().unwrap()).unwrap();
+        let track_path_str = scan::display_path(&track_file);
+        lib.rescan_files(&[(track_path_str.clone(), folder_id)])
+            .unwrap();
+        let track_id = lib
+            .track_id_by_path(&track_path_str)
+            .unwrap()
+            .expect("scanned track");
+
+        // 1. Move to Trash
+        let trashed = lib.trash_track(track_id).unwrap().expect("trashed row");
+        assert!(!track_file.exists());
+        assert!(Path::new(&trashed.trashed_path).exists());
+        assert!(lib.track_id_by_path(&track_path_str).unwrap().is_none());
+        assert_eq!(lib.list_trashed_tracks().unwrap().len(), 1);
+
+        // 2. Restore from Trash
+        assert!(lib.restore_trashed_track(trashed.id).unwrap());
+        assert!(track_file.exists());
+        assert!(!Path::new(&trashed.trashed_path).exists());
+        assert!(lib.list_trashed_tracks().unwrap().is_empty());
+        let restored_id = lib
+            .track_id_by_path(&track_path_str)
+            .unwrap()
+            .expect("re-indexed restored track");
+
+        // 3. Trash again and empty permanently
+        let trashed2 = lib.trash_track(restored_id).unwrap().expect("trashed2");
+        assert!(Path::new(&trashed2.trashed_path).exists());
+        assert_eq!(lib.empty_trash().unwrap(), 1);
+        assert!(!Path::new(&trashed2.trashed_path).exists());
+        assert!(lib.list_trashed_tracks().unwrap().is_empty());
+    }
 }

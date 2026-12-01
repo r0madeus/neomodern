@@ -748,6 +748,68 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  Future<bool> hideTrack(PlatformInt64 trackId, {bool hidden = true}) async {
+    try {
+      await librarySetTrackHidden(trackId: trackId, hidden: hidden);
+      return true;
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<UiTrashedTrackRow?> trashTrack(PlatformInt64 trackId) async {
+    try {
+      return await libraryTrashTrack(trackId: trackId);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<List<UiTrashedTrackRow>?> listTrashedTracks() async {
+    try {
+      return await libraryListTrashedTracks();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<bool> restoreTrashedTrack(PlatformInt64 trashId) async {
+    try {
+      return await libraryRestoreTrashedTrack(trashId: trashId);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> deleteTrashedTrackPermanently(PlatformInt64 trashId) async {
+    try {
+      return await libraryDeleteTrashedTrackPermanently(trashId: trashId);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<int?> emptyTrash() async {
+    try {
+      final count = await libraryEmptyTrash();
+      return count.toInt();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
   Future<void> playAllFromSearch(int startIndex) async {
     final query = _trackSearch.trim();
     await _runPlayerCmd(

@@ -10,6 +10,7 @@ import 'package:neomodern/ui/party_guest_sheet.dart';
 import 'package:neomodern/ui/problem_report_dialog.dart';
 import 'package:neomodern/ui/remote_control_sheet.dart';
 import 'package:neomodern/ui/sync_settings_section.dart';
+import 'package:neomodern/ui/trash_dialog.dart';
 import 'package:neomodern/ui/widgets/open_audio_files.dart';
 
 Widget _wrap(Widget child) {
@@ -108,5 +109,15 @@ void main() {
     await tester.pump();
 
     expect(find.text('Folders'), findsOneWidget);
+  });
+
+  testWidgets('TrashDialog renders Trash header cleanly', (tester) async {
+    final ctrl = PlayerController();
+    addTearDown(ctrl.dispose);
+
+    await tester.pumpWidget(_wrap(TrashDialog(controller: ctrl)));
+    await tester.pump();
+
+    expect(find.text('Trash'), findsOneWidget);
   });
 }

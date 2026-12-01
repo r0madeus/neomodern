@@ -849,6 +849,29 @@ class AppStrings {
     'Could not load folder.': 'Klasör yüklenemedi.',
     'No folders or tracks found here.': 'Burada klasör veya şarkı bulunamadı.',
     '{n} folders': '{n} klasör',
+    'Hide from Library': 'Kütüphaneden Gizle',
+    'Hidden "{title}"': '"{title}" gizlendi',
+    'Move to Trash': 'Çöp Kutusuna Taşı',
+    'Move to Trash?': 'Çöp Kutusuna Taşınsın mı?',
+    '"{title}" will be moved to NeoModern Trash. You can restore it later from Settings → Trash.':
+        '"{title}" NeoModern Çöp Kutusu\'na taşınacak. Daha sonra Ayarlar → Çöp Kutusu\'ndan geri yükleyebilirsin.',
+    'Moved "{title}" to Trash': '"{title}" Çöp Kutusu\'na taşındı',
+    'Trash': 'Çöp Kutusu',
+    'Restore deleted tracks or permanently remove them from disk':
+        'Silinen şarkıları geri yükle veya diskten kalıcı olarak kaldır',
+    'Open': 'Aç',
+    'Empty Trash': 'Çöp Kutusunu Boşalt',
+    'Empty Trash?': 'Çöp Kutusu Boşaltılsın mı?',
+    'All {n} trashed tracks will be permanently removed from disk.':
+        'Çöp kutusundaki {n} şarkının tamamı diskten kalıcı olarak silinecek.',
+    'Trash is empty.': 'Çöp kutusu boş.',
+    'Could not load Trash.': 'Çöp kutusu yüklenemedi.',
+    'Restored "{title}"': '"{title}" geri yüklendi',
+    'Could not restore track.': 'Şarkı geri yüklenemedi.',
+    'Delete permanently': 'Kalıcı olarak sil',
+    'Delete permanently?': 'Kalıcı olarak silinsin mi?',
+    '"{title}" will be permanently removed from disk and cannot be recovered.':
+        '"{title}" diskten kalıcı olarak silinecek ve geri getirilemeyecek.',
   };
 }
 

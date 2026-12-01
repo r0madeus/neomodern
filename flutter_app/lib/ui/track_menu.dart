@@ -206,6 +206,22 @@ class TrackMenu {
               value: 'album',
               child: _MenuRow(icon: AppIcons.albums, label: t('Go to Album')),
             ),
+          const PopupMenuDivider(),
+          PopupMenuItem<String>(
+            value: 'hide',
+            child: _MenuRow(
+              icon: AppIcons.eyeOff,
+              label: t('Hide from Library'),
+            ),
+          ),
+          PopupMenuItem<String>(
+            value: 'trash',
+            child: _MenuRow(
+              icon: AppIcons.delete,
+              label: t('Move to Trash'),
+              danger: true,
+            ),
+          ),
         ],
       );
     }
@@ -254,6 +270,70 @@ class TrackMenu {
         if (track.albumId != null) {
           onOpenAlbum?.call(track.albumId!);
         }
+      case 'hide':
+        final ok = await controller.hideTrack(track.id, hidden: true);
+        if (ok && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(t('Hidden "{title}"', {'title': track.title})),
+              action: SnackBarAction(
+                label: t('Undo'),
+                onPressed: () {
+                  controller.hideTrack(track.id, hidden: false);
+                },
+              ),
+            ),
+          );
+        }
+      case 'trash':
+        if (!context.mounted) return;
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: AppTheme.zinc900,
+            title: Text(
+              t('Move to Trash?'),
+              style: const TextStyle(color: AppTheme.zinc100),
+            ),
+            content: Text(
+              t(
+                '"{title}" will be moved to NeoModern Trash. You can restore it later from Settings → Trash.',
+                {'title': track.title},
+              ),
+              style: const TextStyle(color: AppTheme.zinc300, fontSize: 13.5),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text(t('Cancel')),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.danger,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: Text(t('Move to Trash')),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+        final trashed = await controller.trashTrack(track.id);
+        if (trashed != null && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content:
+                  Text(t('Moved "{title}" to Trash', {'title': track.title})),
+              action: SnackBarAction(
+                label: t('Undo'),
+                onPressed: () {
+                  controller.restoreTrashedTrack(trashed.id);
+                },
+              ),
+            ),
+          );
+        }
     }
   }
 
@@ -276,21 +356,28 @@ class TrackMenu {
       required IconData icon,
       required String label,
       bool accent = false,
+      bool danger = false,
     }) {
+      final fg = danger
+          ? AppTheme.danger
+          : (accent ? AppTheme.accent400 : AppTheme.zinc100);
+      final iconColor = danger
+          ? AppTheme.danger
+          : (accent ? AppTheme.accent400 : AppTheme.zinc300);
       return ListTile(
         dense: true,
         visualDensity: const VisualDensity(vertical: -0.5),
         leading: Icon(
           icon,
           size: 19,
-          color: accent ? AppTheme.accent400 : AppTheme.zinc300,
+          color: iconColor,
         ),
         title: Text(
           label,
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w500,
-            color: accent ? AppTheme.accent400 : AppTheme.zinc100,
+            color: fg,
           ),
         ),
         onTap: () => Navigator.of(sheetCtx).pop(value),
@@ -440,6 +527,20 @@ class TrackMenu {
                     icon: AppIcons.albums,
                     label: t('Go to Album'),
                   ),
+                const Divider(height: 12, color: AppTheme.hairline),
+                item(
+                  sheetCtx: sheetCtx,
+                  value: 'hide',
+                  icon: AppIcons.eyeOff,
+                  label: t('Hide from Library'),
+                ),
+                item(
+                  sheetCtx: sheetCtx,
+                  value: 'trash',
+                  icon: AppIcons.delete,
+                  label: t('Move to Trash'),
+                  danger: true,
+                ),
               ],
             ),
           ),
@@ -503,28 +604,36 @@ class _MenuRow extends StatelessWidget {
     required this.icon,
     required this.label,
     this.accent = false,
+    this.danger = false,
   });
 
   final IconData icon;
   final String label;
   final bool accent;
+  final bool danger;
 
   @override
   Widget build(BuildContext context) {
+    final iconColor = danger
+        ? AppTheme.danger
+        : (accent ? AppTheme.accent500 : AppTheme.zinc400);
+    final textColor = danger
+        ? AppTheme.danger
+        : (accent ? AppTheme.accent500 : AppTheme.zinc100);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(
           icon,
           size: 17,
-          color: accent ? AppTheme.accent500 : AppTheme.zinc400,
+          color: iconColor,
         ),
         const SizedBox(width: 10),
         Text(
           label,
           style: TextStyle(
             fontSize: 13,
-            color: accent ? AppTheme.accent500 : AppTheme.zinc100,
+            color: textColor,
           ),
         ),
       ],

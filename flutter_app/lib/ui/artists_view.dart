@@ -338,12 +338,15 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
   bool _enriching = false;
   bool _bioExpanded = false;
   String? _autoEnrichedArtist;
+  List<UiExternalTrack> _externalTracks = const [];
+  bool _loadingExternal = false;
 
   @override
   void initState() {
     super.initState();
     _detail = widget.detail;
     _maybeAutoEnrich();
+    _maybeLoadExternalTracks();
   }
 
   @override
@@ -354,9 +357,31 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
       if (widget.detail.name != oldWidget.detail.name) {
         _enriching = false;
         _bioExpanded = false;
+        _externalTracks = const [];
         _maybeAutoEnrich();
+        _maybeLoadExternalTracks();
       }
     }
+  }
+
+  void _maybeLoadExternalTracks() {
+    if (_detail.tracks.isNotEmpty) return;
+    final name = _detail.name;
+    setState(() => _loadingExternal = true);
+    unawaited(
+      widget.controller
+          .searchAllEnabledExternalSources(name, limit: 15)
+          .then((rows) {
+        if (!mounted || _detail.name != name) return;
+        setState(() {
+          _externalTracks = rows;
+          _loadingExternal = false;
+        });
+      }).catchError((_) {
+        if (!mounted || _detail.name != name) return;
+        setState(() => _loadingExternal = false);
+      }),
+    );
   }
 
   void _maybeAutoEnrich() {
@@ -627,12 +652,20 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      [
-                        t('{n} albums', {'n': detail.albumCount}),
-                        t('{n} tracks', {'n': detail.trackCount}),
-                        if (detail.playCount > BigInt.zero)
-                          t('{n} plays', {'n': detail.playCount}),
-                      ].join(' • '),
+                      (detail.trackCount > 0 || detail.albumCount > 0)
+                          ? [
+                              t('{n} albums', {'n': detail.albumCount}),
+                              t('{n} tracks', {'n': detail.trackCount}),
+                              if (detail.playCount > BigInt.zero)
+                                t('{n} plays', {'n': detail.playCount}),
+                            ].join(' • ')
+                          : [
+                              if (detail.onlineAlbums.isNotEmpty)
+                                t('{n} albums', {
+                                  'n': detail.onlineAlbums.length,
+                                }),
+                              t('Online'),
+                            ].join(' • '),
                       style: TextStyle(
                         fontSize: 14,
                         color: Colors.white.withValues(alpha: 0.85),
@@ -668,7 +701,9 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                             ctrl.playArtist(detail.name);
                           }
                         }
-                      : null,
+                      : _externalTracks.isNotEmpty
+                          ? () => ctrl.playExternalTrack(_externalTracks.first)
+                          : null,
                 ),
                 const SizedBox(width: 16),
                 Tooltip(
@@ -961,39 +996,100 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
               ],
               if (detail.bio != null && detail.bio!.trim().isNotEmpty)
                 _buildAboutSection(detail.bio!),
-              const SizedBox(height: 28),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Text(
-                  t('All Tracks'),
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.zinc100,
+              if (detail.tracks.isNotEmpty) ...[
+                const SizedBox(height: 28),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text(
+                    t('All Tracks'),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.zinc100,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              for (var i = 0; i < detail.tracks.length; i++)
-                SizedBox(
-                  height: 56,
-                  child: DesktopTrackRow(
-                    indexLabel: '${i + 1}',
-                    track: detail.tracks[i],
-                    controller: ctrl,
-                    isActive: activePath == detail.tracks[i].path,
-                    showCover: true,
-                    showArtist: false,
-                    showArtistUnderTitle: true,
-                    showAlbum: true,
-                    horizontalPadding: 10,
-                    numberColumnWidth: 30,
-                    onTap: () => ctrl.playArtist(detail.name, startIndex: i),
-                    onPlay: () => ctrl.playArtist(detail.name, startIndex: i),
-                    onOpenAlbum: widget.onOpenAlbum,
-                    onOpenArtist: widget.onOpenArtist,
+                const SizedBox(height: 10),
+                for (var i = 0; i < detail.tracks.length; i++)
+                  SizedBox(
+                    height: 56,
+                    child: DesktopTrackRow(
+                      indexLabel: '${i + 1}',
+                      track: detail.tracks[i],
+                      controller: ctrl,
+                      isActive: activePath == detail.tracks[i].path,
+                      showCover: true,
+                      showArtist: false,
+                      showArtistUnderTitle: true,
+                      showAlbum: true,
+                      horizontalPadding: 10,
+                      numberColumnWidth: 30,
+                      onTap: () => ctrl.playArtist(detail.name, startIndex: i),
+                      onPlay: () => ctrl.playArtist(detail.name, startIndex: i),
+                      onOpenAlbum: widget.onOpenAlbum,
+                      onOpenArtist: widget.onOpenArtist,
+                    ),
+                  ),
+              ] else if (_loadingExternal) ...[
+                const SizedBox(height: 28),
+                const Center(child: CircularProgressIndicator()),
+              ] else if (_externalTracks.isNotEmpty) ...[
+                const SizedBox(height: 28),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text(
+                    t('Online'),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.zinc100,
+                    ),
                   ),
                 ),
+                const SizedBox(height: 10),
+                for (final tr in _externalTracks)
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                    leading: const Icon(
+                      AppIcons.songs,
+                      size: 18,
+                      color: AppTheme.accent400,
+                    ),
+                    title: Text(
+                      tr.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppTheme.zinc100,
+                      ),
+                    ),
+                    subtitle: Text(
+                      tr.artist,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.zinc400,
+                      ),
+                    ),
+                    trailing: ctrl.isLoadingExternalTrack(tr)
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : IconButton(
+                            tooltip: t('Play'),
+                            icon: const Icon(
+                              AppIcons.play,
+                              color: AppTheme.accent400,
+                            ),
+                            onPressed: () => ctrl.playExternalTrack(tr),
+                          ),
+                    onTap: () => ctrl.playExternalTrack(tr),
+                  ),
+              ],
             ],
           ),
         ),

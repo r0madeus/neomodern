@@ -2636,6 +2636,44 @@ pub fn library_folders() -> Result<Vec<UiFolderInfo>, String> {
         .map_err(|e| e.to_string())
 }
 
+#[derive(Debug, Clone)]
+pub struct UiFolderBrowseEntry {
+    pub path: String,
+    pub name: String,
+    pub track_count: u64,
+    pub subfolder_count: u64,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiFolderBrowsePage {
+    pub current_path: Option<String>,
+    pub parent_path: Option<String>,
+    pub folders: Vec<UiFolderBrowseEntry>,
+    pub tracks: Vec<UiTrackRow>,
+}
+
+pub fn library_browse_folder(folder_path: Option<String>) -> Result<UiFolderBrowsePage, String> {
+    let page = core()?
+        .library
+        .browse_folder(folder_path.as_deref())
+        .map_err(|e| e.to_string())?;
+    Ok(UiFolderBrowsePage {
+        current_path: page.current_path,
+        parent_path: page.parent_path,
+        folders: page
+            .folders
+            .into_iter()
+            .map(|f| UiFolderBrowseEntry {
+                path: f.path,
+                name: f.name,
+                track_count: f.track_count,
+                subfolder_count: f.subfolder_count,
+            })
+            .collect(),
+        tracks: page.tracks.into_iter().map(Into::into).collect(),
+    })
+}
+
 pub fn library_add_folder(path: String) -> Result<Vec<UiFolderInfo>, String> {
     let lib = &core()?.library;
     let id = lib.add_folder(&path).map_err(|e| e.to_string())?;

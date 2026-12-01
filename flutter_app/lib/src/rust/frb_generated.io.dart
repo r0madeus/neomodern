@@ -175,6 +175,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiExternalTrack> dco_decode_list_ui_external_track(dynamic raw);
 
   @protected
+  List<UiFolderBrowseEntry> dco_decode_list_ui_folder_browse_entry(dynamic raw);
+
+  @protected
   List<UiFolderInfo> dco_decode_list_ui_folder_info(dynamic raw);
 
   @protected
@@ -403,6 +406,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiExternalTrack dco_decode_ui_external_track(dynamic raw);
+
+  @protected
+  UiFolderBrowseEntry dco_decode_ui_folder_browse_entry(dynamic raw);
+
+  @protected
+  UiFolderBrowsePage dco_decode_ui_folder_browse_page(dynamic raw);
 
   @protected
   UiFolderInfo dco_decode_ui_folder_info(dynamic raw);
@@ -799,6 +808,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<UiFolderBrowseEntry> sse_decode_list_ui_folder_browse_entry(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<UiFolderInfo> sse_decode_list_ui_folder_info(
     SseDeserializer deserializer,
   );
@@ -1107,6 +1121,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiExternalTrack sse_decode_ui_external_track(SseDeserializer deserializer);
+
+  @protected
+  UiFolderBrowseEntry sse_decode_ui_folder_browse_entry(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiFolderBrowsePage sse_decode_ui_folder_browse_page(
+    SseDeserializer deserializer,
+  );
 
   @protected
   UiFolderInfo sse_decode_ui_folder_info(SseDeserializer deserializer);
@@ -1594,6 +1618,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_ui_folder_browse_entry(
+    List<UiFolderBrowseEntry> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_ui_folder_info(
     List<UiFolderInfo> self,
     SseSerializer serializer,
@@ -1980,6 +2010,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_ui_external_track(
     UiExternalTrack self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_folder_browse_entry(
+    UiFolderBrowseEntry self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_folder_browse_page(
+    UiFolderBrowsePage self,
     SseSerializer serializer,
   );
 

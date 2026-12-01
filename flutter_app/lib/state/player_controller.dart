@@ -723,6 +723,31 @@ class PlayerController extends ChangeNotifier {
     );
   }
 
+  Future<void> playTracksShuffled(
+    List<String> paths, {
+    String? context,
+  }) async {
+    if (paths.isEmpty) return;
+    await _runPlayerCmd(() => playerSetShuffle(enabled: true));
+    await _runPlayerCmd(
+      () => playerPlayTracks(
+        paths: paths,
+        startIndex: 0,
+        context: context,
+      ),
+    );
+  }
+
+  Future<UiFolderBrowsePage?> browseFolder(String? folderPath) async {
+    try {
+      return await libraryBrowseFolder(folderPath: folderPath);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
   Future<void> playAllFromSearch(int startIndex) async {
     final query = _trackSearch.trim();
     await _runPlayerCmd(

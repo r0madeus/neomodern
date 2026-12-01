@@ -194,15 +194,103 @@ fn find_cover_file(dir: &Path) -> Option<PathBuf> {
     found.into_iter().min_by_key(|(r, _)| *r).map(|(_, p)| p)
 }
 
+/// Infers `(artist, title)` from an audio filename stem when embedded tags are
+/// missing (e.g. `"01 - Kaan Tangöze - Bekle Dedi Gitti"` or
+/// `"Kaan_Tangoze_-_Bekle_Dedi_Gitti"`). Never overrides embedded tags.
+pub(crate) fn parse_filename_fallback(stem: &str) -> (Option<String>, String) {
+    let raw = stem.trim();
+    if raw.is_empty() {
+        return (None, String::new());
+    }
+    // Replace underscores with spaces only when the filename has no spaces.
+    let normalized = if !raw.contains(' ') && raw.contains('_') {
+        raw.replace('_', " ")
+    } else {
+        raw.to_owned()
+    };
+
+    // Strip a leading track number like "01 - ", "01. ", "1-02 ", "01 " when
+    // followed by non-digit text.
+    let cleaned = strip_leading_track_no(&normalized);
+
+    for sep in [" - ", " – ", " — "] {
+        if let Some((left, right)) = cleaned.split_once(sep) {
+            let artist = left.trim();
+            let title = right.trim();
+            let lower_artist = artist.to_ascii_lowercase();
+            let junk_artist = artist.is_empty()
+                || artist
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || c == '-' || c == '.')
+                || matches!(lower_artist.as_str(), "track" | "audio" | "unknown");
+            if !junk_artist && !title.is_empty() {
+                return (Some(artist.to_owned()), title.to_owned());
+            }
+        }
+    }
+
+    (None, cleaned.to_owned())
+}
+
+fn strip_leading_track_no(s: &str) -> &str {
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    let mut saw_digit = false;
+    while i < bytes.len() && bytes[i].is_ascii_digit() {
+        saw_digit = true;
+        i += 1;
+    }
+    if !saw_digit || i > 3 {
+        // Avoid stripping 4-digit years like "1979 - Smashing Pumpkins".
+        return s.trim();
+    }
+    // Optional disc-track separator like "1-04".
+    if i < bytes.len() && bytes[i] == b'-' {
+        let mut j = i + 1;
+        let mut saw_second = false;
+        while j < bytes.len() && bytes[j].is_ascii_digit() {
+            saw_second = true;
+            j += 1;
+        }
+        if saw_second && j - (i + 1) <= 3 {
+            i = j;
+        }
+    }
+    let rest = &s[i..];
+    let after_sep = rest
+        .strip_prefix(" - ")
+        .or_else(|| rest.strip_prefix(" – "))
+        .or_else(|| rest.strip_prefix(". "))
+        .or_else(|| rest.strip_prefix(") "))
+        .or_else(|| rest.strip_prefix(' '))
+        .map(str::trim);
+    match after_sep {
+        Some(tail) if !tail.is_empty() && tail.chars().any(|c| c.is_alphabetic()) => tail,
+        _ => s.trim(),
+    }
+}
+
 pub fn read_track_meta(path: &Path) -> Option<super::TrackMeta> {
     let tags = read_tags(path, false).ok()?;
     let stem = path
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
+    let (inferred_artist, inferred_title) = parse_filename_fallback(&stem);
+    let artist = tags
+        .artist
+        .or_else(|| {
+            if tags.title.is_none() {
+                inferred_artist
+            } else {
+                None
+            }
+        })
+        .unwrap_or_default();
+    let title = tags.title.unwrap_or(inferred_title);
     Some(super::TrackMeta {
-        title: tags.title.unwrap_or(stem),
-        artist: tags.artist.unwrap_or_default(),
+        title,
+        artist,
         album: tags.album.unwrap_or_default(),
         duration_ms: tags.duration_ms.and_then(|ms| u64::try_from(ms).ok()),
     })
@@ -289,7 +377,19 @@ impl Scanner<'_> {
                 Tags::default()
             }
         };
-        let artist = tags.artist.clone().unwrap_or_default();
+        let (inferred_artist, inferred_title) = parse_filename_fallback(&stem);
+        let artist = tags
+            .artist
+            .clone()
+            .or_else(|| {
+                if tags.title.is_none() {
+                    inferred_artist
+                } else {
+                    None
+                }
+            })
+            .unwrap_or_default();
+        let title = tags.title.unwrap_or(inferred_title);
         let album = tags.album.clone().unwrap_or_default();
         let album_artist = tags.album_artist.clone().unwrap_or_else(|| artist.clone());
 
@@ -307,7 +407,7 @@ impl Scanner<'_> {
             path: path_str,
             mtime,
             size,
-            title: tags.title.unwrap_or(stem),
+            title,
             artist,
             album,
             album_artist,
@@ -643,4 +743,37 @@ pub fn rescan_files(lib: &Library, files: &[(String, i64)]) -> Result<usize> {
     }
     lib.bump();
     Ok(updated)
+}
+
+#[cfg(test)]
+mod filename_fallback_tests {
+    use super::parse_filename_fallback;
+
+    #[test]
+    fn parses_artist_and_title_from_common_messy_filenames() {
+        assert_eq!(
+            parse_filename_fallback("Kaan Tangöze - Bekle Dedi Gitti"),
+            (Some("Kaan Tangöze".into()), "Bekle Dedi Gitti".into())
+        );
+        assert_eq!(
+            parse_filename_fallback("01 - Daft Punk - Too Long"),
+            (Some("Daft Punk".into()), "Too Long".into())
+        );
+        assert_eq!(
+            parse_filename_fallback("1-04. Radiohead – Creep"),
+            (Some("Radiohead".into()), "Creep".into())
+        );
+        assert_eq!(
+            parse_filename_fallback("Kaan_Tangoze_-_Haslayin_Beni"),
+            (Some("Kaan Tangoze".into()), "Haslayin Beni".into())
+        );
+        assert_eq!(
+            parse_filename_fallback("03. Untitled Demo"),
+            (None, "Untitled Demo".into())
+        );
+        assert_eq!(
+            parse_filename_fallback("Track - 01"),
+            (None, "Track - 01".into())
+        );
+    }
 }

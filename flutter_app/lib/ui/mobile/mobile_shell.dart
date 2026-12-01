@@ -11,6 +11,7 @@ import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
+import 'package:neomodern/ui/folders_view.dart';
 import 'package:neomodern/ui/mobile/mini_player.dart';
 import 'package:neomodern/ui/mobile/mobile_detail_pages.dart';
 import 'package:neomodern/ui/mobile/mobile_sheet.dart';
@@ -33,7 +34,7 @@ enum MobileNavTab {
 
 enum _HomeFilter { all, mixes, albums }
 
-enum _LibraryFilter { all, playlists, albums, artists, songs, favorites, sources }
+enum _LibraryFilter { all, playlists, albums, artists, songs, folders, favorites, sources }
 
 enum _LibrarySort { recents, alpha }
 
@@ -2963,6 +2964,12 @@ class _LibraryTabState extends State<_LibraryTab> {
                     ),
                     const SizedBox(width: 8),
                     _HomeChip(
+                      label: t('Folders'),
+                      active: _filter == _LibraryFilter.folders,
+                      onTap: () => _toggleFilter(_LibraryFilter.folders),
+                    ),
+                    const SizedBox(width: 8),
+                    _HomeChip(
                       label: t('Favorites'),
                       active: _filter == _LibraryFilter.favorites,
                       onTap: () => _toggleFilter(_LibraryFilter.favorites),
@@ -3091,6 +3098,15 @@ class _LibraryTabState extends State<_LibraryTab> {
                       );
                     },
                   ),
+          )
+        else if (_filter == _LibraryFilter.folders)
+          Expanded(
+            child: FoldersView(
+              controller: ctrl,
+              compact: true,
+              onOpenArtist: widget.onOpenArtist,
+              onOpenAlbum: widget.onOpenAlbum,
+            ),
           )
         else if (_filter == _LibraryFilter.sources && sourcesEnabled)
           Expanded(

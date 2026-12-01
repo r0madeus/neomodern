@@ -27,6 +27,7 @@ import 'package:neomodern/ui/sources_view.dart';
 import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/welcome_dialog.dart';
 import 'package:neomodern/ui/widgets/error_toast.dart';
+import 'package:neomodern/ui/folders_view.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/open_audio_files.dart';
@@ -37,6 +38,7 @@ enum NavTab {
   songs,
   albums,
   artists,
+  folders,
   search,
   sources,
   recap,
@@ -321,6 +323,11 @@ class _AppShellState extends State<AppShell> {
           externalSelectionNonce: _externalArtistNonce,
           onOpenAlbum: _openAlbum,
           onOpenArtist: _openArtist,
+        ),
+      NavTab.folders => FoldersView(
+          controller: ctrl,
+          onOpenArtist: _openArtist,
+          onOpenAlbum: _openAlbum,
         ),
       NavTab.search => SearchView(
           controller: ctrl,
@@ -733,6 +740,14 @@ class _Sidebar extends StatelessWidget {
             collapsed: collapsed,
             active: selected == NavTab.artists,
             onTap: () => onSelect(NavTab.artists),
+          ),
+          const SizedBox(height: 2),
+          _NavItem(
+            icon: AppIcons.folder,
+            label: t('Folders'),
+            collapsed: collapsed,
+            active: selected == NavTab.folders,
+            onTap: () => onSelect(NavTab.folders),
           ),
           const SizedBox(height: 2),
           _NavItem(

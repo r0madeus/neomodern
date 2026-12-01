@@ -246,6 +246,44 @@ class _PlayerBarState extends State<PlayerBar> {
                                   size: 16,
                                   onPressed: ctrl.toggleCurrentFavorite,
                                 ),
+                              ] else ...[
+                                const SizedBox(width: 4),
+                                IconButton(
+                                  tooltip: t('Save to library'),
+                                  visualDensity: VisualDensity.compact,
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 28,
+                                    minHeight: 28,
+                                  ),
+                                  icon: const Icon(
+                                    AppIcons.save,
+                                    size: 16,
+                                    color: AppTheme.zinc300,
+                                  ),
+                                  onPressed: () async {
+                                    final saved = await ctrl
+                                        .saveCurrentOnlineToLibrary();
+                                    if (!context.mounted) return;
+                                    final messenger =
+                                        ScaffoldMessenger.maybeOf(context);
+                                    messenger?.showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          saved != null
+                                              ? t(
+                                                  'Saved "{title}" to library',
+                                                  {'title': current.title},
+                                                )
+                                              : t(
+                                                  'Still caching stream — try again in a moment.',
+                                                ),
+                                        ),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                  },
+                                ),
                               ],
                             ],
                           ),

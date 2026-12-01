@@ -2038,7 +2038,20 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
             }),
         ));
 
-        player.restore_session(session.load());
+        let stream_cache =
+            neomodern_core::stream_cache::StreamCache::open(cache_path.join("stream_cache"));
+        let mut restored_session = session.load();
+        for entry in &mut restored_session.queue {
+            let p = entry.path.to_string_lossy();
+            if p.starts_with("http://") || p.starts_with("https://") {
+                let title = entry.title.as_deref().unwrap_or("");
+                let artist = entry.artist.as_deref().unwrap_or("");
+                if let Some(local) = stream_cache.lookup_by_meta(title, artist) {
+                    entry.path = local;
+                }
+            }
+        }
+        player.restore_session(restored_session);
 
         #[cfg(not(target_os = "android"))]
         let media_keys = {
@@ -2194,9 +2207,6 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
             Arc::clone(&library),
             Arc::clone(&player),
         );
-
-        let stream_cache =
-            neomodern_core::stream_cache::StreamCache::open(cache_path.join("stream_cache"));
 
         let state = Arc::new(CoreState {
             data_dir: data_path,
@@ -4683,13 +4693,32 @@ fn resolve_stream_save_folder(
     library: &Library,
     data_dir: &Path,
 ) -> PathBuf {
+    let can_write = |dir: &Path| -> bool {
+        if std::fs::create_dir_all(dir).is_err() {
+            return false;
+        }
+        let probe = dir.join(".neomodern_write_probe");
+        if std::fs::write(&probe, b"").is_ok() {
+            let _ = std::fs::remove_file(&probe);
+            true
+        } else {
+            false
+        }
+    };
+
     if let Some(ref custom) = settings.save_folder {
-        return PathBuf::from(custom);
+        let p = PathBuf::from(custom);
+        if can_write(&p) {
+            return p;
+        }
     }
     if let Ok(folders) = library.folders()
         && let Some(first) = folders.first()
     {
-        return PathBuf::from(&first.path).join("Saved Streams");
+        let p = PathBuf::from(&first.path).join("Saved Streams");
+        if can_write(&p) {
+            return p;
+        }
     }
     data_dir.join("Saved Streams")
 }

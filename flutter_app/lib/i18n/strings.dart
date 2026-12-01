@@ -928,6 +928,8 @@ class AppStrings {
     'Playing next': 'Sıradaki olarak eklendi',
     'Add to queue': 'Sıraya ekle',
     'Added to queue': 'Sıraya eklendi',
+    'Still caching stream — try again in a moment.':
+        'Akış hâlâ önbelleğe alınıyor — birkaç saniye sonra tekrar dene.',
   };
 }
 

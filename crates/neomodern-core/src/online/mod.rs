@@ -382,17 +382,39 @@ impl OnlineService {
     }
 
     pub fn resolve_download_dir(&self, store: &SessionStore, lib: &Library) -> PathBuf {
-        if let Some(dir) = store.download_dir() {
+        let can_write = |dir: &Path| -> bool {
+            if std::fs::create_dir_all(dir).is_err() {
+                return false;
+            }
+            let probe = dir.join(".neomodern_write_probe");
+            if std::fs::write(&probe, b"").is_ok() {
+                let _ = std::fs::remove_file(&probe);
+                true
+            } else {
+                false
+            }
+        };
+
+        if let Some(dir) = store.download_dir()
+            && can_write(&dir)
+        {
             return dir;
         }
         if let Ok(folders) = lib.folders()
             && let Some(first) = folders.first()
         {
-            return PathBuf::from(&first.path);
+            let p = PathBuf::from(&first.path);
+            if can_write(&p) {
+                return p;
+            }
         }
         #[cfg(target_os = "android")]
         {
-            PathBuf::from("/storage/emulated/0/Music/NeoModern")
+            let public_dir = PathBuf::from("/storage/emulated/0/Music/NeoModern");
+            if can_write(&public_dir) {
+                return public_dir;
+            }
+            self.default_download_dir.clone()
         }
         #[cfg(not(target_os = "android"))]
         {

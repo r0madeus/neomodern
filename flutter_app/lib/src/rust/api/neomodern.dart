@@ -10,9 +10,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'neomodern.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `auto_backup_to_ui`, `build_net_settings`, `build_profiles_state`, `build_tracks`, `cache_album_proposals`, `cache_track_proposals`, `cached_cover_color_only`, `cadence_to_string`, `compute_and_cache_cover_color`, `core`, `current_online_status`, `find_track_id_for_path`, `generate_provider_id`, `genre_row_to_ui`, `load_ui_prefs`, `lyrics_for_track_inner`, `map_apply_outcome`, `map_field_diff`, `map_lyrics_result`, `map_share_status`, `map_source_configs`, `normalize_language`, `online_queue_entry`, `parse_cadence`, `parse_pinned_kind`, `playlist_cover_mode_and_value`, `prefer_turkish_bio`, `qr_parts`, `refresh_player_meta`, `rgb_to_argb`, `sanitize_width`, `save_ui_prefs`, `share_block_label`, `source_label`, `stats_to_ui`, `track_candidate_id`, `validate_and_normalize_ui_prefs`
+// These functions are ignored because they are not marked as `pub`: `auto_backup_to_ui`, `build_net_settings`, `build_profiles_state`, `build_tracks`, `cache_album_proposals`, `cache_track_proposals`, `cached_cover_color_only`, `cadence_to_string`, `compute_and_cache_cover_color`, `core`, `current_online_status`, `find_track_id_for_path`, `generate_provider_id`, `genre_row_to_ui`, `load_ui_prefs`, `lyrics_for_track_inner`, `map_apply_outcome`, `map_field_diff`, `map_lyrics_result`, `map_share_status`, `map_source_configs`, `normalize_language`, `online_queue_entry`, `parse_cadence`, `parse_pinned_kind`, `playlist_cover_mode_and_value`, `prefer_turkish_bio`, `qr_parts`, `refresh_player_meta`, `resolve_stream_save_folder`, `rgb_to_argb`, `sanitize_width`, `save_ui_prefs`, `share_block_label`, `source_label`, `stats_to_ui`, `track_candidate_id`, `validate_and_normalize_ui_prefs`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CoreEventSink`, `CoreState`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `emit`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `emit`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 Future<UiPlayerSnapshot> initCore({
   required String dataDir,
@@ -665,6 +665,11 @@ Future<UiPartyStatus> partyNewCode() =>
 Future<UiPartyStatus> partyRemoveGuest({required String id}) =>
     RustLib.instance.api.crateApiNeomodernPartyRemoveGuest(id: id);
 
+Future<UiPartyStatus> partySetListenTogether({required bool enabled}) => RustLib
+    .instance
+    .api
+    .crateApiNeomodernPartySetListenTogether(enabled: enabled);
+
 Future<List<UiSourceProvider>> sourceProvidersList() =>
     RustLib.instance.api.crateApiNeomodernSourceProvidersList();
 
@@ -708,6 +713,39 @@ Future<UiPlayerSnapshot> sourceProviderPlay({
   title: title,
   artist: artist,
 );
+
+Future<UiStreamCacheStatus> streamCacheStatus() =>
+    RustLib.instance.api.crateApiNeomodernStreamCacheStatus();
+
+Future<UiStreamCacheStatus> streamCacheSetSettings({
+  required bool enabled,
+  required BigInt maxMb,
+  required bool autoSaveToLibrary,
+  String? saveFolder,
+}) => RustLib.instance.api.crateApiNeomodernStreamCacheSetSettings(
+  enabled: enabled,
+  maxMb: maxMb,
+  autoSaveToLibrary: autoSaveToLibrary,
+  saveFolder: saveFolder,
+);
+
+Future<UiPlayerSnapshot> streamCachePlay({required String key}) =>
+    RustLib.instance.api.crateApiNeomodernStreamCachePlay(key: key);
+
+Future<String> streamCacheSaveToLibrary({required String key}) =>
+    RustLib.instance.api.crateApiNeomodernStreamCacheSaveToLibrary(key: key);
+
+Future<UiStreamCacheStatus> streamCacheRemove({required String key}) =>
+    RustLib.instance.api.crateApiNeomodernStreamCacheRemove(key: key);
+
+Future<UiStreamCacheStatus> streamCacheClear() =>
+    RustLib.instance.api.crateApiNeomodernStreamCacheClear();
+
+Future<bool> appGetCloseToTray() =>
+    RustLib.instance.api.crateApiNeomodernAppGetCloseToTray();
+
+Future<bool> appSetCloseToTray({required bool enabled}) =>
+    RustLib.instance.api.crateApiNeomodernAppSetCloseToTray(enabled: enabled);
 
 Future<UiTrackTags> trackTagsRead({required String path}) =>
     RustLib.instance.api.crateApiNeomodernTrackTagsRead(path: path);
@@ -1385,6 +1423,57 @@ class UiBulkSaveOutcome {
           runtimeType == other.runtimeType &&
           saved == other.saved &&
           skipped == other.skipped;
+}
+
+class UiCachedStreamEntry {
+  final String key;
+  final String source;
+  final String externalId;
+  final String title;
+  final String artist;
+  final BigInt sizeBytes;
+  final PlatformInt64 cachedAt;
+  final PlatformInt64 lastAccessed;
+  final String? savedPath;
+
+  const UiCachedStreamEntry({
+    required this.key,
+    required this.source,
+    required this.externalId,
+    required this.title,
+    required this.artist,
+    required this.sizeBytes,
+    required this.cachedAt,
+    required this.lastAccessed,
+    this.savedPath,
+  });
+
+  @override
+  int get hashCode =>
+      key.hashCode ^
+      source.hashCode ^
+      externalId.hashCode ^
+      title.hashCode ^
+      artist.hashCode ^
+      sizeBytes.hashCode ^
+      cachedAt.hashCode ^
+      lastAccessed.hashCode ^
+      savedPath.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiCachedStreamEntry &&
+          runtimeType == other.runtimeType &&
+          key == other.key &&
+          source == other.source &&
+          externalId == other.externalId &&
+          title == other.title &&
+          artist == other.artist &&
+          sizeBytes == other.sizeBytes &&
+          cachedAt == other.cachedAt &&
+          lastAccessed == other.lastAccessed &&
+          savedPath == other.savedPath;
 }
 
 class UiDownloadJob {
@@ -2422,6 +2511,7 @@ class UiPartyRecent {
 class UiPartyStatus {
   final bool enabled;
   final bool running;
+  final bool listenTogether;
   final String? code;
   final String? joinUri;
   final List<bool> qrMatrix;
@@ -2433,6 +2523,7 @@ class UiPartyStatus {
   const UiPartyStatus({
     required this.enabled,
     required this.running,
+    required this.listenTogether,
     this.code,
     this.joinUri,
     required this.qrMatrix,
@@ -2446,6 +2537,7 @@ class UiPartyStatus {
   int get hashCode =>
       enabled.hashCode ^
       running.hashCode ^
+      listenTogether.hashCode ^
       code.hashCode ^
       joinUri.hashCode ^
       qrMatrix.hashCode ^
@@ -2461,6 +2553,7 @@ class UiPartyStatus {
           runtimeType == other.runtimeType &&
           enabled == other.enabled &&
           running == other.running &&
+          listenTogether == other.listenTogether &&
           code == other.code &&
           joinUri == other.joinUri &&
           qrMatrix == other.qrMatrix &&
@@ -3213,6 +3306,49 @@ class UiStatsSummary {
           topAlbums == other.topAlbums &&
           recentEvents == other.recentEvents &&
           availableYears == other.availableYears;
+}
+
+class UiStreamCacheStatus {
+  final bool enabled;
+  final BigInt maxMb;
+  final bool autoSaveToLibrary;
+  final String? saveFolder;
+  final BigInt entryCount;
+  final BigInt totalBytes;
+  final List<UiCachedStreamEntry> entries;
+
+  const UiStreamCacheStatus({
+    required this.enabled,
+    required this.maxMb,
+    required this.autoSaveToLibrary,
+    this.saveFolder,
+    required this.entryCount,
+    required this.totalBytes,
+    required this.entries,
+  });
+
+  @override
+  int get hashCode =>
+      enabled.hashCode ^
+      maxMb.hashCode ^
+      autoSaveToLibrary.hashCode ^
+      saveFolder.hashCode ^
+      entryCount.hashCode ^
+      totalBytes.hashCode ^
+      entries.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiStreamCacheStatus &&
+          runtimeType == other.runtimeType &&
+          enabled == other.enabled &&
+          maxMb == other.maxMb &&
+          autoSaveToLibrary == other.autoSaveToLibrary &&
+          saveFolder == other.saveFolder &&
+          entryCount == other.entryCount &&
+          totalBytes == other.totalBytes &&
+          entries == other.entries;
 }
 
 class UiSyncStatus {

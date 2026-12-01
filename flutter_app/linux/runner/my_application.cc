@@ -1,5 +1,6 @@
 #include "my_application.h"
 
+#include <cstring>
 #include <flutter_linux/flutter_linux.h>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -7,9 +8,151 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  GtkWindow* window;
+  FlMethodChannel* tray_channel;
+G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+  GtkStatusIcon* tray_icon;
+G_GNUC_END_IGNORE_DEPRECATIONS
+  gboolean close_to_tray;
+  gboolean force_quit;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+static void restore_window(MyApplication* self) {
+  if (self->window == nullptr) return;
+  gtk_widget_show(GTK_WIDGET(self->window));
+  gtk_window_present(self->window);
+}
+
+static void invoke_tray_action(MyApplication* self, const char* action) {
+  if (self->tray_channel == nullptr) return;
+  g_autoptr(FlValue) arg = fl_value_new_string(action);
+  fl_method_channel_invoke_method(self->tray_channel, "onTrayAction", arg,
+                                  nullptr, nullptr, nullptr);
+}
+
+static void on_tray_show(GtkMenuItem* item, gpointer user_data) {
+  restore_window(MY_APPLICATION(user_data));
+}
+
+static void on_tray_play_pause(GtkMenuItem* item, gpointer user_data) {
+  invoke_tray_action(MY_APPLICATION(user_data), "playPause");
+}
+
+static void on_tray_next(GtkMenuItem* item, gpointer user_data) {
+  invoke_tray_action(MY_APPLICATION(user_data), "next");
+}
+
+static void on_tray_quit(GtkMenuItem* item, gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  self->force_quit = TRUE;
+  if (self->window != nullptr) {
+    gtk_widget_destroy(GTK_WIDGET(self->window));
+  }
+  g_application_quit(G_APPLICATION(self));
+}
+
+G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+static void on_tray_activate(GtkStatusIcon* icon, gpointer user_data) {
+  restore_window(MY_APPLICATION(user_data));
+}
+
+static void on_tray_popup(GtkStatusIcon* icon, guint button, guint activate_time,
+                          gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  GtkWidget* menu = gtk_menu_new();
+
+  GtkWidget* show_item = gtk_menu_item_new_with_label("Show NeoModern");
+  g_signal_connect(show_item, "activate", G_CALLBACK(on_tray_show), self);
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu), show_item);
+
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
+
+  GtkWidget* play_item = gtk_menu_item_new_with_label("Play / Pause");
+  g_signal_connect(play_item, "activate", G_CALLBACK(on_tray_play_pause), self);
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu), play_item);
+
+  GtkWidget* next_item = gtk_menu_item_new_with_label("Next Track");
+  g_signal_connect(next_item, "activate", G_CALLBACK(on_tray_next), self);
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu), next_item);
+
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
+
+  GtkWidget* quit_item = gtk_menu_item_new_with_label("Quit");
+  g_signal_connect(quit_item, "activate", G_CALLBACK(on_tray_quit), self);
+  gtk_menu_shell_append(GTK_MENU_SHELL(menu), quit_item);
+
+  gtk_widget_show_all(menu);
+  gtk_menu_popup_at_pointer(GTK_MENU(menu), nullptr);
+}
+
+static void ensure_tray_icon(MyApplication* self) {
+  if (self->tray_icon != nullptr) {
+    gtk_status_icon_set_visible(self->tray_icon, TRUE);
+    return;
+  }
+  self->tray_icon = gtk_status_icon_new_from_icon_name("audio-x-generic");
+  gtk_status_icon_set_tooltip_text(self->tray_icon, "NeoModern");
+  g_signal_connect(self->tray_icon, "activate", G_CALLBACK(on_tray_activate),
+                   self);
+  g_signal_connect(self->tray_icon, "popup-menu", G_CALLBACK(on_tray_popup),
+                   self);
+  gtk_status_icon_set_visible(self->tray_icon, TRUE);
+}
+
+static void hide_tray_icon(MyApplication* self) {
+  if (self->tray_icon != nullptr) {
+    gtk_status_icon_set_visible(self->tray_icon, FALSE);
+  }
+}
+G_GNUC_END_IGNORE_DEPRECATIONS
+
+static gboolean on_window_delete_event(GtkWidget* widget, GdkEvent* event,
+                                       gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (self->close_to_tray && !self->force_quit) {
+    ensure_tray_icon(self);
+    gtk_widget_hide(widget);
+    return TRUE;
+  }
+  return FALSE;
+}
+
+static void tray_method_call_cb(FlMethodChannel* channel,
+                                FlMethodCall* method_call, gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  const gchar* method = fl_method_call_get_name(method_call);
+  g_autoptr(FlMethodResponse) response = nullptr;
+
+  if (strcmp(method, "setCloseToTray") == 0) {
+    FlValue* args = fl_method_call_get_args(method_call);
+    if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
+      FlValue* val = fl_value_lookup_string(args, "enabled");
+      if (val != nullptr && fl_value_get_type(val) == FL_VALUE_TYPE_BOOL) {
+        self->close_to_tray = fl_value_get_bool(val);
+        if (self->close_to_tray) {
+          ensure_tray_icon(self);
+        } else {
+          hide_tray_icon(self);
+        }
+      }
+    }
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(method, "quit") == 0) {
+    self->force_quit = TRUE;
+    hide_tray_icon(self);
+    if (self->window != nullptr) {
+      gtk_widget_destroy(GTK_WIDGET(self->window));
+    }
+    g_application_quit(G_APPLICATION(self));
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+
+  fl_method_call_respond(method_call, response, nullptr);
+}
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
@@ -20,6 +163,11 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
 
+  if (self->window != nullptr) {
+    restore_window(self);
+    return;
+  }
+
   GtkWindow* existing =
       gtk_application_get_active_window(GTK_APPLICATION(application));
   if (existing != nullptr) {
@@ -29,9 +177,11 @@ static void my_application_activate(GApplication* application) {
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+  self->window = window;
   gtk_window_set_default_size(window, 1280, 720);
-
   gtk_window_set_title(window, "Neomodern");
+  g_signal_connect(window, "delete-event", G_CALLBACK(on_window_delete_event),
+                   self);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
@@ -52,6 +202,17 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  FlEngine* engine = fl_view_get_engine(view);
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->tray_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(engine),
+      "io.github.r0madeus.neomodern/desktop_tray", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->tray_channel, tray_method_call_cb, self, nullptr);
+  if (self->close_to_tray) {
+    ensure_tray_icon(self);
+  }
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -89,6 +250,8 @@ static void my_application_startup(GApplication* application) {
 
 // Implements GApplication::shutdown.
 static void my_application_shutdown(GApplication* application) {
+  MyApplication* self = MY_APPLICATION(application);
+  hide_tray_icon(self);
   G_APPLICATION_CLASS(my_application_parent_class)->shutdown(application);
 }
 
@@ -96,6 +259,9 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->tray_channel);
+  g_clear_object(&self->tray_icon);
+  self->window = nullptr;
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
@@ -108,7 +274,13 @@ static void my_application_class_init(MyApplicationClass* klass) {
   G_OBJECT_CLASS(klass)->dispose = my_application_dispose;
 }
 
-static void my_application_init(MyApplication* self) {}
+static void my_application_init(MyApplication* self) {
+  self->window = nullptr;
+  self->tray_channel = nullptr;
+  self->tray_icon = nullptr;
+  self->close_to_tray = TRUE;
+  self->force_quit = FALSE;
+}
 
 MyApplication* my_application_new() {
   // Set the program name to the application ID, which helps various systems

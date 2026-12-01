@@ -341,6 +341,7 @@ mod tests {
             ("sync/link/server.rs", "UdpSocket::bind(", 3),
             ("source_provider/subsonic.rs", "client_builder()", 1),
             ("source_provider/cli.rs", "Command::new(", 1),
+            ("stream_cache.rs", "client_builder()", 1),
         ];
         let mut seen = std::collections::HashMap::new();
         for f in &files {

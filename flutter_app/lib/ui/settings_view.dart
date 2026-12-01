@@ -15,6 +15,7 @@ import 'package:neomodern/ui/modules_settings_section.dart';
 import 'package:neomodern/ui/move_folder_dialog.dart';
 import 'package:neomodern/ui/playlist_import_dialog.dart';
 import 'package:neomodern/ui/quality_duplicates_view.dart';
+import 'package:neomodern/ui/stream_cache_view.dart';
 import 'package:neomodern/ui/sync_settings_section.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
@@ -458,6 +459,24 @@ class _SettingsViewState extends State<SettingsView> {
           ),
           const SizedBox(height: 20),
         ],
+        if (!isAndroid) ...[
+          _SettingsSection(
+            title: t('Background & System Tray'),
+            children: [
+              _SettingRow(
+                title: t('Keep running in system tray when closed'),
+                subtitle: t(
+                  'Closing the window hides NeoModern to the tray so music keeps playing in the background',
+                ),
+                trailing: Switch(
+                  value: ctrl.closeToTray,
+                  onChanged: ctrl.setCloseToTray,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+        ],
         ],
 
         // Library Folders Section
@@ -634,6 +653,25 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
                 icon: const Icon(AppIcons.albums, size: 16),
                 label: Text(t('Inspect')),
+              ),
+            ),
+            const Divider(height: 1, color: AppTheme.zinc800),
+            _SettingRow(
+              title: t('Offline stream cache'),
+              subtitle: t(
+                'Cache streamed tracks locally for offline listening or save them to your library',
+              ),
+              trailing: OutlinedButton.icon(
+                onPressed: () => showStreamCacheView(
+                  context: context,
+                  controller: ctrl,
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.zinc100,
+                  side: const BorderSide(color: AppTheme.zinc800),
+                ),
+                icon: const Icon(AppIcons.download, size: 16),
+                label: Text(t('Manage')),
               ),
             ),
             const Divider(height: 1, color: AppTheme.zinc800),

@@ -12,6 +12,7 @@ import 'package:neomodern/state/system_tools.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/backup_settings_section.dart';
+import 'package:neomodern/ui/downloads_view.dart';
 import 'package:neomodern/ui/genre_view.dart';
 import 'package:neomodern/ui/modules_settings_section.dart';
 import 'package:neomodern/ui/move_folder_dialog.dart';
@@ -1410,5 +1411,69 @@ void main() {
     await tester.pumpAndSettle();
     expect(ctrl.lyricsOffsetMs, 0);
     expect(find.text('0.0s'), findsOneWidget);
+  });
+
+  testWidgets(
+      'DownloadsView displays active progress, failed error details, and filters cleanly',
+      (tester) async {
+    final ctrl = PlayerController();
+    addTearDown(ctrl.dispose);
+
+    final jobs = [
+      UiDownloadJob(
+        id: BigInt.from(1),
+        kind: 'album',
+        title: 'Random Access Memories',
+        artist: 'Daft Punk',
+        state: 'downloading',
+        doneTracks: 3,
+        totalTracks: 13,
+        currentTrack: 'Giorgio by Moroder',
+      ),
+      UiDownloadJob(
+        id: BigInt.from(2),
+        kind: 'track',
+        title: 'Hypnotize',
+        artist: 'System Of A Down',
+        state: 'failed',
+        doneTracks: 0,
+        totalTracks: 1,
+        error: 'HTTP 403 Forbidden: stream URL expired',
+      ),
+      UiDownloadJob(
+        id: BigInt.from(3),
+        kind: 'track',
+        title: 'Bal Sultan',
+        artist: 'Barış Manço',
+        state: 'done',
+        doneTracks: 1,
+        totalTracks: 1,
+        outputDir: '/music/downloads',
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: DownloadsView(controller: ctrl, jobsOverride: jobs),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Downloads'), findsOneWidget);
+    expect(find.text('Random Access Memories'), findsOneWidget);
+    expect(find.text('Giorgio by Moroder'), findsOneWidget);
+    expect(find.text('Hypnotize'), findsOneWidget);
+    expect(find.text('HTTP 403 Forbidden: stream URL expired'), findsOneWidget);
+    expect(find.text('/music/downloads'), findsOneWidget);
+
+    // Filter to Failed only.
+    await tester.tap(find.text('Failed (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hypnotize'), findsOneWidget);
+    expect(find.text('Random Access Memories'), findsNothing);
+    expect(find.text('Bal Sultan'), findsNothing);
   });
 }

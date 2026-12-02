@@ -951,6 +951,27 @@ class AppStrings {
     'Recents': 'Son eklenenler',
     'Alphabetical': 'Alfabetik',
     'Songs, artists or albums': 'Şarkı, sanatçı veya albüm ara',
+    'Complete missing tags': 'Eksik etiketleri tamamla',
+    'Scan albums and tracks with missing covers, years, or artist/album tags via MusicBrainz':
+        'Kapak, yıl veya sanatçı/albüm etiketi eksik kayıtları MusicBrainz ile toplu tara',
+    'Scans albums missing covers or years and tracks missing artist/album tags via MusicBrainz. Only high-confidence matches (85%+) are shown for review.':
+        'Kapağı veya yılı eksik albümleri ve sanatçı/albüm etiketi eksik parçaları MusicBrainz ile tarar. Yalnızca yüksek güvenli (%85+) eşleşmeler onayına sunulur.',
+    'Metadata matching is disabled. Enable it in Modules and turn off Offline Mode.':
+        'Etiket eşleştirme kapalı. Modüller sekmesinden açıp Çevrimdışı Modu kapat.',
+    'All albums and tracks already have complete tags.':
+        'Tüm albüm ve parçalarda temel etiketler zaten dolu.',
+    'No high-confidence matches found for the scanned items.':
+        'Taranan kayıtlar için yüksek güvenli eşleşme bulunamadı.',
+    'Updated {n} items.': '{n} kayıt güncellendi.',
+    'Scanning library...': 'Kütüphane taranıyor...',
+    'Applying: {name}': 'Uygulanıyor: {name}',
+    '{n} matches ready': '{n} eşleşme hazır',
+    'Select all': 'Tümünü seç',
+    'Clear selection': 'Seçimi temizle',
+    'Download missing album covers': 'Eksik albüm kapaklarını indir',
+    'Start scan': 'Taramayı başlat',
+    'Scan again': 'Tekrar tara',
+    'Apply selected ({n})': 'Seçilenleri uygula ({n})',
   };
 }
 

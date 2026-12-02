@@ -233,7 +233,14 @@ pub(crate) fn parse_filename_fallback(stem: &str) -> (Option<String>, String) {
 }
 
 fn strip_leading_track_no(s: &str) -> &str {
-    let bytes = s.as_bytes();
+    parse_leading_track_no(s).2
+}
+
+/// Parses an optional leading disc/track prefix like `"01 - "`, `"03. "`,
+/// `"1-04. "` and returns `(disc_no, track_no, remaining_text)`.
+fn parse_leading_track_no(s: &str) -> (Option<i64>, Option<i64>, &str) {
+    let trimmed = s.trim();
+    let bytes = trimmed.as_bytes();
     let mut i = 0;
     let mut saw_digit = false;
     while i < bytes.len() && bytes[i].is_ascii_digit() {
@@ -242,8 +249,12 @@ fn strip_leading_track_no(s: &str) -> &str {
     }
     if !saw_digit || i > 3 {
         // Avoid stripping 4-digit years like "1979 - Smashing Pumpkins".
-        return s.trim();
+        return (None, None, trimmed);
     }
+    let first_num = trimmed[..i].parse::<i64>().ok();
+    let mut disc_no: Option<i64> = None;
+    let mut track_no: Option<i64> = first_num;
+
     // Optional disc-track separator like "1-04".
     if i < bytes.len() && bytes[i] == b'-' {
         let mut j = i + 1;
@@ -253,10 +264,12 @@ fn strip_leading_track_no(s: &str) -> &str {
             j += 1;
         }
         if saw_second && j - (i + 1) <= 3 {
+            disc_no = first_num;
+            track_no = trimmed[i + 1..j].parse::<i64>().ok();
             i = j;
         }
     }
-    let rest = &s[i..];
+    let rest = &trimmed[i..];
     let after_sep = rest
         .strip_prefix(" - ")
         .or_else(|| rest.strip_prefix(" – "))
@@ -265,8 +278,191 @@ fn strip_leading_track_no(s: &str) -> &str {
         .or_else(|| rest.strip_prefix(' '))
         .map(str::trim);
     match after_sep {
-        Some(tail) if !tail.is_empty() && tail.chars().any(|c| c.is_alphabetic()) => tail,
-        _ => s.trim(),
+        Some(tail) if !tail.is_empty() && tail.chars().any(|c| c.is_alphabetic()) => {
+            (disc_no, track_no, tail)
+        }
+        _ => (None, None, trimmed),
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct PathFallback {
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub title: String,
+    pub track_no: Option<i64>,
+    pub disc_no: Option<i64>,
+    pub year: Option<i64>,
+}
+
+fn is_generic_folder_name(name: &str) -> bool {
+    let trimmed = name.trim();
+    if trimmed.is_empty() || trimmed.starts_with('.') {
+        return true;
+    }
+    matches!(
+        trimmed.to_ascii_lowercase().as_str(),
+        "music"
+            | "müzik"
+            | "downloads"
+            | "download"
+            | "indirilenler"
+            | "audio"
+            | "songs"
+            | "tracks"
+            | "saved streams"
+            | "neomodern"
+            | "mp3"
+            | "flac"
+            | "opus"
+            | "m4a"
+            | "misc"
+            | "unknown"
+            | "unknown artist"
+            | "unknown album"
+            | "various"
+            | "inbox"
+            | "unsorted"
+            | "new folder"
+            | "tmp"
+            | "temp"
+    )
+}
+
+fn parse_disc_folder(name: &str) -> Option<i64> {
+    let lower = name.trim().to_ascii_lowercase();
+    for prefix in ["cd ", "cd", "disc ", "disc", "disk ", "disk"] {
+        if let Some(rest) = lower.strip_prefix(prefix) {
+            let digits = rest.trim();
+            if !digits.is_empty() && digits.len() <= 2 && digits.chars().all(|c| c.is_ascii_digit())
+            {
+                return digits.parse::<i64>().ok().filter(|&n| n > 0);
+            }
+        }
+    }
+    None
+}
+
+fn strip_trailing_year(folder: &str) -> (String, Option<i64>) {
+    let s = folder.trim();
+    for (open, close) in [('(', ')'), ('[', ']')] {
+        if let Some(without_close) = s.strip_suffix(close)
+            && let Some((head, tail)) = without_close.rsplit_once(open)
+        {
+            let y = tail.trim();
+            if y.len() == 4
+                && y.chars().all(|c| c.is_ascii_digit())
+                && let Ok(year) = y.parse::<i64>()
+                && (1900..=2100).contains(&year)
+            {
+                let clean = head.trim();
+                if !clean.is_empty() {
+                    return (clean.to_owned(), Some(year));
+                }
+            }
+        }
+    }
+    (s.to_owned(), None)
+}
+
+/// Infers missing metadata from both the filename stem and the parent folder
+/// hierarchy relative to `folder_root` (e.g. `Artist/Album (1997)/CD1/01 - Title.mp3`).
+/// Never overrides embedded tags.
+pub(crate) fn parse_path_fallback(path: &Path, folder_root: Option<&Path>) -> PathFallback {
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let normalized_stem = if !stem.contains(' ') && stem.contains('_') {
+        stem.replace('_', " ")
+    } else {
+        stem.clone()
+    };
+    let (mut disc_no, track_no, _) = parse_leading_track_no(&normalized_stem);
+    let (mut artist, title) = parse_filename_fallback(&stem);
+
+    // Collect parent directory names under `folder_root` (or up to 3 levels).
+    let mut parents: Vec<String> = Vec::new();
+    let mut cur = path.parent();
+    while let Some(dir) = cur {
+        if let Some(root) = folder_root
+            && dir == root
+        {
+            break;
+        }
+        if let Some(name) = dir.file_name().and_then(|s| s.to_str()) {
+            let trimmed = name.trim();
+            if !trimmed.is_empty() {
+                parents.push(trimmed.to_owned());
+            }
+        }
+        if parents.len() >= 3 {
+            break;
+        }
+        cur = dir.parent();
+    }
+
+    // Step past an optional "CD1" / "Disc 2" folder.
+    let mut idx = 0;
+    if let Some(first) = parents.first()
+        && let Some(d) = parse_disc_folder(first)
+    {
+        if disc_no.is_none() {
+            disc_no = Some(d);
+        }
+        idx = 1;
+    }
+
+    let mut album: Option<String> = None;
+    let mut year: Option<i64> = None;
+
+    if let Some(album_dir) = parents.get(idx)
+        && !is_generic_folder_name(album_dir)
+    {
+        let (clean_album, parsed_year) = strip_trailing_year(album_dir);
+        year = parsed_year;
+        let has_grandparent_artist = parents
+            .get(idx + 1)
+            .is_some_and(|g| !is_generic_folder_name(g));
+        if !has_grandparent_artist {
+            // Support "Artist - Album" single-level folders.
+            let mut split_found = false;
+            for sep in [" - ", " – ", " — "] {
+                if let Some((a, b)) = clean_album.split_once(sep) {
+                    let a = a.trim();
+                    let b = b.trim();
+                    if !a.is_empty() && !b.is_empty() && !is_generic_folder_name(a) {
+                        if artist.is_none() {
+                            artist = Some(a.to_owned());
+                        }
+                        album = Some(b.to_owned());
+                        split_found = true;
+                        break;
+                    }
+                }
+            }
+            if !split_found {
+                album = Some(clean_album);
+            }
+        } else {
+            album = Some(clean_album);
+        }
+    }
+
+    if artist.is_none()
+        && let Some(artist_dir) = parents.get(idx + 1)
+        && !is_generic_folder_name(artist_dir)
+    {
+        artist = Some(artist_dir.clone());
+    }
+
+    PathFallback {
+        artist,
+        album,
+        title,
+        track_no,
+        disc_no,
+        year,
     }
 }
 
@@ -366,10 +562,6 @@ impl Scanner<'_> {
     }
 
     fn parse(&mut self, path: &Path, path_str: String, mtime: i64, size: i64) -> Parsed {
-        let stem = path
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_default();
         let tags = match read_tags(path, true) {
             Ok(t) => t,
             Err(e) => {
@@ -377,21 +569,15 @@ impl Scanner<'_> {
                 Tags::default()
             }
         };
-        let (inferred_artist, inferred_title) = parse_filename_fallback(&stem);
-        let artist = tags
-            .artist
-            .clone()
-            .or_else(|| {
-                if tags.title.is_none() {
-                    inferred_artist
-                } else {
-                    None
-                }
-            })
-            .unwrap_or_default();
-        let title = tags.title.unwrap_or(inferred_title);
-        let album = tags.album.clone().unwrap_or_default();
+        let folder_root = (!self.folder.is_empty()).then(|| Path::new(self.folder.as_str()));
+        let fb = parse_path_fallback(path, folder_root);
+        let artist = tags.artist.clone().or(fb.artist).unwrap_or_default();
+        let title = tags.title.unwrap_or(fb.title);
+        let album = tags.album.clone().or(fb.album).unwrap_or_default();
         let album_artist = tags.album_artist.clone().unwrap_or_else(|| artist.clone());
+        let track_no = tags.track_no.or(fb.track_no);
+        let disc_no = tags.disc_no.or(fb.disc_no);
+        let year = tags.year.or(fb.year);
 
         // Keep at most one picture per album group and batch; the cover is
         // written in `flush` once the album year is known.
@@ -411,9 +597,9 @@ impl Scanner<'_> {
             artist,
             album,
             album_artist,
-            track_no: tags.track_no,
-            disc_no: tags.disc_no,
-            year: tags.year,
+            track_no,
+            disc_no,
+            year,
             genre: tags.genre,
             duration_ms: tags.duration_ms,
             quality: tags.quality,
@@ -775,5 +961,51 @@ mod filename_fallback_tests {
             parse_filename_fallback("Track - 01"),
             (None, "Track - 01".into())
         );
+    }
+
+    #[test]
+    fn parses_artist_album_year_disc_and_track_from_folder_hierarchy() {
+        use std::path::Path;
+        let root = Path::new("/library/Music");
+
+        let fb = super::parse_path_fallback(
+            Path::new("/library/Music/Radiohead/OK Computer (1997)/01 - Airbag.flac"),
+            Some(root),
+        );
+        assert_eq!(fb.artist.as_deref(), Some("Radiohead"));
+        assert_eq!(fb.album.as_deref(), Some("OK Computer"));
+        assert_eq!(fb.title, "Airbag");
+        assert_eq!(fb.track_no, Some(1));
+        assert_eq!(fb.disc_no, None);
+        assert_eq!(fb.year, Some(1997));
+
+        let multi_disc = super::parse_path_fallback(
+            Path::new("/library/Music/Pink Floyd/The Wall [1979]/CD2/04. Comfortably Numb.mp3"),
+            Some(root),
+        );
+        assert_eq!(multi_disc.artist.as_deref(), Some("Pink Floyd"));
+        assert_eq!(multi_disc.album.as_deref(), Some("The Wall"));
+        assert_eq!(multi_disc.title, "Comfortably Numb");
+        assert_eq!(multi_disc.disc_no, Some(2));
+        assert_eq!(multi_disc.track_no, Some(4));
+        assert_eq!(multi_disc.year, Some(1979));
+
+        let single_level = super::parse_path_fallback(
+            Path::new("/library/Music/Daft Punk - Discovery (2001)/03 Digital Love.mp3"),
+            Some(root),
+        );
+        assert_eq!(single_level.artist.as_deref(), Some("Daft Punk"));
+        assert_eq!(single_level.album.as_deref(), Some("Discovery"));
+        assert_eq!(single_level.title, "Digital Love");
+        assert_eq!(single_level.track_no, Some(3));
+        assert_eq!(single_level.year, Some(2001));
+
+        let generic = super::parse_path_fallback(
+            Path::new("/home/user/Downloads/Kaan Tangöze - Bekle Dedi Gitti.m4a"),
+            None,
+        );
+        assert_eq!(generic.artist.as_deref(), Some("Kaan Tangöze"));
+        assert_eq!(generic.album, None);
+        assert_eq!(generic.title, "Bekle Dedi Gitti");
     }
 }

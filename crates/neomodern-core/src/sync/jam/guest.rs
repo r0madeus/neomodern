@@ -4,7 +4,8 @@
 //! database (the guest key lives in memory until the guest leaves).
 
 use super::{
-    JamCmd, JamErrorCode, JamMsg, JamSearchPage, JamState, MAX_GUEST_NAME_CHARS, guest_name,
+    JamCmd, JamErrorCode, JamMsg, JamOnlineTrack, JamSearchPage, JamState, MAX_GUEST_NAME_CHARS,
+    MAX_UPLOAD_BYTES, guest_name, is_allowed_upload_ext,
 };
 use crate::sync::conn::AbortOnDrop;
 use crate::sync::link::{self, LinkError, LocalDevice, Session};
@@ -213,9 +214,115 @@ impl SyncService {
         }
     }
 
+    /// Searches online catalogs through the Jam host.
+    pub async fn jam_online_search(
+        &self,
+        query: &str,
+        limit: usize,
+    ) -> Result<Vec<JamOnlineTrack>, String> {
+        let cmd = JamCmd::JamOnlineSearch {
+            id: 0,
+            query: query.trim().to_owned(),
+            limit: limit.clamp(1, super::MAX_SEARCH_PAGE),
+        };
+        cmd.validate()?;
+        match self
+            .jam_request_with_timeout(cmd, Duration::from_secs(20))
+            .await?
+        {
+            JamMsg::JamOnlineResults { items, .. } => Ok(items),
+            JamMsg::JamDone { error: Some(f), .. } => Err(f.code.message().into()),
+            _ => Err("unexpected answer from the host".into()),
+        }
+    }
+
+    /// Requests the Jam host to resolve, cache, and enqueue an online track.
+    pub async fn jam_add_online(&self, track: JamOnlineTrack) -> Result<(), String> {
+        let cmd = JamCmd::JamAddOnline {
+            id: 0,
+            source_id: track.source_id,
+            external_id: track.external_id,
+            title: track.title,
+            artist: track.artist,
+            duration_ms: track.duration_ms,
+        };
+        cmd.validate()?;
+        match self
+            .jam_request_with_timeout(cmd, Duration::from_secs(35))
+            .await?
+        {
+            JamMsg::JamDone { error: None, .. } => Ok(()),
+            JamMsg::JamDone { error: Some(f), .. } => Err(f.code.message().into()),
+            _ => Err("unexpected answer from the host".into()),
+        }
+    }
+
+    /// Streams a local audio file from this device over the Noise-encrypted
+    /// Jam session into the host's temporary Jam queue.
+    pub async fn jam_upload_local_track(
+        &self,
+        path: &std::path::Path,
+        title: &str,
+        artist: &str,
+    ) -> Result<(), String> {
+        let meta = std::fs::metadata(path).map_err(|_| "local audio file not found".to_owned())?;
+        let total_bytes = meta.len();
+        if total_bytes == 0 {
+            return Err("audio file is empty".into());
+        }
+        if total_bytes > MAX_UPLOAD_BYTES {
+            return Err(JamErrorCode::UploadTooLarge.message().into());
+        }
+        let ext = path
+            .extension()
+            .and_then(|s| s.to_str())
+            .map(|s| s.to_ascii_lowercase())
+            .filter(|s| is_allowed_upload_ext(s))
+            .ok_or_else(|| "unsupported audio format for Jam upload".to_owned())?;
+        let upload_id = {
+            let mut b = [0u8; 8];
+            getrandom::fill(&mut b).map_err(|_| "no random numbers".to_owned())?;
+            format!(
+                "u{}",
+                b.iter().map(|x| format!("{x:02x}")).collect::<String>()
+            )
+        };
+        let path_owned = path.to_path_buf();
+        let bytes = crate::sync::service::run_blocking(move || std::fs::read(&path_owned))
+            .await?
+            .map_err(|e| format!("could not read local audio file: {e}"))?;
+        let chunk_size = super::listen_together::MAX_AUDIO_CHUNK_BYTES;
+        let mut offset = 0usize;
+        while offset < bytes.len() {
+            let end = (offset + chunk_size).min(bytes.len());
+            let data_b64 = super::listen_together::encode_b64(&bytes[offset..end]);
+            let cmd = JamCmd::JamUploadChunk {
+                id: 0,
+                upload_id: upload_id.clone(),
+                title: title.to_owned(),
+                artist: artist.to_owned(),
+                ext: ext.clone(),
+                total_bytes,
+                offset: offset as u64,
+                data_b64,
+            };
+            cmd.validate()?;
+            match self
+                .jam_request_with_timeout(cmd, Duration::from_secs(15))
+                .await?
+            {
+                JamMsg::JamDone { error: None, .. } => {}
+                JamMsg::JamDone { error: Some(f), .. } => return Err(f.code.message().into()),
+                _ => return Err("unexpected answer from the host".into()),
+            }
+            offset = end;
+        }
+        Ok(())
+    }
+
     fn check_guest(&self) -> Result<(), String> {
-        if self.sh.server_capable {
-            return Err("only a phone joins a Jam".into());
+        if self.sh.jam.running() {
+            return Err("end your hosted Jam before joining another".into());
         }
         if !self.sh.guest.state().enabled {
             return Err("turn on Jam in Settings first".into());
@@ -224,6 +331,14 @@ impl SyncService {
     }
 
     async fn jam_request(&self, cmd: JamCmd) -> Result<JamMsg, String> {
+        self.jam_request_with_timeout(cmd, REQUEST_TIMEOUT).await
+    }
+
+    async fn jam_request_with_timeout(
+        &self,
+        cmd: JamCmd,
+        timeout: Duration,
+    ) -> Result<JamMsg, String> {
         let ctl = self
             .sh
             .guest
@@ -236,7 +351,7 @@ impl SyncService {
         ctl.send(GuestCtl::Request { cmd, reply })
             .await
             .map_err(|_| "not connected to the Jam")?;
-        tokio::time::timeout(REQUEST_TIMEOUT, answer)
+        tokio::time::timeout(timeout, answer)
             .await
             .map_err(|_| "the host did not answer".to_owned())?
             .map_err(|_| "the connection to the Jam closed".to_owned())
@@ -735,7 +850,9 @@ async fn run_session(
                             }
                             *id
                         }
-                        JamMsg::JamResults { id, .. } | JamMsg::JamDone { id, .. } => Some(*id),
+                        JamMsg::JamResults { id, .. }
+                        | JamMsg::JamOnlineResults { id, .. }
+                        | JamMsg::JamDone { id, .. } => Some(*id),
                         JamMsg::JamEnded { .. } => None,
                     };
                     if let Some(reply) = id.and_then(|id| pending.remove(&id)) {

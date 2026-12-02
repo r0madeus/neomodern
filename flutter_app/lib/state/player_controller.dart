@@ -2307,6 +2307,43 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  Future<List<UiPartyOnlineTrack>?> searchPartyGuestOnline(
+    String query, {
+    int limit = 25,
+  }) async {
+    try {
+      return await partyGuestSearchOnline(query: query, limit: limit);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<String?> addPartyGuestOnlineTrack(UiPartyOnlineTrack track) async {
+    try {
+      await partyGuestAddOnline(track: track);
+      return null;
+    } catch (e) {
+      final err = e.toString();
+      _lastError = err;
+      notifyListeners();
+      return err;
+    }
+  }
+
+  Future<String?> uploadPartyGuestTrack(int trackId) async {
+    try {
+      await partyGuestUploadTrack(trackId: trackId);
+      return null;
+    } catch (e) {
+      final err = e.toString();
+      _lastError = err;
+      notifyListeners();
+      return err;
+    }
+  }
+
   Future<UiProblemReport?> buildProblemReport() async {
     try {
       final version = _updateInfo?.currentVersion ?? '0.17.1';

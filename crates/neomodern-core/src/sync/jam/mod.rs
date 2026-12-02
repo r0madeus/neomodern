@@ -15,8 +15,10 @@ pub mod listen_together;
 
 use serde::{Deserialize, Serialize};
 
-/// Largest message a guest may send (its commands are tiny).
-pub const MAX_GUEST_MESSAGE: usize = 4096;
+/// Largest message a guest may send (allows 32 KiB base64 audio upload chunks).
+pub const MAX_GUEST_MESSAGE: usize = 64 * 1024;
+/// Maximum audio file size a guest may upload to the Jam queue (25 MiB).
+pub const MAX_UPLOAD_BYTES: u64 = 25 * 1024 * 1024;
 /// Longest search query, in characters.
 pub const MAX_QUERY_CHARS: usize = 100;
 /// Most search results per page.
@@ -29,6 +31,24 @@ pub const MAX_GUEST_NAME_CHARS: usize = 40;
 const MAX_OFFSET: usize = 10_000_000;
 /// Longest title / artist / album / name the guest accepts, in bytes.
 const MAX_TEXT_BYTES: usize = 1024;
+
+/// Allowed audio file extensions for guest-uploaded local tracks.
+pub fn is_allowed_upload_ext(ext: &str) -> bool {
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "mp3" | "m4a" | "ogg" | "opus" | "flac" | "wav" | "aac" | "webm" | "wma"
+    )
+}
+
+/// Returns `true` when `upload_id` is a safe identifier (1..=64 ASCII
+/// alphanumeric, `-`, or `_` chars; prevents any path traversal).
+pub fn is_valid_upload_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
 
 /// Guest → host. Every command carries an `id`; the answer has the same one.
 // `deny_unknown_fields` on every variant: an extra field is refused.
@@ -56,6 +76,34 @@ pub enum JamCmd {
     /// Fetches an encrypted chunk of the host's currently playing audio file
     /// when Listen Together is enabled and the guest lacks a local copy.
     JamAudioChunk { id: u32, offset: u64, len: u32 },
+    /// Searches online catalogs through the host; answered with `jamOnlineResults`.
+    JamOnlineSearch {
+        id: u32,
+        query: String,
+        limit: usize,
+    },
+    /// Resolves & caches an online track on the host and appends it to the queue.
+    JamAddOnline {
+        id: u32,
+        source_id: String,
+        external_id: String,
+        title: String,
+        artist: String,
+        duration_ms: Option<u64>,
+    },
+    /// Uploads one encrypted audio chunk from a guest's local library to the host's
+    /// temporary Jam folder; when the last chunk completes, the host appends the
+    /// track to its queue and replies `jamDone`.
+    JamUploadChunk {
+        id: u32,
+        upload_id: String,
+        title: String,
+        artist: String,
+        ext: String,
+        total_bytes: u64,
+        offset: u64,
+        data_b64: String,
+    },
 }
 
 impl JamCmd {
@@ -95,6 +143,63 @@ impl JamCmd {
                     Ok(())
                 }
             }
+            Self::JamOnlineSearch { query, limit, .. } => {
+                if query.trim().is_empty()
+                    || query.chars().count() > MAX_QUERY_CHARS
+                    || query.chars().any(char::is_control)
+                {
+                    Err("bad online search query")
+                } else if *limit == 0 || *limit > MAX_SEARCH_PAGE {
+                    Err("search limit out of range")
+                } else {
+                    Ok(())
+                }
+            }
+            Self::JamAddOnline {
+                source_id,
+                external_id,
+                title,
+                artist,
+                ..
+            } => {
+                if source_id.trim().is_empty()
+                    || external_id.trim().is_empty()
+                    || !text_ok(source_id)
+                    || !text_ok(external_id)
+                    || !text_ok(title)
+                    || !text_ok(artist)
+                {
+                    Err("bad online track")
+                } else {
+                    Ok(())
+                }
+            }
+            Self::JamUploadChunk {
+                upload_id,
+                title,
+                artist,
+                ext,
+                total_bytes,
+                offset,
+                data_b64,
+                ..
+            } => {
+                if !is_valid_upload_id(upload_id) {
+                    Err("bad upload id")
+                } else if !text_ok(title) || !text_ok(artist) {
+                    Err("bad upload metadata")
+                } else if !is_allowed_upload_ext(ext) {
+                    Err("unsupported upload audio format")
+                } else if *total_bytes == 0 || *total_bytes > MAX_UPLOAD_BYTES {
+                    Err("upload size out of range")
+                } else if *offset > *total_bytes {
+                    Err("upload offset out of range")
+                } else if data_b64.len() > listen_together::MAX_AUDIO_CHUNK_BYTES * 2 {
+                    Err("upload chunk too large")
+                } else {
+                    Ok(())
+                }
+            }
         }
     }
 
@@ -104,7 +209,10 @@ impl JamCmd {
             | Self::JamSearch { id, .. }
             | Self::JamAdd { id, .. }
             | Self::JamPing { id, .. }
-            | Self::JamAudioChunk { id, .. } => id,
+            | Self::JamAudioChunk { id, .. }
+            | Self::JamOnlineSearch { id, .. }
+            | Self::JamAddOnline { id, .. }
+            | Self::JamUploadChunk { id, .. } => id,
         }
     }
 
@@ -126,6 +234,43 @@ impl JamCmd {
             Self::JamAdd { track_id, .. } => Self::JamAdd { id, track_id },
             Self::JamPing { client_time_ms, .. } => Self::JamPing { id, client_time_ms },
             Self::JamAudioChunk { offset, len, .. } => Self::JamAudioChunk { id, offset, len },
+            Self::JamOnlineSearch { query, limit, .. } => {
+                Self::JamOnlineSearch { id, query, limit }
+            }
+            Self::JamAddOnline {
+                source_id,
+                external_id,
+                title,
+                artist,
+                duration_ms,
+                ..
+            } => Self::JamAddOnline {
+                id,
+                source_id,
+                external_id,
+                title,
+                artist,
+                duration_ms,
+            },
+            Self::JamUploadChunk {
+                upload_id,
+                title,
+                artist,
+                ext,
+                total_bytes,
+                offset,
+                data_b64,
+                ..
+            } => Self::JamUploadChunk {
+                id,
+                upload_id,
+                title,
+                artist,
+                ext,
+                total_bytes,
+                offset,
+                data_b64,
+            },
         }
     }
 
@@ -151,6 +296,8 @@ pub enum JamMsg {
         total: u64,
         items: Vec<JamTrack>,
     },
+    /// Answer to `jamOnlineSearch`.
+    JamOnlineResults { id: u32, items: Vec<JamOnlineTrack> },
     /// The answer to `jamAdd` (and to a refused search): no error = done.
     JamDone { id: u32, error: Option<JamFailure> },
     /// The Jam ended (`removed` false) or the host removed this guest; the
@@ -181,6 +328,9 @@ impl JamMsg {
             Self::JamState { state, .. } => state.valid(),
             Self::JamResults { items, .. } => {
                 items.len() <= MAX_SEARCH_PAGE && items.iter().all(JamTrack::valid)
+            }
+            Self::JamOnlineResults { items, .. } => {
+                items.len() <= MAX_SEARCH_PAGE && items.iter().all(JamOnlineTrack::valid)
             }
             Self::JamAudioChunk {
                 track_key,
@@ -217,6 +367,12 @@ pub enum JamErrorCode {
     /// No such song in the host's library.
     NotFound,
     JamEnded,
+    /// Host has online search/streaming disabled or offline mode active.
+    OnlineUnavailable,
+    /// Uploaded audio file exceeds the 25 MiB limit.
+    UploadTooLarge,
+    /// Host failed to receive or enqueue the uploaded audio file.
+    UploadFailed,
 }
 
 impl JamErrorCode {
@@ -227,6 +383,9 @@ impl JamErrorCode {
             Self::QueueFull => "The queue is full, try later",
             Self::NotFound => "This song is not in the library any more",
             Self::JamEnded => "The Jam has ended",
+            Self::OnlineUnavailable => "Online search is not available on this host",
+            Self::UploadTooLarge => "This audio file is too large (max 25 MB)",
+            Self::UploadFailed => "Could not send this song to the host",
         }
     }
 }
@@ -294,6 +453,28 @@ pub struct JamTrack {
     pub artist: String,
     pub album: String,
     pub duration_ms: Option<u64>,
+}
+
+/// One online search result returned by the host for a Jam guest.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct JamOnlineTrack {
+    pub source_id: String,
+    pub external_id: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration_ms: Option<u64>,
+}
+
+impl JamOnlineTrack {
+    fn valid(&self) -> bool {
+        text_ok(&self.source_id)
+            && text_ok(&self.external_id)
+            && text_ok(&self.title)
+            && text_ok(&self.artist)
+            && text_ok(&self.album)
+    }
 }
 
 /// The answer of `jam_search`.

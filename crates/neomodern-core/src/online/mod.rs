@@ -774,6 +774,19 @@ impl OnlineService {
         if req.tracks.is_empty() {
             return Err(OnlineError::Message("no tracks to download".into()));
         }
+        // Deduplicate active jobs: if the same track/album is already queued
+        // or downloading, return the existing job instead of downloading twice.
+        {
+            let jobs = self.jobs.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(existing) = jobs.iter().find(|j| {
+                matches!(j.state, DownloadState::Queued | DownloadState::Downloading)
+                    && j.kind == req.kind
+                    && j.title.trim().eq_ignore_ascii_case(req.title.trim())
+                    && j.artist.trim().eq_ignore_ascii_case(req.artist.trim())
+            }) {
+                return Ok(existing.clone());
+            }
+        }
         let download_dir = self.resolve_download_dir(store, lib);
         let ytdlp_bin = self.resolve_ytdlp_bin(store);
         let ffmpeg_bin = self.resolve_ffmpeg_bin();
@@ -1683,6 +1696,12 @@ fn download_one_track_innertube(
     }
     std::fs::create_dir_all(&target_dir)?;
 
+    // Skip network download if a non-empty audio file for this track already
+    // exists in the target folder (any audio extension, case-insensitive).
+    if let Some(existing) = find_downloaded_file(&target_dir, &stem) {
+        return Ok(existing);
+    }
+
     let (stream_url, content_len, _dur) = rt.block_on(resolve_innertube_m4a(client, track))?;
     let tmp_path = target_dir.join(format!(".{stem}.m4a.neomodern-dl.tmp"));
     let final_path = target_dir.join(format!("{stem}.m4a"));
@@ -1795,6 +1814,12 @@ fn download_one_track(
     }
     std::fs::create_dir_all(&target_dir)?;
 
+    // Skip yt-dlp download if a non-empty audio file for this track already
+    // exists in the target folder (any audio extension, case-insensitive).
+    if let Some(existing) = find_downloaded_file(&target_dir, &stem) {
+        return Ok(existing);
+    }
+
     let out_tpl = target_dir.join(format!("{stem}.%(ext)s"));
     let out_tpl_str = display_path(&out_tpl);
     let query = pick_source(ytdlp_bin, track);
@@ -1891,16 +1916,18 @@ fn kill_tree(child: &mut std::process::Child) {
     let _ = child.wait();
 }
 
-/// The newest audio file in `dir` named `stem.<ext>`.
-#[cfg(not(target_os = "android"))]
+/// The newest non-empty audio file in `dir` named `stem.<ext>` (case-insensitive).
 fn find_downloaded_file(dir: &Path, stem: &str) -> Option<PathBuf> {
     std::fs::read_dir(dir)
         .ok()?
         .flatten()
         .map(|e| e.path())
         .filter(|p| {
-            crate::library::scan::is_audio_file(p)
-                && p.file_stem().is_some_and(|s| s.to_string_lossy() == stem)
+            p.is_file()
+                && crate::library::scan::is_audio_file(p)
+                && std::fs::metadata(p).is_ok_and(|m| m.len() > 0)
+                && p.file_stem()
+                    .is_some_and(|s| s.to_string_lossy().eq_ignore_ascii_case(stem))
         })
         .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
 }

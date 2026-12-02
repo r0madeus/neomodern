@@ -1226,10 +1226,9 @@ class _SectionCard extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.zinc100,
+                      style: AppTheme.displayStyle(
+                        fontSize: 19,
+                        color: AppTheme.editorialPaper,
                       ),
                     ),
                     if (subtitle != null)

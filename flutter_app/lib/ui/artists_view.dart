@@ -473,10 +473,9 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Text(
             t('About'),
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.zinc100,
+            style: AppTheme.displayStyle(
+              fontSize: 22,
+              color: AppTheme.editorialPaper,
             ),
           ),
         ),
@@ -883,10 +882,9 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Text(
                     t('Popular Tracks'),
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.zinc100,
+                    style: AppTheme.displayStyle(
+                      fontSize: 22,
+                      color: AppTheme.editorialPaper,
                     ),
                   ),
                 ),
@@ -934,10 +932,9 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Text(
                     t('Albums'),
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.zinc100,
+                    style: AppTheme.displayStyle(
+                      fontSize: 22,
+                      color: AppTheme.editorialPaper,
                     ),
                   ),
                 ),
@@ -966,10 +963,9 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Text(
                     t('Online Albums'),
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.zinc100,
+                    style: AppTheme.displayStyle(
+                      fontSize: 22,
+                      color: AppTheme.editorialPaper,
                     ),
                   ),
                 ),
@@ -1003,10 +999,9 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Text(
                     t('All Tracks'),
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.zinc100,
+                    style: AppTheme.displayStyle(
+                      fontSize: 22,
+                      color: AppTheme.editorialPaper,
                     ),
                   ),
                 ),
@@ -1040,10 +1035,9 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Text(
                     t('Online'),
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.zinc100,
+                    style: AppTheme.displayStyle(
+                      fontSize: 22,
+                      color: AppTheme.editorialPaper,
                     ),
                   ),
                 ),

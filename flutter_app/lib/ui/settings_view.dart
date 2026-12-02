@@ -1284,16 +1284,12 @@ class _SettingsViewState extends State<SettingsView> {
   Widget _buildNetworkAndPrivacySection(PlayerController ctrl) {
     final net = ctrl.netSettings;
     final offline = net?.offlineMode ?? ctrl.offlineMode;
-    final rawSaveMode = net?.lyricsSave ?? 'off';
-    final saveMode = const {'off', 'sidecar', 'embed'}.contains(rawSaveMode)
-        ? rawSaveMode
-        : 'off';
 
     return _SettingsSection(
       title: t('Network & Privacy'),
       subtitle: offline
           ? t('Offline mode active — all external requests blocked')
-          : t('Control individual network features and lyrics storage'),
+          : t('Master switch for all outbound network traffic'),
       children: [
         _SettingRow(
           title: t('Offline Mode'),
@@ -1304,66 +1300,12 @@ class _SettingsViewState extends State<SettingsView> {
             onChanged: ctrl.setOfflineMode,
           ),
         ),
-        const Divider(height: 20, color: AppTheme.zinc800),
-        _SettingRow(
-          title: t('Online Search & Downloads'),
-          subtitle: t('Allow searching and downloading tracks via yt-dlp'),
-          trailing: Switch(
-            value: net?.online ?? true,
-            onChanged: (v) => ctrl.setNetFeature('online', v),
-          ),
-        ),
-        const Divider(height: 20, color: AppTheme.zinc800),
-        _SettingRow(
-          title: t('Lyrics Lookups & Sharing'),
-          subtitle: t('Fetch synced lyrics online and share local .lrc files'),
-          trailing: Switch(
-            value: net?.lyrics ?? true,
-            onChanged: (v) => ctrl.setNetFeature('lyrics', v),
-          ),
-        ),
-        const Divider(height: 20, color: AppTheme.zinc800),
-        _SettingRow(
-          title: t('Metadata Matching'),
-          subtitle: t('Look up album and track tags from MusicBrainz'),
-          trailing: Switch(
-            value: net?.metadata ?? true,
-            onChanged: (v) => ctrl.setNetFeature('metadata', v),
-          ),
-        ),
-        const Divider(height: 20, color: AppTheme.zinc800),
-        _SettingRow(
-          title: t('Update Checks'),
-          subtitle: t('Allow checking for new NeoModern releases'),
-          trailing: Switch(
-            value: net?.updates ?? true,
-            onChanged: (v) => ctrl.setNetFeature('updates', v),
-          ),
-        ),
-        const Divider(height: 20, color: AppTheme.zinc800),
-        _SettingRow(
-          title: t('Auto-Save Fetched Lyrics'),
-          subtitle: t('Store online lyrics alongside audio files or in tags'),
-          stackOnNarrow: true,
-          trailing: SegmentedButton<String>(
-            showSelectedIcon: false,
-            segments: [
-              ButtonSegment(value: 'off', label: Text(t('Off'))),
-              ButtonSegment(value: 'sidecar', label: Text(t('Sidecar'))),
-              ButtonSegment(value: 'embed', label: Text(t('Embedded'))),
-            ],
-            selected: {saveMode},
-            onSelectionChanged: (sel) => ctrl.setLyricsSaveMode(sel.first),
-            style: _segmentedButtonStyle(),
-          ),
-        ),
-        const Divider(height: 20, color: AppTheme.zinc800),
-        _SettingRow(
-          title: t('NetEase Lyrics Provider'),
-          subtitle: t('Include NetEase Cloud Music as a fallback lyrics source'),
-          trailing: Switch(
-            value: net?.lyricsNetease ?? false,
-            onChanged: ctrl.setLyricsNetease,
+        const SizedBox(height: 10),
+        Text(
+          t('Individual network features (Lyrics, Metadata, External Sources, Updates) can be toggled in the Modules tab.'),
+          style: const TextStyle(
+            fontSize: 12,
+            color: AppTheme.zinc500,
           ),
         ),
       ],
@@ -1585,6 +1527,11 @@ class _SettingsViewState extends State<SettingsView> {
   }
 
   Widget _buildLyricsSection(PlayerController ctrl) {
+    final net = ctrl.netSettings;
+    final rawSaveMode = net?.lyricsSave ?? 'off';
+    final saveMode = const {'off', 'sidecar', 'embed'}.contains(rawSaveMode)
+        ? rawSaveMode
+        : 'off';
     final coverage = ctrl.lyricsCoverage;
     final shareStatus = ctrl.lyricsShareStatus;
     final currentTrack = ctrl.snapshot.current;
@@ -1592,7 +1539,7 @@ class _SettingsViewState extends State<SettingsView> {
 
     return _SettingsSection(
       title: t('Lyrics'),
-      subtitle: t('Library lyrics coverage, offline export, and LRCLIB sharing'),
+      subtitle: t('Auto-save, library coverage, offline export, and LRCLIB sharing'),
       trailing: IconButton(
         tooltip: t('Refresh'),
         visualDensity: VisualDensity.compact,
@@ -1607,6 +1554,23 @@ class _SettingsViewState extends State<SettingsView> {
         },
       ),
       children: [
+        _SettingRow(
+          title: t('Auto-Save Fetched Lyrics'),
+          subtitle: t('Store online lyrics alongside audio files or in tags'),
+          stackOnNarrow: true,
+          trailing: SegmentedButton<String>(
+            showSelectedIcon: false,
+            segments: [
+              ButtonSegment(value: 'off', label: Text(t('Off'))),
+              ButtonSegment(value: 'sidecar', label: Text(t('Sidecar'))),
+              ButtonSegment(value: 'embed', label: Text(t('Embedded'))),
+            ],
+            selected: {saveMode},
+            onSelectionChanged: (sel) => ctrl.setLyricsSaveMode(sel.first),
+            style: _segmentedButtonStyle(),
+          ),
+        ),
+        const Divider(height: 20, color: AppTheme.zinc800),
         if (coverage == null)
           Text(
             t('Loading lyrics coverage...'),
@@ -2074,7 +2038,7 @@ class _SettingsSection extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.zinc900,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppTheme.zinc800),
+        border: Border.all(color: AppTheme.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2086,10 +2050,9 @@ class _SettingsSection extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.zinc100,
+                    style: AppTheme.displayStyle(
+                      fontSize: 19,
+                      color: AppTheme.editorialPaper,
                     ),
                   ),
                   if (subtitle != null)

@@ -137,10 +137,9 @@ class _HomeViewState extends State<HomeView> {
               const SizedBox(height: 16),
               Text(
                 t('Welcome to NeoModern'),
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.zinc100,
+                style: AppTheme.displayStyle(
+                  fontSize: 24,
+                  color: AppTheme.editorialPaper,
                 ),
               ),
               const SizedBox(height: 6),

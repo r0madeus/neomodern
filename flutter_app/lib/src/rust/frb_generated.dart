@@ -300,6 +300,8 @@ abstract class RustLibApi extends BaseApi {
   Future<UiPlayerSnapshot> crateApiNeomodernLibraryPlayAll({
     required int startIndex,
     String? search,
+    String? sortBy,
+    String? sortDir,
   });
 
   Future<UiPlayerSnapshot> crateApiNeomodernLibraryPlayArtist({
@@ -368,6 +370,8 @@ abstract class RustLibApi extends BaseApi {
     required int offset,
     required int limit,
     String? search,
+    String? sortBy,
+    String? sortDir,
   });
 
   Future<UiTrashedTrackRow?> crateApiNeomodernLibraryTrashTrack({
@@ -2928,6 +2932,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<UiPlayerSnapshot> crateApiNeomodernLibraryPlayAll({
     required int startIndex,
     String? search,
+    String? sortBy,
+    String? sortDir,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -2935,6 +2941,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_32(startIndex, serializer);
           sse_encode_opt_String(search, serializer);
+          sse_encode_opt_String(sortBy, serializer);
+          sse_encode_opt_String(sortDir, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -2947,7 +2955,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiNeomodernLibraryPlayAllConstMeta,
-        argValues: [startIndex, search],
+        argValues: [startIndex, search, sortBy, sortDir],
         apiImpl: this,
       ),
     );
@@ -2956,7 +2964,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiNeomodernLibraryPlayAllConstMeta =>
       const TaskConstMeta(
         debugName: "library_play_all",
-        argNames: ["startIndex", "search"],
+        argNames: ["startIndex", "search", "sortBy", "sortDir"],
       );
 
   @override
@@ -3457,6 +3465,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required int offset,
     required int limit,
     String? search,
+    String? sortBy,
+    String? sortDir,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -3465,6 +3475,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_u_32(offset, serializer);
           sse_encode_u_32(limit, serializer);
           sse_encode_opt_String(search, serializer);
+          sse_encode_opt_String(sortBy, serializer);
+          sse_encode_opt_String(sortDir, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -3477,7 +3489,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiNeomodernLibraryTracksPageConstMeta,
-        argValues: [offset, limit, search],
+        argValues: [offset, limit, search, sortBy, sortDir],
         apiImpl: this,
       ),
     );
@@ -3486,7 +3498,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiNeomodernLibraryTracksPageConstMeta =>
       const TaskConstMeta(
         debugName: "library_tracks_page",
-        argNames: ["offset", "limit", "search"],
+        argNames: ["offset", "limit", "search", "sortBy", "sortDir"],
       );
 
   @override

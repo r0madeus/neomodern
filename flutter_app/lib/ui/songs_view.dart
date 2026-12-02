@@ -155,6 +155,31 @@ class _SongsViewState extends State<SongsView> {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: ctrl.trackCount > 0
+                        ? () => unawaited(ctrl.setTrackSort('added'))
+                        : null,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: ctrl.trackSortBy == 'added'
+                          ? AppTheme.accent400
+                          : AppTheme.zinc300,
+                      side: BorderSide(
+                        color: ctrl.trackSortBy == 'added'
+                            ? AppTheme.accent500.withValues(alpha: 0.55)
+                            : AppTheme.zinc800,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                    ),
+                    icon: const Icon(AppIcons.sort, size: 15),
+                    label: Text(
+                      t('Recently added'),
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
+                  ),
                   const Spacer(),
                   SizedBox(
                     width: 280,
@@ -203,33 +228,43 @@ class _SongsViewState extends State<SongsView> {
                   ),
                   Expanded(
                     flex: 4,
-                    child: Text(t('Title'),
-                        style: const TextStyle(
-                            fontSize: 11.5, color: AppTheme.zinc500)),
+                    child: _SortableColumnHeader(
+                      label: t('Title'),
+                      active: ctrl.trackSortBy == 'title',
+                      ascending: ctrl.trackSortDir == 'asc',
+                      onTap: () => unawaited(ctrl.setTrackSort('title')),
+                    ),
                   ),
                   Expanded(
                     flex: 3,
-                    child: Text(t('Artist'),
-                        style: const TextStyle(
-                            fontSize: 11.5, color: AppTheme.zinc500)),
+                    child: _SortableColumnHeader(
+                      label: t('Artist'),
+                      active: ctrl.trackSortBy == 'artist',
+                      ascending: ctrl.trackSortDir == 'asc',
+                      onTap: () => unawaited(ctrl.setTrackSort('artist')),
+                    ),
                   ),
                   Expanded(
                     flex: 3,
-                    child: Text(t('Album'),
-                        style: const TextStyle(
-                            fontSize: 11.5, color: AppTheme.zinc500)),
+                    child: _SortableColumnHeader(
+                      label: t('Album'),
+                      active: ctrl.trackSortBy == 'album',
+                      ascending: ctrl.trackSortDir == 'asc',
+                      onTap: () => unawaited(ctrl.setTrackSort('album')),
+                    ),
                   ),
                   const SizedBox(width: 36),
                   SizedBox(
-                    width: 52,
-                    child: Text(
-                      t('Time'),
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(
-                          fontSize: 11.5, color: AppTheme.zinc500),
+                    width: 58,
+                    child: _SortableColumnHeader(
+                      label: t('Time'),
+                      alignRight: true,
+                      active: ctrl.trackSortBy == 'duration',
+                      ascending: ctrl.trackSortDir == 'asc',
+                      onTap: () => unawaited(ctrl.setTrackSort('duration')),
                     ),
                   ),
-                  const SizedBox(width: 30),
+                  const SizedBox(width: 24),
                 ],
               ),
             ),
@@ -326,6 +361,57 @@ class _SongsViewState extends State<SongsView> {
           }),
         ),
       ],
+    );
+  }
+}
+
+class _SortableColumnHeader extends StatelessWidget {
+  const _SortableColumnHeader({
+    required this.label,
+    required this.active,
+    required this.ascending,
+    required this.onTap,
+    this.alignRight = false,
+  });
+
+  final String label;
+  final bool active;
+  final bool ascending;
+  final VoidCallback onTap;
+  final bool alignRight;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = active ? AppTheme.accent400 : AppTheme.zinc500;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Row(
+          mainAxisAlignment:
+              alignRight ? MainAxisAlignment.end : MainAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                color: color,
+              ),
+            ),
+            if (active) ...[
+              const SizedBox(width: 3),
+              Icon(
+                ascending ? AppIcons.chevronUp : AppIcons.chevronDown,
+                size: 13,
+                color: color,
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

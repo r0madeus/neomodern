@@ -198,6 +198,8 @@ class PlayerController extends ChangeNotifier {
 
   bool _autoProcessDownloads = true;
   bool get autoProcessDownloads => _autoProcessDownloads;
+  String _acoustidApiKey = '';
+  String get acoustidApiKey => _acoustidApiKey;
 
   /// Monotonically incremented whenever tracks, albums, artists, folders,
   /// covers, tags, or playlists change so open detail pages refresh immediately.
@@ -2761,6 +2763,7 @@ class PlayerController extends ChangeNotifier {
   Future<void> _loadAutoProcessDownloads() async {
     try {
       _autoProcessDownloads = await appGetAutoProcessDownloads();
+      _acoustidApiKey = await appGetAcoustidApiKey();
       notifyListeners();
     } catch (_) {}
   }
@@ -2771,6 +2774,20 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
     try {
       await appSetAutoProcessDownloads(enabled: enabled);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> setAcoustidApiKey(String key) async {
+    final trimmed = key.trim();
+    if (_acoustidApiKey == trimmed) return;
+    _acoustidApiKey = trimmed;
+    notifyListeners();
+    try {
+      _acoustidApiKey = await appSetAcoustidApiKey(key: trimmed);
+      notifyListeners();
     } catch (e) {
       _lastError = e.toString();
       notifyListeners();
@@ -2926,6 +2943,13 @@ class PlayerController extends ChangeNotifier {
   ) {
     if (!_initialized) return Future.value(const []);
     return metadataMatchTrack(trackId: trackId);
+  }
+
+  Future<List<UiTrackMatchCandidate>> identifyTrackByAudio(
+    PlatformInt64 trackId,
+  ) {
+    if (!_initialized) return Future.value(const []);
+    return metadataIdentifyTrackByAudio(trackId: trackId);
   }
 
   Future<int> applyTrackMetadata(

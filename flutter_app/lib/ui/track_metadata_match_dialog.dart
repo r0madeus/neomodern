@@ -38,6 +38,7 @@ class TrackMetadataMatchDialog extends StatefulWidget {
 
 class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
   bool _loading = true;
+  bool _identifyingByAudio = false;
   bool _applying = false;
   String? _error;
   List<UiTrackMatchCandidate> _candidates = const [];
@@ -52,6 +53,7 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
   Future<void> _load() async {
     setState(() {
       _loading = true;
+      _identifyingByAudio = false;
       _error = null;
     });
     try {
@@ -67,6 +69,32 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
       if (!mounted) return;
       setState(() {
         _loading = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  Future<void> _identifyByAudio() async {
+    setState(() {
+      _loading = true;
+      _identifyingByAudio = true;
+      _error = null;
+    });
+    try {
+      final candidates =
+          await widget.controller.identifyTrackByAudio(widget.track.id);
+      if (!mounted) return;
+      setState(() {
+        _candidates = candidates;
+        _selectedIndex = 0;
+        _loading = false;
+        _identifyingByAudio = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _identifyingByAudio = false;
         _error = e.toString();
       });
     }
@@ -159,6 +187,24 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
                       ],
                     ),
                   ),
+                  OutlinedButton.icon(
+                    onPressed:
+                        _loading || _applying ? null : _identifyByAudio,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.zinc100,
+                      side: const BorderSide(color: AppTheme.zinc700),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                    ),
+                    icon: const Icon(Icons.graphic_eq_rounded, size: 16),
+                    label: Text(
+                      t('Identify by audio'),
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
                   IconButton(
                     visualDensity: VisualDensity.compact,
                     icon: const Icon(AppIcons.close, size: 18),
@@ -208,7 +254,9 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
                             const CircularProgressIndicator(),
                             const SizedBox(height: 12),
                             Text(
-                              t('Searching MusicBrainz...'),
+                              _identifyingByAudio
+                                  ? t('Fingerprinting audio & querying AcoustID...')
+                                  : t('Searching MusicBrainz...'),
                               style: const TextStyle(
                                 color: AppTheme.zinc400,
                                 fontSize: 13,
@@ -219,12 +267,34 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
                       )
                     : _candidates.isEmpty
                         ? Center(
-                            child: Text(
-                              t('No matching tracks found on MusicBrainz.'),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: AppTheme.zinc400,
-                              ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  t('No matching tracks found on MusicBrainz.'),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: AppTheme.zinc400,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: _loading || _applying
+                                      ? null
+                                      : _identifyByAudio,
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: AppTheme.zinc100,
+                                    side: const BorderSide(
+                                      color: AppTheme.zinc700,
+                                    ),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.graphic_eq_rounded,
+                                    size: 16,
+                                  ),
+                                  label: Text(t('Identify by audio')),
+                                ),
+                              ],
                             ),
                           )
                         : LayoutBuilder(

@@ -57,7 +57,9 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
 
   bool _loading = true;
   bool _saving = false;
+  bool _identifying = false;
   String? _error;
+  String? _identifyInfo;
 
   @override
   void initState() {
@@ -173,6 +175,44 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
     }
   }
 
+  Future<void> _identifyByAudio() async {
+    setState(() {
+      _identifying = true;
+      _error = null;
+      _identifyInfo = null;
+    });
+    try {
+      final candidates =
+          await widget.controller.identifyTrackByAudio(widget.track.id);
+      if (!mounted) return;
+      if (candidates.isEmpty) {
+        setState(() {
+          _identifying = false;
+          _error = t('No audio fingerprint match found on AcoustID.');
+        });
+        return;
+      }
+      final best = candidates.first;
+      if (best.title.isNotEmpty) _titleCtrl.text = best.title;
+      if (best.artist.isNotEmpty) _artistCtrl.text = best.artist;
+      if (best.album.isNotEmpty) _albumCtrl.text = best.album;
+      if (best.year != null) _yearCtrl.text = best.year.toString();
+      setState(() {
+        _identifying = false;
+        _identifyInfo = t(
+          'Matched via audio ({pct}%) — review and click Save.',
+          {'pct': best.score},
+        );
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _identifying = false;
+        _error = e.toString();
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Dialog(
@@ -245,6 +285,29 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
                   ),
                 ),
               ],
+              if (_identifyInfo != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accent500.withAlpha(28),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: AppTheme.accent500.withAlpha(90),
+                    ),
+                  ),
+                  child: Text(
+                    _identifyInfo!,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppTheme.accent400,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               if (_loading)
                 const Padding(
@@ -259,25 +322,25 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
                         _TagField(
                           controller: _titleCtrl,
                           label: t('Track Title'),
-                          enabled: !_saving,
+                          enabled: !_saving && !_identifying,
                         ),
                         const SizedBox(height: 10),
                         _TagField(
                           controller: _artistCtrl,
                           label: t('Artist'),
-                          enabled: !_saving,
+                          enabled: !_saving && !_identifying,
                         ),
                         const SizedBox(height: 10),
                         _TagField(
                           controller: _albumCtrl,
                           label: t('Album'),
-                          enabled: !_saving,
+                          enabled: !_saving && !_identifying,
                         ),
                         const SizedBox(height: 10),
                         _TagField(
                           controller: _albumArtistCtrl,
                           label: t('Album Artist'),
-                          enabled: !_saving,
+                          enabled: !_saving && !_identifying,
                         ),
                         const SizedBox(height: 10),
                         Row(
@@ -286,7 +349,7 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
                               child: _TagField(
                                 controller: _trackNoCtrl,
                                 label: t('Track #'),
-                                enabled: !_saving,
+                                enabled: !_saving && !_identifying,
                                 keyboardType: TextInputType.number,
                               ),
                             ),
@@ -295,7 +358,7 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
                               child: _TagField(
                                 controller: _discNoCtrl,
                                 label: t('Disc #'),
-                                enabled: !_saving,
+                                enabled: !_saving && !_identifying,
                                 keyboardType: TextInputType.number,
                               ),
                             ),
@@ -304,7 +367,7 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
                               child: _TagField(
                                 controller: _yearCtrl,
                                 label: t('Year'),
-                                enabled: !_saving,
+                                enabled: !_saving && !_identifying,
                                 keyboardType: TextInputType.number,
                               ),
                             ),
@@ -314,38 +377,73 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
                         _TagField(
                           controller: _genreCtrl,
                           label: t('Genre'),
-                          enabled: !_saving,
+                          enabled: !_saving && !_identifying,
                         ),
                       ],
                     ),
                   ),
                 ),
               const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  TextButton(
-                    onPressed:
-                        _saving ? null : () => Navigator.of(context).pop(),
-                    child: Text(t('Cancel')),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: _loading || _saving ? null : _save,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.accent500,
-                      foregroundColor: AppTheme.zinc950,
+                  OutlinedButton.icon(
+                    onPressed: _loading || _saving || _identifying
+                        ? null
+                        : _identifyByAudio,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.zinc100,
+                      side: const BorderSide(color: AppTheme.zinc700),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
                     ),
-                    child: _saving
+                    icon: _identifying
                         ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppTheme.zinc950,
-                            ),
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : Text(t('Save')),
+                        : const Icon(Icons.graphic_eq_rounded, size: 16),
+                    label: Text(
+                      t('Identify by audio'),
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextButton(
+                        onPressed: _saving || _identifying
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        child: Text(t('Cancel')),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: _loading || _saving || _identifying
+                            ? null
+                            : _save,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.accent500,
+                          foregroundColor: AppTheme.zinc950,
+                        ),
+                        child: _saving
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppTheme.zinc950,
+                                ),
+                              )
+                            : Text(t('Save')),
+                      ),
+                    ],
                   ),
                 ],
               ),

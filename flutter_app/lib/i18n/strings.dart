@@ -1262,6 +1262,24 @@ class AppStrings {
     'Send to host queue': 'Host sırasına gönder',
     'Recent searches': 'Son aramalar',
     'Remove from history': 'Geçmişten kaldır',
+    'Identify by audio': 'Sesten tanı',
+    'Fingerprinting audio & querying AcoustID...':
+        'Ses parmak izi çıkarılıyor ve AcoustID sorgulanıyor...',
+    'Audio fingerprinting (AcoustID)': 'Ses parmak izi (AcoustID)',
+    'Configured — identify untagged tracks by sound':
+        'Yapılandırıldı — etiketsiz parçaları sesten tanı',
+    'Add a free AcoustID API key to identify untagged tracks by audio':
+        'Etiketsiz parçaları sesten tanımak için ücretsiz AcoustID API anahtarı ekle',
+    'Change key': 'Anahtarı değiştir',
+    'Configure': 'Ayarla',
+    'AcoustID API Key': 'AcoustID API Anahtarı',
+    'Get a free application API key at acoustid.org/new-application and paste it here.':
+        'acoustid.org/new-application adresinden ücretsiz bir uygulama API anahtarı alıp buraya yapıştır.',
+    'API key': 'API anahtarı',
+    'Matched via audio ({pct}%) — review and click Save.':
+        'Sesten tanındı (%{pct}) — kontrol edip Kaydet\'e bas.',
+    'No audio fingerprint match found on AcoustID.':
+        'AcoustID üzerinde ses parmak izi eşleşmesi bulunamadı.',
   };
 }
 

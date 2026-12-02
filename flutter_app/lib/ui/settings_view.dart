@@ -194,6 +194,71 @@ class _SettingsViewState extends State<SettingsView> {
     }
   }
 
+  Future<void> _showAcoustidKeyDialog(
+    BuildContext context,
+    PlayerController ctrl,
+  ) async {
+    final textCtrl = TextEditingController(text: ctrl.acoustidApiKey);
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.zinc900,
+        title: Text(
+          t('AcoustID API Key'),
+          style: const TextStyle(color: AppTheme.zinc100, fontSize: 16),
+        ),
+        content: SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t(
+                  'Get a free application API key at acoustid.org/new-application and paste it here.',
+                ),
+                style: const TextStyle(fontSize: 12.5, color: AppTheme.zinc400),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: textCtrl,
+                autofocus: true,
+                style: const TextStyle(fontSize: 13.5),
+                decoration: InputDecoration(
+                  labelText: t('API key'),
+                  hintText: 'e.g. aBcDeFg123',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          if (ctrl.acoustidApiKey.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(''),
+              child: Text(t('Clear')),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(t('Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(textCtrl.text.trim()),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.accent500,
+              foregroundColor: AppTheme.zinc950,
+            ),
+            child: Text(t('Save')),
+          ),
+        ],
+      ),
+    );
+    textCtrl.dispose();
+    if (saved != null) {
+      await ctrl.setAcoustidApiKey(saved);
+    }
+  }
+
   Future<void> _pickDownloadDir() async {
     final uri = await FilePicker.pickDirectory(
       dialogTitle: t('Select download folder'),
@@ -661,6 +726,28 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
                 icon: const Icon(AppIcons.tag, size: 16),
                 label: Text(t('Start scan')),
+              ),
+            ),
+            const Divider(height: 22, color: AppTheme.zinc800),
+            _SettingRow(
+              title: t('Audio fingerprinting (AcoustID)'),
+              subtitle: ctrl.acoustidApiKey.isNotEmpty
+                  ? t('Configured — identify untagged tracks by sound')
+                  : t(
+                      'Add a free AcoustID API key to identify untagged tracks by audio',
+                    ),
+              trailing: OutlinedButton.icon(
+                onPressed: () => _showAcoustidKeyDialog(context, ctrl),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.zinc100,
+                  side: const BorderSide(color: AppTheme.zinc800),
+                ),
+                icon: const Icon(Icons.graphic_eq_rounded, size: 16),
+                label: Text(
+                  ctrl.acoustidApiKey.isNotEmpty
+                      ? t('Change key')
+                      : t('Configure'),
+                ),
               ),
             ),
             const Divider(height: 22, color: AppTheme.zinc800),

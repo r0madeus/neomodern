@@ -12,6 +12,7 @@
 //!
 //! Nothing is written to a file before `apply` is called with a proposal.
 
+pub mod acoustid;
 pub mod musicbrainz;
 pub mod scoring;
 
@@ -426,6 +427,7 @@ fn load_tagged(rows: &[crate::library::TrackRow]) -> Result<Vec<LocalTagged>> {
 
 pub struct MetadataService {
     mb: MbClient,
+    acoustid: acoustid::AcoustIdClient,
     /// Serialises apply and undo: a batch id is `MAX(batch_id) + 1`, so two
     /// writes at once would otherwise share one and undo together.
     writes: Arc<Mutex<()>>,
@@ -438,10 +440,12 @@ impl MetadataService {
     }
 
     pub fn with_config(cfg: MbConfig) -> Result<Self> {
+        let net = Arc::new(NetPolicy::default());
         Ok(Self {
             mb: MbClient::new(cfg)?,
+            acoustid: acoustid::AcoustIdClient::new(Arc::clone(&net))?,
             writes: Arc::new(Mutex::new(())),
-            net: Arc::new(NetPolicy::default()),
+            net,
         })
     }
 
@@ -449,6 +453,9 @@ impl MetadataService {
     /// off (or offline mode on) nothing is requested.
     pub fn with_net_policy(mut self, policy: Arc<NetPolicy>) -> Self {
         self.mb = self.mb.with_policy(Arc::clone(&policy));
+        if let Ok(client) = acoustid::AcoustIdClient::new(Arc::clone(&policy)) {
+            self.acoustid = client;
+        }
         self.net = policy;
         self
     }
@@ -644,6 +651,73 @@ impl MetadataService {
                 release,
                 &rg,
                 score,
+                cover_preview,
+            ));
+        }
+        Ok(out)
+    }
+
+    /// Identifies a single local track from its audio content using Chromaprint
+    /// fingerprinting and the AcoustID lookup API. Works even when the file has
+    /// completely missing or garbled title/artist tags.
+    pub async fn identify_track_by_audio(
+        &self,
+        lib: &Arc<Library>,
+        track_id: i64,
+        api_key: &str,
+    ) -> Result<Vec<TrackCandidate>> {
+        self.require_net()?;
+        let effective_key = if !api_key.trim().is_empty() {
+            api_key.trim().to_owned()
+        } else {
+            std::env::var("NEOMODERN_ACOUSTID_KEY").unwrap_or_default()
+        };
+        if effective_key.trim().is_empty() {
+            return Err(MetadataError::Invalid(
+                "AcoustID API key is not configured. Add a free key in Settings → Library & Metadata."
+                    .into(),
+            ));
+        }
+
+        let local = {
+            let lib = Arc::clone(lib);
+            blocking(move || -> Result<LocalTagged> {
+                let row = lib
+                    .track_by_id(track_id)?
+                    .ok_or_else(|| MetadataError::Invalid(format!("track {track_id} not found")))?;
+                load_tagged(std::slice::from_ref(&row))?
+                    .into_iter()
+                    .next()
+                    .ok_or_else(|| MetadataError::Invalid("the file cannot be read".into()))
+            })
+            .await??
+        };
+
+        let path = std::path::PathBuf::from(&local.track.path);
+        let fp = blocking(move || acoustid::fingerprint_file(&path)).await??;
+        let matches = self.acoustid.lookup(&effective_key, &fp).await?;
+
+        let mut out = Vec::new();
+        for (i, matched) in matches.into_iter().take(MAX_TRACK_CANDIDATES).enumerate() {
+            let Some(release) = scoring::pick_release(&matched.recording.releases) else {
+                continue;
+            };
+            let rg = release
+                .release_group
+                .as_ref()
+                .map(|g| g.id.clone())
+                .unwrap_or_default();
+            let cover_preview = if i < MAX_PREVIEWS {
+                self.preview(lib, &rg).await
+            } else {
+                None
+            };
+            out.push(build_track_candidate(
+                &local,
+                &matched.recording,
+                release,
+                &rg,
+                matched.score,
                 cover_preview,
             ));
         }

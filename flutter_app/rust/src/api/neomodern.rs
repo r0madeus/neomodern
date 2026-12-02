@@ -5158,22 +5158,41 @@ fn spawn_post_download_pipeline(
                             .and_then(|a| a.cover)
                             .is_none();
 
-                        if (album_missing || year_missing || track_no_missing || cover_missing)
-                            && let Ok(candidates) = metadata.match_track(&lib, row.id).await
-                            && let Some(best) = candidates
-                                .into_iter()
-                                .find(|c| c.score >= AUTO_APPLY_MIN_SCORE)
-                        {
-                            let mut proposal = best.proposal;
-                            proposal.cover = cover_missing;
-                            if let Ok(outcome) =
-                                metadata.apply(&lib, proposal, player.current_path()).await
-                                && (outcome.updated > 0 || outcome.cover.is_some())
-                            {
-                                refresh_player_meta(&lib, &player, &outcome.updated_paths);
-                                any_updated = true;
-                                if let Ok(Some(refreshed)) = lib.track_row_by_path(&path_str) {
-                                    row = refreshed;
+                        if album_missing || year_missing || track_no_missing || cover_missing {
+                            let mut best =
+                                metadata
+                                    .match_track(&lib, row.id)
+                                    .await
+                                    .ok()
+                                    .and_then(|cands| {
+                                        cands.into_iter().find(|c| c.score >= AUTO_APPLY_MIN_SCORE)
+                                    });
+                            if best.is_none() {
+                                let acoustid_key = session.acoustid_api_key();
+                                if !acoustid_key.is_empty() {
+                                    best = metadata
+                                        .identify_track_by_audio(&lib, row.id, &acoustid_key)
+                                        .await
+                                        .ok()
+                                        .and_then(|cands| {
+                                            cands
+                                                .into_iter()
+                                                .find(|c| c.score >= AUTO_APPLY_MIN_SCORE)
+                                        });
+                                }
+                            }
+                            if let Some(best) = best {
+                                let mut proposal = best.proposal;
+                                proposal.cover = cover_missing;
+                                if let Ok(outcome) =
+                                    metadata.apply(&lib, proposal, player.current_path()).await
+                                    && (outcome.updated > 0 || outcome.cover.is_some())
+                                {
+                                    refresh_player_meta(&lib, &player, &outcome.updated_paths);
+                                    any_updated = true;
+                                    if let Ok(Some(refreshed)) = lib.track_row_by_path(&path_str) {
+                                        row = refreshed;
+                                    }
                                 }
                             }
                         }
@@ -5232,6 +5251,18 @@ pub fn app_set_auto_process_downloads(enabled: bool) -> Result<bool, String> {
     state.session.set_auto_process_downloads(enabled);
     state.session.save_now(&state.player.export_session());
     Ok(enabled)
+}
+
+pub fn app_get_acoustid_api_key() -> Result<String, String> {
+    Ok(core()?.session.acoustid_api_key())
+}
+
+pub fn app_set_acoustid_api_key(key: String) -> Result<String, String> {
+    let state = core()?;
+    let trimmed = key.trim().to_owned();
+    state.session.set_acoustid_api_key(trimmed.clone());
+    state.session.save_now(&state.player.export_session());
+    Ok(trimmed)
 }
 
 pub fn app_get_trash_auto_purge_days() -> Result<u32, String> {
@@ -5620,15 +5651,10 @@ fn cache_track_proposals(state: &CoreState, track_id: i64, candidates: &[TrackCa
     }
 }
 
-pub async fn metadata_match_track(track_id: i64) -> Result<Vec<UiTrackMatchCandidate>, String> {
-    let state = core()?;
-    let candidates = state
-        .metadata
-        .match_track(&state.library, track_id)
-        .await
-        .map_err(|e| e.to_string())?;
-    cache_track_proposals(state, track_id, &candidates);
-    Ok(candidates
+fn map_track_candidates(
+    candidates: Vec<neomodern_core::metadata::TrackCandidate>,
+) -> Vec<UiTrackMatchCandidate> {
+    candidates
         .into_iter()
         .map(|c| UiTrackMatchCandidate {
             candidate_id: track_candidate_id(&c.recording_id, &c.release_id),
@@ -5653,7 +5679,32 @@ pub async fn metadata_match_track(track_id: i64) -> Result<Vec<UiTrackMatchCandi
                 fields: c.track.fields.into_iter().map(map_field_diff).collect(),
             },
         })
-        .collect())
+        .collect()
+}
+
+pub async fn metadata_match_track(track_id: i64) -> Result<Vec<UiTrackMatchCandidate>, String> {
+    let state = core()?;
+    let candidates = state
+        .metadata
+        .match_track(&state.library, track_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    cache_track_proposals(state, track_id, &candidates);
+    Ok(map_track_candidates(candidates))
+}
+
+pub async fn metadata_identify_track_by_audio(
+    track_id: i64,
+) -> Result<Vec<UiTrackMatchCandidate>, String> {
+    let state = core()?;
+    let api_key = state.session.acoustid_api_key();
+    let candidates = state
+        .metadata
+        .identify_track_by_audio(&state.library, track_id, &api_key)
+        .await
+        .map_err(|e| e.to_string())?;
+    cache_track_proposals(state, track_id, &candidates);
+    Ok(map_track_candidates(candidates))
 }
 
 pub async fn metadata_apply_track(track_id: i64, candidate_id: String) -> Result<u32, String> {

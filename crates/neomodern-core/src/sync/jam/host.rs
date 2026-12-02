@@ -966,6 +966,44 @@ impl GuestSession {
                 let Some(player) = self.sh.player.clone() else {
                     return self.send(&refuse(JamErrorCode::JamEnded)).await;
                 };
+                // Fail fast on rate limit or full queue before spending bandwidth resolving/caching.
+                {
+                    let jam = Arc::clone(&self.sh.jam);
+                    let player_chk = Arc::clone(&player);
+                    let guest_chk = self.guest_id.clone();
+                    let pre_check = run_blocking(move || {
+                        let limits = jam.limits();
+                        let now = Instant::now();
+                        {
+                            let mut st = jam.state();
+                            if !st.running {
+                                return Err(JamErrorCode::JamEnded);
+                            }
+                            let g = st
+                                .guests
+                                .iter_mut()
+                                .find(|g| g.id == guest_chk)
+                                .ok_or(JamErrorCode::JamEnded)?;
+                            if !g.limits.allow_add(now, &limits) {
+                                return Err(JamErrorCode::RateLimited);
+                            }
+                        }
+                        let (_, ahead) = player_chk.up_next_page(0, usize::MAX);
+                        let st = jam.state();
+                        let from_guests = ahead
+                            .iter()
+                            .filter(|(_, t)| st.added_by.contains_key(&t.id.value()))
+                            .count();
+                        if from_guests >= limits.guest_songs_ahead {
+                            return Err(JamErrorCode::QueueFull);
+                        }
+                        Ok(())
+                    })
+                    .await?;
+                    if let Err(code) = pre_check {
+                        return self.send(&refuse(code)).await;
+                    }
+                }
                 let bridge = self
                     .sh
                     .jam_online
@@ -1013,6 +1051,9 @@ impl GuestSession {
                 let Ok(bytes) = super::listen_together::decode_b64(&data_b64) else {
                     return self.send(&refuse(JamErrorCode::UploadFailed)).await;
                 };
+                if offset.saturating_add(bytes.len() as u64) > total_bytes {
+                    return self.send(&refuse(JamErrorCode::UploadFailed)).await;
+                }
                 let uploads_dir = self.sh.backup_dir.join("jam-uploads");
                 let safe_guest: String = self
                     .guest_id
@@ -1039,7 +1080,7 @@ impl GuestSession {
                     f.write_all(&bytes)
                         .map_err(|_| JamErrorCode::UploadFailed)?;
                     let end = offset.saturating_add(bytes.len() as u64);
-                    if end >= total_bytes {
+                    if end == total_bytes {
                         drop(f);
                         std::fs::rename(&part_path, &final_path)
                             .map_err(|_| JamErrorCode::UploadFailed)?;
@@ -1060,8 +1101,14 @@ impl GuestSession {
                             .backup_dir
                             .join("jam-uploads")
                             .join(format!("{safe_guest}_{upload_id}.{clean_ext}"));
+                        let cleanup_path = path.clone();
                         let result = run_blocking(move || {
-                            jam.add_external_file_blocking(&player, &guest, path, title, artist)
+                            let res = jam
+                                .add_external_file_blocking(&player, &guest, path, title, artist);
+                            if res.is_err() {
+                                let _ = std::fs::remove_file(&cleanup_path);
+                            }
+                            res
                         })
                         .await?;
                         self.send(&JamMsg::JamDone {

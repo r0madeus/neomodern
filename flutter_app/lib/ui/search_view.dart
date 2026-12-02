@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/state/search_history_store.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
@@ -83,6 +84,7 @@ class _SearchViewState extends State<SearchView> {
     super.initState();
     _seenLibraryRevision = widget.controller.libraryRevision;
     widget.controller.addListener(_onControllerChanged);
+    unawaited(SearchHistoryStore.ensureLoaded());
     unawaited(_loadGenres());
     if (widget.focusNonce > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -187,6 +189,7 @@ class _SearchViewState extends State<SearchView> {
   Future<void> _runOnlineSearch([String? explicitQuery]) async {
     final query = (explicitQuery ?? _queryCtrl.text).trim();
     if (query.isEmpty) return;
+    unawaited(SearchHistoryStore.add(query));
     final epoch = ++_onlineSearchEpoch;
     setState(() {
       _onlineQuery = query;
@@ -263,6 +266,9 @@ class _SearchViewState extends State<SearchView> {
         _tracks = results[2] as List<UiTrackRow>;
         _loadedQuery = query;
       });
+      if (_artists.isNotEmpty || _albums.isNotEmpty || _tracks.isNotEmpty) {
+        unawaited(SearchHistoryStore.add(query));
+      }
     } catch (_) {}
 
     final enabledProviders = ctrl.enabledSourceProviders;
@@ -470,49 +476,197 @@ class _SearchViewState extends State<SearchView> {
     );
   }
 
+  void _applyHistoryQuery(String query) {
+    _debounce?.cancel();
+    _queryCtrl.value = TextEditingValue(
+      text: query,
+      selection: TextSelection.collapsed(offset: query.length),
+    );
+    setState(() {
+      _selectedGenre = null;
+      _debouncedQuery = query;
+    });
+    unawaited(_runSearch(query));
+  }
+
+  Widget _buildRecentSearchesSection() {
+    return ValueListenableBuilder<List<String>>(
+      valueListenable: SearchHistoryStore.items,
+      builder: (context, history, _) {
+        if (history.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      t('Recent searches'),
+                      style: AppTheme.displayStyle(
+                        fontSize: 18,
+                        color: AppTheme.editorialPaper,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => unawaited(SearchHistoryStore.clear()),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.zinc400,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      t('Clear'),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final q in history)
+                    Container(
+                      decoration: BoxDecoration(
+                        color: AppTheme.zinc900,
+                        borderRadius: BorderRadius.circular(9999),
+                        border: Border.all(color: AppTheme.zinc800),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          InkWell(
+                            borderRadius: const BorderRadius.horizontal(
+                              left: Radius.circular(9999),
+                            ),
+                            onTap: () => _applyHistoryQuery(q),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    AppIcons.search,
+                                    size: 13.5,
+                                    color: AppTheme.zinc400,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 220,
+                                    ),
+                                    child: Text(
+                                      q,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        color: AppTheme.zinc100,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          InkWell(
+                            borderRadius: const BorderRadius.horizontal(
+                              right: Radius.circular(9999),
+                            ),
+                            onTap: () =>
+                                unawaited(SearchHistoryStore.remove(q)),
+                            child: Tooltip(
+                              message: t('Remove from history'),
+                              child: const Padding(
+                                padding: EdgeInsets.fromLTRB(4, 6, 10, 6),
+                                child: Icon(
+                                  AppIcons.close,
+                                  size: 13,
+                                  color: AppTheme.zinc500,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildBrowseView() {
     if (!_genresLoaded) {
       return const Center(child: CircularProgressIndicator());
     }
     if (_genres.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppTheme.zinc800.withValues(alpha: 0.70),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  AppIcons.search,
-                  size: 28,
-                  color: AppTheme.zinc400,
-                ),
+      return ValueListenableBuilder<List<String>>(
+        valueListenable: SearchHistoryStore.items,
+        builder: (context, history, _) {
+          if (history.isNotEmpty) {
+            return SmoothScrollWrapper(
+              builder: (context, scrollController) => ListView(
+                controller: scrollController,
+                padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
+                children: [_buildRecentSearchesSection()],
               ),
-              const SizedBox(height: 12),
-              Text(
-                t('Search your library'),
-                style: const TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.zinc100,
-                ),
+            );
+          }
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppTheme.zinc800.withValues(alpha: 0.70),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      AppIcons.search,
+                      size: 28,
+                      color: AppTheme.zinc400,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    t('Search your library'),
+                    style: const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.zinc100,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    t('Type to search your local library.'),
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      color: AppTheme.zinc400,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 4),
-              Text(
-                t('Type to search your local library.'),
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  color: AppTheme.zinc400,
-                ),
-              ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       );
     }
 
@@ -521,6 +675,7 @@ class _SearchViewState extends State<SearchView> {
         controller: scrollController,
         padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
         children: [
+          _buildRecentSearchesSection(),
           Text(
             t('Browse all'),
             style: AppTheme.displayStyle(
@@ -540,6 +695,7 @@ class _SearchViewState extends State<SearchView> {
                           ? 2
                           : 1;
               return GridView.builder(
+                padding: EdgeInsets.zero,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

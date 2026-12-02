@@ -286,8 +286,30 @@ class _EditorialMotifPainter extends CustomPainter {
       oldDelegate.seed != seed;
 }
 
-/// Shared K30 Editorial Catalog genre card used by both desktop SearchView
-/// and mobile _SearchTab.
+/// Vibrant, high-contrast Spotify-style palette for Browse All genre tiles.
+const List<Color> _spotifyTilePalette = [
+  Color(0xFFDC148C), // Magenta
+  Color(0xFF006450), // Deep Emerald
+  Color(0xFF8400E7), // Vivid Violet
+  Color(0xFF1E3264), // Cobalt Navy
+  Color(0xFFE8115B), // Crimson Rose
+  Color(0xFF27856A), // Pine Teal
+  Color(0xFFE13300), // Vermilion Orange
+  Color(0xFF503750), // Aubergine Plum
+  Color(0xFF148A08), // Forest Green
+  Color(0xFFBA5D07), // Burnt Ochre
+  Color(0xFF0D73EC), // Electric Blue
+  Color(0xFFAF2896), // Orchid Purple
+];
+
+Color _spotifyGenreTileColor(String name) {
+  final idx = _genreHash(name) % _spotifyTilePalette.length;
+  return _spotifyTilePalette[idx];
+}
+
+/// Spotify-style vibrant genre tile used by both desktop SearchView and mobile
+/// _SearchTab: bold solid color background, crisp white top-left title, and a
+/// tilted album cover tucked into the bottom-right corner.
 class GenreBrowseCard extends StatefulWidget {
   const GenreBrowseCard({
     super.key,
@@ -313,14 +335,11 @@ class _GenreBrowseCardState extends State<GenreBrowseCard> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = genreColor(widget.name);
-    final surfaceStart = Color.lerp(
-      AppTheme.zinc900,
-      accent,
-      _hovered ? 0.30 : 0.22,
-    )!;
-    final surfaceEnd = Color.lerp(AppTheme.zinc950, accent, 0.08)!;
-    final coverSize = widget.compact ? 60.0 : 76.0;
+    final baseColor = _spotifyGenreTileColor(widget.name);
+    final tileColor = _hovered
+        ? Color.lerp(baseColor, Colors.white, 0.08)!
+        : baseColor;
+    final coverSize = widget.compact ? 62.0 : 76.0;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -328,53 +347,93 @@ class _GenreBrowseCardState extends State<GenreBrowseCard> {
       onExit: (_) => setState(() => _hovered = false),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(8),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(8),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: const Duration(milliseconds: 140),
             curve: Curves.easeOut,
-            padding: EdgeInsets.all(widget.compact ? 12 : 14),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: _hovered
-                    ? accent.withValues(alpha: 0.55)
-                    : AppTheme.hairline,
-              ),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [surfaceStart, surfaceEnd],
-              ),
+              color: tileColor,
+              borderRadius: BorderRadius.circular(8),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                Expanded(
+                // Tilted album cover tucked into the bottom-right corner
+                Positioned(
+                  right: widget.compact ? -10 : -12,
+                  bottom: widget.compact ? -6 : -8,
+                  child: Transform.rotate(
+                    angle: 0.42, // ~24 degrees
+                    child: Container(
+                      width: coverSize,
+                      height: coverSize,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.36),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(5),
+                        child: widget.coverPath != null &&
+                                widget.coverPath!.isNotEmpty
+                            ? CoverArt(
+                                path: widget.coverPath,
+                                size: coverSize,
+                                borderRadius: 0,
+                                iconSize: coverSize * 0.36,
+                              )
+                            : Container(
+                                color: Colors.black.withValues(alpha: 0.22),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  widget.name.trim().isNotEmpty
+                                      ? widget.name
+                                          .trim()
+                                          .substring(0, 1)
+                                          .toUpperCase()
+                                      : '♪',
+                                  style: TextStyle(
+                                    fontSize: coverSize * 0.42,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white.withValues(alpha: 0.42),
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+                // Top-left bold white title + subtle track count
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    widget.compact ? 12 : 14,
+                    widget.compact ? 11 : 13,
+                    coverSize * 0.82,
+                    10,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Container(
-                        width: 18,
-                        height: 2,
-                        margin: const EdgeInsets.only(bottom: 7),
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
                       Text(
                         widget.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTheme.displayStyle(
-                          fontSize: widget.compact ? 16 : 18,
-                          color: AppTheme.editorialPaper,
+                        style: TextStyle(
+                          fontSize: widget.compact ? 15.5 : 17.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
                           height: 1.15,
+                          letterSpacing: -0.2,
                         ),
                       ),
                       if (widget.subtitle.isNotEmpty) ...[
@@ -383,21 +442,15 @@ class _GenreBrowseCardState extends State<GenreBrowseCard> {
                           widget.subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTheme.monoStyle(
-                            fontSize: 10.5,
-                            color: AppTheme.zinc400,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.white.withValues(alpha: 0.78),
                           ),
                         ),
                       ],
                     ],
                   ),
-                ),
-                const SizedBox(width: 10),
-                GenreCoverArt(
-                  genreName: widget.name,
-                  coverPath: widget.coverPath,
-                  size: coverSize,
-                  borderRadius: 6,
                 ),
               ],
             ),

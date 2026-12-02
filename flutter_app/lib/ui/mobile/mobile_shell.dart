@@ -8,6 +8,7 @@ import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/platform/android_audio_bridge.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/state/search_history_store.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
@@ -1656,6 +1657,7 @@ class _SearchTabState extends State<_SearchTab> {
     super.initState();
     _seenLibraryRevision = widget.controller.libraryRevision;
     widget.controller.addListener(_onControllerChanged);
+    unawaited(SearchHistoryStore.ensureLoaded());
     unawaited(_loadGenres());
     if (widget.initialQuery.isNotEmpty) {
       unawaited(_runSearch(widget.initialQuery.trim()));
@@ -1765,6 +1767,9 @@ class _SearchTabState extends State<_SearchTab> {
         _tracks = results[2] as List<UiTrackRow>;
         _loadedQuery = query;
       });
+      if (_artists.isNotEmpty || _albums.isNotEmpty || _tracks.isNotEmpty) {
+        unawaited(SearchHistoryStore.add(query));
+      }
     } catch (_) {}
 
     final enabledProviders = ctrl.enabledSourceProviders;
@@ -1800,6 +1805,7 @@ class _SearchTabState extends State<_SearchTab> {
   Future<void> _runOnlineSearch([String? explicitQuery]) async {
     final query = (explicitQuery ?? _searchCtrl.text).trim();
     if (query.isEmpty) return;
+    unawaited(SearchHistoryStore.add(query));
     final epoch = ++_onlineSearchEpoch;
     setState(() {
       _onlineQuery = query;
@@ -2067,6 +2073,106 @@ class _SearchTabState extends State<_SearchTab> {
         mobileBottomClearance(context, ctrl),
       ),
       children: [
+        ValueListenableBuilder<List<String>>(
+          valueListenable: SearchHistoryStore.items,
+          builder: (context, history, _) {
+            if (history.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        t('Recent searches'),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.zinc100,
+                        ),
+                      ),
+                      const Spacer(),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () => unawaited(SearchHistoryStore.clear()),
+                        child: Text(
+                          t('Clear'),
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppTheme.zinc400,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  for (final q in history)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () {
+                        _searchCtrl.text = q;
+                        _searchCtrl.selection = TextSelection.collapsed(
+                          offset: q.length,
+                        );
+                        _onChanged(q);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 7,
+                          horizontal: 2,
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              AppIcons.search,
+                              size: 16,
+                              color: AppTheme.zinc500,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                q,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppTheme.zinc200,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 28,
+                                minHeight: 28,
+                              ),
+                              tooltip: t('Remove from history'),
+                              icon: const Icon(
+                                AppIcons.close,
+                                size: 15,
+                                color: AppTheme.zinc500,
+                              ),
+                              onPressed: () =>
+                                  unawaited(SearchHistoryStore.remove(q)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(
@@ -2078,11 +2184,12 @@ class _SearchTabState extends State<_SearchTab> {
           ),
         ),
         GridView.builder(
+          padding: EdgeInsets.zero,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
-            mainAxisExtent: 92,
+            mainAxisExtent: 94,
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
           ),

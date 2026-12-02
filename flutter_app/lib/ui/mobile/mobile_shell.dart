@@ -20,6 +20,7 @@ import 'package:neomodern/ui/playlist_import_dialog.dart';
 import 'package:neomodern/ui/profiles_dialog.dart';
 import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/widgets/error_toast.dart';
+import 'package:neomodern/ui/widgets/genre_cover_art.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/online_queue_menu.dart';
@@ -2018,15 +2019,13 @@ class _SearchTabState extends State<_SearchTab> {
         mobileBottomClearance(context, ctrl),
       ),
       children: [
-        const Padding(
-          padding: EdgeInsets.only(bottom: 12),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
           child: Text(
             'Browse all',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.zinc50,
-              letterSpacing: -0.2,
+            style: AppTheme.displayStyle(
+              fontSize: 22,
+              color: AppTheme.editorialPaper,
             ),
           ),
         ),
@@ -2035,15 +2034,18 @@ class _SearchTabState extends State<_SearchTab> {
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
-            mainAxisExtent: 96,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
+            mainAxisExtent: 92,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
           ),
           itemCount: categories.length,
           itemBuilder: (context, index) {
             final cat = categories[index];
-            return _GenreBrowseCard(
-              category: cat,
+            return GenreBrowseCard(
+              name: cat.name,
+              subtitle: cat.subtitle,
+              coverPath: cat.coverPath,
+              compact: true,
               onTap: () => widget.onOpenGenre(cat.name),
             );
           },
@@ -2566,92 +2568,6 @@ class _SearchTabState extends State<_SearchTab> {
           ],
         ],
       ],
-    );
-  }
-}
-
-class _GenreBrowseCard extends StatelessWidget {
-  const _GenreBrowseCard({
-    required this.category,
-    required this.onTap,
-  });
-
-  final _BrowseCategory category;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final bg = genreColor(category.name);
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(8),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Stack(
-          children: [
-            Positioned(
-              top: 12,
-              left: 12,
-              right: 52,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    category.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      height: 1.15,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    category.subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.white.withValues(alpha: 0.80),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Positioned(
-              right: -12,
-              bottom: -8,
-              child: Transform.rotate(
-                angle: 24 * math.pi / 180,
-                child: Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(6),
-                    color: Colors.black.withValues(alpha: 0.25),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.45),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: CoverArt(
-                    path: category.coverPath,
-                    size: 64,
-                    borderRadius: 6,
-                    iconSize: 22,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

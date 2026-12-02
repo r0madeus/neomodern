@@ -10,6 +10,7 @@ import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/tinted_backdrop.dart';
+import 'package:neomodern/ui/widgets/genre_cover_art.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 import 'package:neomodern/ui/widgets/track_row.dart';
@@ -221,98 +222,98 @@ class _GenreViewState extends State<GenreView> {
             ),
             const SizedBox(height: 10),
           ],
-          TintedBackdrop.gradient(
-            borderRadius: BorderRadius.circular(16),
-            padding: EdgeInsets.all(widget.compact ? 16 : 24),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [baseColor, AppTheme.zinc950],
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppTheme.hairline),
             ),
-            child: Wrap(
-              spacing: widget.compact ? 16 : 24,
-              runSpacing: 14,
-              crossAxisAlignment: WrapCrossAlignment.end,
-              children: [
-                Container(
-                  width: coverSize,
-                  height: coverSize,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    color: Colors.white.withValues(alpha: 0.15),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.40),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: heroCover != null && heroCover.isNotEmpty
-                      ? CoverArt(
-                          path: heroCover,
-                          size: coverSize,
-                          borderRadius: 12,
-                          iconSize: widget.compact ? 42 : 56,
-                        )
-                      : Center(
-                          child: Icon(
-                            AppIcons.songs,
-                            size: widget.compact ? 48 : 64,
-                            color: Colors.white.withValues(alpha: 0.85),
-                          ),
-                        ),
-                ),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minWidth: widget.compact ? 180 : 260,
-                    maxWidth: 680,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t('Genre').toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 1.2,
-                          color: Colors.white.withValues(alpha: 0.75),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: titleSize,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -1.0,
-                          height: 1.1,
-                          color: Colors.white,
-                        ),
-                      ),
-                      if (d != null) ...[
-                        const SizedBox(height: 10),
-                        Text(
-                          [
-                            d.trackCount == 1
-                                ? t('{n} track', {'n': d.trackCount})
-                                : t('{n} tracks', {'n': d.trackCount}),
-                            if (d.albumCount > 0)
-                              d.albumCount == 1
-                                  ? t('{n} album', {'n': d.albumCount})
-                                  : t('{n} albums', {'n': d.albumCount}),
-                            if (d.totalDurationMs > BigInt.zero)
-                              _formatDurationSummary(d.totalDurationMs),
-                          ].join(' · '),
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            color: Colors.white.withValues(alpha: 0.75),
-                          ),
+            child: TintedBackdrop.gradient(
+              borderRadius: BorderRadius.circular(13),
+              padding: EdgeInsets.all(widget.compact ? 16 : 24),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color.lerp(AppTheme.zinc900, baseColor, 0.34)!,
+                  AppTheme.zinc950,
+                ],
+              ),
+              child: Wrap(
+                spacing: widget.compact ? 16 : 24,
+                runSpacing: 14,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.40),
+                          blurRadius: 24,
+                          offset: const Offset(0, 8),
                         ),
                       ],
+                    ),
+                    child: GenreCoverArt(
+                      genreName: title,
+                      coverPath: heroCover,
+                      coverPaths: [
+                        if (d != null)
+                          for (final a in d.albums)
+                            if (a.cover != null && a.cover!.isNotEmpty) a.cover!,
+                      ],
+                      size: coverSize,
+                      borderRadius: 10,
+                    ),
+                  ),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minWidth: widget.compact ? 180 : 260,
+                      maxWidth: 680,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t('Genre').toUpperCase(),
+                          style: AppTheme.monoStyle(
+                            fontSize: 11,
+                            letterSpacing: 1.2,
+                            color: AppTheme.zinc300,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.displayStyle(
+                            fontSize: titleSize,
+                            letterSpacing: -0.4,
+                            height: 1.08,
+                            color: AppTheme.editorialPaper,
+                          ),
+                        ),
+                        if (d != null) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            [
+                              d.trackCount == 1
+                                  ? t('{n} track', {'n': d.trackCount})
+                                  : t('{n} tracks', {'n': d.trackCount}),
+                              if (d.albumCount > 0)
+                                d.albumCount == 1
+                                    ? t('{n} album', {'n': d.albumCount})
+                                    : t('{n} albums', {'n': d.albumCount}),
+                              if (d.totalDurationMs > BigInt.zero)
+                                _formatDurationSummary(d.totalDurationMs),
+                            ].join(' · '),
+                            style: AppTheme.monoStyle(
+                              fontSize: 12,
+                              color: AppTheme.zinc400,
+                            ),
+                          ),
+                        ],
                       const SizedBox(height: 16),
                       Row(
                         mainAxisSize: MainAxisSize.min,
@@ -366,6 +367,7 @@ class _GenreViewState extends State<GenreView> {
                 ),
               ],
             ),
+            ),
           ),
           const SizedBox(height: 24),
           if (_loading && d == null)
@@ -390,10 +392,9 @@ class _GenreViewState extends State<GenreView> {
             if (d.albums.isNotEmpty) ...[
               Text(
                 t('Albums'),
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.zinc100,
+                style: AppTheme.displayStyle(
+                  fontSize: 22,
+                  color: AppTheme.editorialPaper,
                 ),
               ),
               const SizedBox(height: 12),
@@ -434,10 +435,9 @@ class _GenreViewState extends State<GenreView> {
             ],
             Text(
               t('Songs'),
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.zinc100,
+              style: AppTheme.displayStyle(
+                fontSize: 22,
+                color: AppTheme.editorialPaper,
               ),
             ),
             const SizedBox(height: 10),

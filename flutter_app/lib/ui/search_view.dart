@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +10,7 @@ import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/genre_view.dart';
 import 'package:neomodern/ui/online_album_dialog.dart';
+import 'package:neomodern/ui/widgets/genre_cover_art.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/online_queue_menu.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
@@ -508,27 +508,31 @@ class _SearchViewState extends State<SearchView> {
           LayoutBuilder(
             builder: (context, constraints) {
               final w = constraints.maxWidth;
-              final cols = w >= 980
-                  ? 5
+              final cols = w >= 1060
+                  ? 4
                   : w >= 740
-                      ? 4
-                      : w >= 500
-                          ? 3
-                          : 2;
+                      ? 3
+                      : w >= 480
+                          ? 2
+                          : 1;
               return GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: cols,
-                  mainAxisExtent: 128,
+                  mainAxisExtent: 108,
                   crossAxisSpacing: 14,
                   mainAxisSpacing: 14,
                 ),
                 itemCount: _genres.length,
                 itemBuilder: (context, index) {
                   final genre = _genres[index];
-                  return _GenreBrowseCard(
-                    genre: genre,
+                  return GenreBrowseCard(
+                    name: genre.name,
+                    subtitle: genre.trackCount == 1
+                        ? t('{n} track', {'n': genre.trackCount})
+                        : t('{n} tracks', {'n': genre.trackCount}),
+                    coverPath: genre.coverPath,
                     onTap: () => setState(() => _selectedGenre = genre.name),
                   );
                 },
@@ -884,130 +888,6 @@ class _SearchViewState extends State<SearchView> {
           ],
         ],
       ],
-    );
-  }
-}
-
-class _GenreBrowseCard extends StatefulWidget {
-  const _GenreBrowseCard({
-    required this.genre,
-    required this.onTap,
-  });
-
-  final UiGenreInfo genre;
-  final VoidCallback onTap;
-
-  @override
-  State<_GenreBrowseCard> createState() => _GenreBrowseCardState();
-}
-
-class _GenreBrowseCardState extends State<_GenreBrowseCard> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final g = widget.genre;
-    final bg = genreColor(g.name);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: AnimatedScale(
-          scale: _hovered ? 1.02 : 1.0,
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOut,
-          child: Container(
-            height: 128,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Stack(
-              children: [
-                if (_hovered)
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
-                      ),
-                    ),
-                  ),
-                if (g.coverPath != null && g.coverPath!.isNotEmpty)
-                  Positioned(
-                    right: -12,
-                    bottom: -8,
-                    child: Transform.rotate(
-                      angle: 24 * math.pi / 180,
-                      child: AnimatedScale(
-                        scale: _hovered ? 1.05 : 1.0,
-                        duration: const Duration(milliseconds: 150),
-                        child: Container(
-                          width: 80,
-                          height: 80,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(8),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.45),
-                                blurRadius: 14,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: CoverArt(
-                            path: g.coverPath,
-                            size: 80,
-                            borderRadius: 8,
-                            iconSize: 28,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 56, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        g.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          height: 1.2,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        g.trackCount == 1
-                            ? t('{n} track', {'n': g.trackCount})
-                            : t('{n} tracks', {'n': g.trackCount}),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white.withValues(alpha: 0.80),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

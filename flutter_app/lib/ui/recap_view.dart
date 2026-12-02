@@ -412,11 +412,10 @@ class _RecapViewState extends State<RecapView> {
                         const SizedBox(height: 6),
                         Text(
                           t('Listening Stats'),
-                          style: const TextStyle(
+                          style: AppTheme.displayStyle(
                             fontSize: 32,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.6,
-                            color: Colors.white,
+                            color: AppTheme.editorialPaper,
+                            letterSpacing: -0.4,
                           ),
                         ),
                       ],
@@ -570,13 +569,10 @@ class _RecapViewState extends State<RecapView> {
                                       m.$2,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: AppTheme.monoStyle(
                                         fontSize: 22,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white,
-                                        fontFeatures: [
-                                          FontFeature.tabularFigures(),
-                                        ],
+                                        fontWeight: FontWeight.w500,
+                                        color: AppTheme.editorialPaper,
                                       ),
                                     ),
                                   ],
@@ -1353,11 +1349,10 @@ class _InsightCard extends StatelessWidget {
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: AppTheme.monoStyle(
               fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.zinc100,
-              fontFeatures: [FontFeature.tabularFigures()],
+              fontWeight: FontWeight.w500,
+              color: AppTheme.editorialPaper,
             ),
           ),
           if (subtitle != null) ...[

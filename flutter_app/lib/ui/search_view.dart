@@ -499,11 +499,9 @@ class _SearchViewState extends State<SearchView> {
         children: [
           Text(
             t('Browse all'),
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
-              color: AppTheme.zinc100,
+            style: AppTheme.displayStyle(
+              fontSize: 22,
+              color: AppTheme.editorialPaper,
             ),
           ),
           const SizedBox(height: 14),

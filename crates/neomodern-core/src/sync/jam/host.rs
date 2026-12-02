@@ -7,8 +7,8 @@
 //! is still one queue only.
 
 use super::{
-    JamCmd, JamErrorCode, JamFailure, JamMsg, JamNowPlaying, JamState, JamTrack, JamUpNext,
-    MAX_UP_NEXT, guest_name,
+    JamCmd, JamErrorCode, JamFailure, JamMsg, JamNowPlaying, JamOnlineTrack, JamState, JamTrack,
+    JamUpNext, MAX_UP_NEXT, guest_name,
 };
 use crate::library::Library;
 use crate::library::db::SortOrder;
@@ -21,11 +21,39 @@ use crate::sync::pair_link::{self, PairQr};
 use crate::sync::service::{Shared, SyncService, lan_addresses, run_blocking};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::future::Future;
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use tokio::sync::{Notify, mpsc, oneshot, watch};
+
+/// Host-side bridge decoupling `sync::jam` from online search & stream caching.
+pub trait JamOnlineBridge: Send + Sync {
+    /// Searches online catalogs on behalf of a Jam guest.
+    fn search_online(
+        &self,
+        query: String,
+        limit: usize,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<JamOnlineTrack>, String>> + Send + '_>>;
+
+    /// Resolves an online track and caches it locally so the host can play it
+    /// and distribute it to Listen Together guests over LAN without extra mobile data.
+    fn resolve_and_cache(
+        &self,
+        source_id: String,
+        external_id: String,
+        title: String,
+        artist: String,
+    ) -> Pin<Box<dyn Future<Output = Result<PathBuf, String>> + Send + '_>>;
+
+    /// If the host is currently playing an HTTP(S) URL that is already cached
+    /// locally in `stream_cache`, returns its local file path for Listen Together.
+    fn cached_path_for_url(&self, _url: &str) -> Option<PathBuf> {
+        None
+    }
+}
 
 /// The guest's keep-alive comes every 20 s; a silent guest is dropped.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -409,6 +437,99 @@ impl JamHost {
         Ok(())
     }
 
+    /// Appends an externally sourced file (cached online stream or guest-uploaded
+    /// local audio file) to the host queue for `guest_id`, enforcing the exact
+    /// same rate limit and guest queue cap as `add_blocking`.
+    fn add_external_file_blocking(
+        &self,
+        player: &Player,
+        guest_id: &str,
+        path: PathBuf,
+        title: String,
+        artist: String,
+    ) -> Result<(), JamErrorCode> {
+        let _one_at_a_time = self.add_lock.lock().unwrap_or_else(|e| e.into_inner());
+        let limits = self.limits();
+        let now = Instant::now();
+        let name = {
+            let mut st = self.state();
+            if !st.running {
+                return Err(JamErrorCode::JamEnded);
+            }
+            let g = st
+                .guests
+                .iter_mut()
+                .find(|g| g.id == guest_id)
+                .ok_or(JamErrorCode::JamEnded)?;
+            if !g.limits.allow_add(now, &limits) {
+                return Err(JamErrorCode::RateLimited);
+            }
+            g.name.clone()
+        };
+        let (_, ahead) = player.up_next_page(0, usize::MAX);
+        {
+            let st = self.state();
+            let from_guests = ahead
+                .iter()
+                .filter(|(_, t)| st.added_by.contains_key(&t.id.value()))
+                .count();
+            if from_guests >= limits.guest_songs_ahead {
+                return Err(JamErrorCode::QueueFull);
+            }
+        }
+        let path_str = path.to_string_lossy().into_owned();
+        let clean_title = crate::library::tags::clean_online_title(&title);
+        let display_title = if clean_title.is_empty() {
+            path.file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("Track")
+                .to_owned()
+        } else {
+            clean_title
+        };
+        let display_artist = artist.trim().to_owned();
+        let track = crate::queue::Track {
+            path,
+            title: Some(display_title.clone()),
+            artist: (!display_artist.is_empty()).then_some(display_artist.clone()),
+        };
+        let snap = player.append(vec![track]).map_err(|e| {
+            log::warn!("jam: adding external track failed: {e}");
+            JamErrorCode::UploadFailed
+        })?;
+        let entry = snap
+            .queue_length
+            .checked_sub(1)
+            .and_then(|last| player.queue_page(last, 1).into_iter().next())
+            .filter(|t| t.path == path_str)
+            .map(|t| t.id.value());
+        let live: HashSet<u64> = player
+            .queue_page(0, usize::MAX)
+            .into_iter()
+            .map(|t| t.id.value())
+            .collect();
+        {
+            let mut st = self.state();
+            if let Some(g) = st.guests.iter_mut().find(|g| g.id == guest_id) {
+                g.limits.record_add(now);
+                g.added += 1;
+            }
+            st.added_by.retain(|id, _| live.contains(id));
+            if let Some(id) = entry {
+                st.added_by.insert(id, name.clone());
+            }
+            st.recent.push_front(JamRecent {
+                title: clip(&display_title),
+                artist: clip(&display_artist),
+                added_by: name,
+            });
+            st.recent.truncate(MAX_RECENT);
+        }
+        self.dirty();
+        self.bump();
+        Ok(())
+    }
+
     /// Ends the Jam: every guest key is dropped and their sessions close.
     fn end(&self) {
         let guests = {
@@ -500,29 +621,32 @@ fn build_state(
     }
 }
 
-/// Reads an audio chunk from the host's currently playing local file for
-/// Listen Together streaming over the Noise-encrypted Jam session.
+/// Reads an audio chunk from the host's currently playing local (or locally
+/// cached online) file for Listen Together streaming over the Noise-encrypted Jam session.
 fn read_current_audio_chunk(
     lib: &Library,
     player: &Player,
+    bridge: Option<&Arc<dyn JamOnlineBridge>>,
     offset: u64,
     len: u32,
 ) -> Option<(String, String, u64, Vec<u8>)> {
     use std::io::{Read, Seek, SeekFrom};
     let snap = player.snapshot();
     let current = snap.current?;
-    if current.path.starts_with("http://") || current.path.starts_with("https://") {
-        return None;
-    }
-    let path = std::path::Path::new(&current.path);
-    let mut file = std::fs::File::open(path).ok()?;
+    let resolved_path: PathBuf =
+        if current.path.starts_with("http://") || current.path.starts_with("https://") {
+            bridge.and_then(|b| b.cached_path_for_url(&current.path))?
+        } else {
+            PathBuf::from(&current.path)
+        };
+    let mut file = std::fs::File::open(&resolved_path).ok()?;
     let total_bytes = file.metadata().ok()?.len();
     let (title, artist) = match lib.track_meta(&current.path).ok().flatten() {
         Some(m) => (m.title, m.artist),
         None => (current.title, current.artist),
     };
     let track_key = super::listen_together::track_sync_key(&artist, &title);
-    let ext = path
+    let ext = resolved_path
         .extension()
         .and_then(|s| s.to_str())
         .map(|s| s.to_ascii_lowercase())
@@ -686,10 +810,12 @@ impl GuestSession {
             id,
             error: Some(JamFailure { code }),
         };
-        // Clock pings and encrypted audio chunk fetches bypass the 20/s
-        // command rate limiter so Listen Together sync & streaming stay snappy.
-        if !matches!(cmd, JamCmd::JamPing { .. } | JamCmd::JamAudioChunk { .. })
-            && !self.limiter.try_acquire()
+        // Clock pings, audio stream reads, and audio upload chunks bypass the
+        // 20/s command rate limiter so Listen Together streaming & local uploads stay fast.
+        if !matches!(
+            cmd,
+            JamCmd::JamPing { .. } | JamCmd::JamAudioChunk { .. } | JamCmd::JamUploadChunk { .. }
+        ) && !self.limiter.try_acquire()
         {
             return self.send(&refuse(JamErrorCode::RateLimited)).await;
         }
@@ -711,9 +837,16 @@ impl GuestSession {
                     return self.send(&refuse(JamErrorCode::NotFound)).await;
                 };
                 let lib = Arc::clone(&self.sh.lib);
-                let chunk =
-                    run_blocking(move || read_current_audio_chunk(&lib, &player, offset, len))
-                        .await?;
+                let bridge = self
+                    .sh
+                    .jam_online
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone();
+                let chunk = run_blocking(move || {
+                    read_current_audio_chunk(&lib, &player, bridge.as_ref(), offset, len)
+                })
+                .await?;
                 match chunk {
                     Some((track_key, ext, total_bytes, bytes)) => {
                         let data_b64 = super::listen_together::encode_b64(&bytes);
@@ -786,6 +919,158 @@ impl GuestSession {
                     error: result.err().map(|code| JamFailure { code }),
                 })
                 .await
+            }
+            JamCmd::JamOnlineSearch { id, query, limit } => {
+                if let Err(code) = self.sh.jam.try_search(&self.guest_id) {
+                    return self.send(&refuse(code)).await;
+                }
+                let bridge = self
+                    .sh
+                    .jam_online
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone();
+                let Some(bridge) = bridge else {
+                    return self.send(&refuse(JamErrorCode::OnlineUnavailable)).await;
+                };
+                match bridge.search_online(query, limit).await {
+                    Ok(items) => {
+                        let items = items
+                            .into_iter()
+                            .take(super::MAX_SEARCH_PAGE)
+                            .map(|t| JamOnlineTrack {
+                                source_id: clip(&t.source_id),
+                                external_id: clip(&t.external_id),
+                                title: clip(&t.title),
+                                artist: clip(&t.artist),
+                                album: clip(&t.album),
+                                duration_ms: t.duration_ms,
+                            })
+                            .collect();
+                        self.send(&JamMsg::JamOnlineResults { id, items }).await
+                    }
+                    Err(e) => {
+                        log::warn!("jam: online search failed: {e}");
+                        self.send(&refuse(JamErrorCode::OnlineUnavailable)).await
+                    }
+                }
+            }
+            JamCmd::JamAddOnline {
+                id,
+                source_id,
+                external_id,
+                title,
+                artist,
+                ..
+            } => {
+                let Some(player) = self.sh.player.clone() else {
+                    return self.send(&refuse(JamErrorCode::JamEnded)).await;
+                };
+                let bridge = self
+                    .sh
+                    .jam_online
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone();
+                let Some(bridge) = bridge else {
+                    return self.send(&refuse(JamErrorCode::OnlineUnavailable)).await;
+                };
+                let cached_path = match bridge
+                    .resolve_and_cache(source_id, external_id, title.clone(), artist.clone())
+                    .await
+                {
+                    Ok(path) => path,
+                    Err(e) => {
+                        log::warn!("jam: online track resolve/cache failed: {e}");
+                        return self.send(&refuse(JamErrorCode::OnlineUnavailable)).await;
+                    }
+                };
+                let jam = Arc::clone(&self.sh.jam);
+                let guest = self.guest_id.clone();
+                let result = run_blocking(move || {
+                    jam.add_external_file_blocking(&player, &guest, cached_path, title, artist)
+                })
+                .await?;
+                self.send(&JamMsg::JamDone {
+                    id,
+                    error: result.err().map(|code| JamFailure { code }),
+                })
+                .await
+            }
+            JamCmd::JamUploadChunk {
+                id,
+                upload_id,
+                title,
+                artist,
+                ext,
+                total_bytes,
+                offset,
+                data_b64,
+            } => {
+                let Some(player) = self.sh.player.clone() else {
+                    return self.send(&refuse(JamErrorCode::JamEnded)).await;
+                };
+                let Ok(bytes) = super::listen_together::decode_b64(&data_b64) else {
+                    return self.send(&refuse(JamErrorCode::UploadFailed)).await;
+                };
+                let uploads_dir = self.sh.backup_dir.join("jam-uploads");
+                let safe_guest: String = self
+                    .guest_id
+                    .chars()
+                    .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+                    .take(32)
+                    .collect();
+                let clean_ext = ext.to_ascii_lowercase();
+                let part_path =
+                    uploads_dir.join(format!("{safe_guest}_{upload_id}.{clean_ext}.part"));
+                let final_path = uploads_dir.join(format!("{safe_guest}_{upload_id}.{clean_ext}"));
+                let write_res = run_blocking(move || -> Result<bool, JamErrorCode> {
+                    use std::io::{Seek, SeekFrom, Write};
+                    std::fs::create_dir_all(&uploads_dir)
+                        .map_err(|_| JamErrorCode::UploadFailed)?;
+                    let mut f = std::fs::OpenOptions::new()
+                        .create(true)
+                        .truncate(offset == 0)
+                        .write(true)
+                        .open(&part_path)
+                        .map_err(|_| JamErrorCode::UploadFailed)?;
+                    f.seek(SeekFrom::Start(offset))
+                        .map_err(|_| JamErrorCode::UploadFailed)?;
+                    f.write_all(&bytes)
+                        .map_err(|_| JamErrorCode::UploadFailed)?;
+                    let end = offset.saturating_add(bytes.len() as u64);
+                    if end >= total_bytes {
+                        drop(f);
+                        std::fs::rename(&part_path, &final_path)
+                            .map_err(|_| JamErrorCode::UploadFailed)?;
+                        Ok(true)
+                    } else {
+                        Ok(false)
+                    }
+                })
+                .await?;
+                match write_res {
+                    Err(code) => self.send(&refuse(code)).await,
+                    Ok(false) => self.send(&JamMsg::JamDone { id, error: None }).await,
+                    Ok(true) => {
+                        let jam = Arc::clone(&self.sh.jam);
+                        let guest = self.guest_id.clone();
+                        let path = self
+                            .sh
+                            .backup_dir
+                            .join("jam-uploads")
+                            .join(format!("{safe_guest}_{upload_id}.{clean_ext}"));
+                        let result = run_blocking(move || {
+                            jam.add_external_file_blocking(&player, &guest, path, title, artist)
+                        })
+                        .await?;
+                        self.send(&JamMsg::JamDone {
+                            id,
+                            error: result.err().map(|code| JamFailure { code }),
+                        })
+                        .await
+                    }
+                }
             }
         }
     }
@@ -874,6 +1159,8 @@ impl SyncService {
         let _ = tokio::time::timeout(GOODBYE_TIMEOUT, live.wait_for(|n| *n == 0)).await;
         self.set_session_limit();
         self.stop_server_if_unused().await;
+        let uploads_dir = self.sh.backup_dir.join("jam-uploads");
+        let _ = std::fs::remove_dir_all(uploads_dir);
         self.sh.dirty();
     }
 

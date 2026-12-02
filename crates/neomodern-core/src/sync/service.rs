@@ -225,6 +225,8 @@ pub(super) struct Shared {
     secrets: Arc<RwLock<HashMap<String, [u8; 32]>>>,
     /// The Jam this computer hosts (docs/JAM.md; memory only).
     pub jam: Arc<JamHost>,
+    /// Optional bridge for Jam online search, stream caching, and Listen Together URL lookup.
+    pub jam_online: Mutex<Option<Arc<dyn crate::sync::jam::host::JamOnlineBridge>>>,
     /// The Jam this phone joined.
     pub guest: GuestRt,
     st: Mutex<State>,
@@ -506,6 +508,7 @@ impl SyncService {
                 window: Arc::new(PairingWindow::new()),
                 secrets: Arc::new(RwLock::new(HashMap::new())),
                 jam: Arc::new(JamHost::default()),
+                jam_online: Mutex::new(None),
                 guest: GuestRt::default(),
                 st: Mutex::new(State::default()),
                 status_dirty: Notify::new(),
@@ -513,6 +516,12 @@ impl SyncService {
                 closed: AtomicBool::new(false),
             }),
         }
+    }
+
+    /// Attaches the online search & stream-cache bridge used by Jam Host for
+    /// online guest requests and Listen Together cached-stream sharing.
+    pub fn set_jam_online_bridge(&self, bridge: Arc<dyn crate::sync::jam::host::JamOnlineBridge>) {
+        *self.sh.jam_online.lock().unwrap_or_else(|e| e.into_inner()) = Some(bridge);
     }
 
     /// Starts the background tasks, the connection to a paired computer

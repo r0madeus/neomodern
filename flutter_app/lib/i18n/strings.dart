@@ -1251,6 +1251,15 @@ class AppStrings {
     'Auto-process downloads': 'İndirilenleri otomatik düzenle',
     'Automatically clean titles, complete missing tags & covers (85%+ match), and pre-fetch lyrics after downloading':
         'İndirme sonrası başlıkları temizle, eksik etiket ve kapakları (%85+ eşleşmede) tamamla ve şarkı sözlerini önceden çek',
+    'Host Library': 'Host Kütüphanesi',
+    'My Device': 'Cihazımdan',
+    'Search online tracks via host...': 'Host üzerinden çevrimiçi parça ara...',
+    'Search your library to send to host...':
+        'Host sırasına göndermek için kütüphanende ara...',
+    'No online tracks found': 'Çevrimiçi parça bulunamadı',
+    'No matching tracks on this device': 'Bu cihazda eşleşen parça bulunamadı',
+    'Sent "{title}" to the host queue': '"{title}" host sırasına gönderildi',
+    'Send to host queue': 'Host sırasına gönder',
   };
 }
 

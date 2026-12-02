@@ -2189,7 +2189,7 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
             }),
             SyncConfig {
                 port: link::DEFAULT_PORT,
-                server: cfg!(not(target_os = "android")),
+                server: true,
                 default_name: default_device_name(),
                 backup_dir: data_path.join("sync-backups"),
             },
@@ -2210,6 +2210,14 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
                 }
             }
         }
+
+        sync.set_jam_online_bridge(Arc::new(CoreJamOnlineBridge {
+            online: Arc::clone(&online),
+            source_registry: Arc::clone(&source_registry),
+            stream_cache: stream_cache.clone(),
+            session: Arc::clone(&session),
+            url_to_cached: Mutex::new(HashMap::new()),
+        }));
 
         let ui_prefs_path = data_path.join("ui_prefs.json");
         let loaded_ui_prefs = load_ui_prefs(&ui_prefs_path);
@@ -4339,6 +4347,208 @@ pub async fn party_guest_search(
 
 pub async fn party_guest_add(track_id: i64) -> Result<(), String> {
     core()?.sync.jam_add(track_id).await
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPartyOnlineTrack {
+    pub source_id: String,
+    pub external_id: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration_ms: Option<u64>,
+}
+
+impl From<neomodern_core::sync::jam::JamOnlineTrack> for UiPartyOnlineTrack {
+    fn from(t: neomodern_core::sync::jam::JamOnlineTrack) -> Self {
+        Self {
+            source_id: t.source_id,
+            external_id: t.external_id,
+            title: t.title,
+            artist: t.artist,
+            album: t.album,
+            duration_ms: t.duration_ms,
+        }
+    }
+}
+
+impl From<UiPartyOnlineTrack> for neomodern_core::sync::jam::JamOnlineTrack {
+    fn from(t: UiPartyOnlineTrack) -> Self {
+        Self {
+            source_id: t.source_id,
+            external_id: t.external_id,
+            title: t.title,
+            artist: t.artist,
+            album: t.album,
+            duration_ms: t.duration_ms,
+        }
+    }
+}
+
+pub async fn party_guest_search_online(
+    query: String,
+    limit: u32,
+) -> Result<Vec<UiPartyOnlineTrack>, String> {
+    core()?
+        .sync
+        .jam_online_search(&query, limit as usize)
+        .await
+        .map(|items| items.into_iter().map(Into::into).collect())
+}
+
+pub async fn party_guest_add_online(track: UiPartyOnlineTrack) -> Result<(), String> {
+    core()?.sync.jam_add_online(track.into()).await
+}
+
+pub async fn party_guest_upload_track(track_id: i64) -> Result<(), String> {
+    let state = core()?;
+    let row = state
+        .library
+        .track_by_id(track_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "local track not found".to_owned())?;
+    state
+        .sync
+        .jam_upload_local_track(Path::new(&row.path), &row.title, &row.artist)
+        .await
+}
+
+struct CoreJamOnlineBridge {
+    online: Arc<OnlineService>,
+    source_registry: Arc<ProviderRegistry>,
+    stream_cache: neomodern_core::stream_cache::StreamCache,
+    session: Arc<SessionStore>,
+    url_to_cached: Mutex<HashMap<String, PathBuf>>,
+}
+
+impl neomodern_core::sync::jam::host::JamOnlineBridge for CoreJamOnlineBridge {
+    fn search_online(
+        &self,
+        query: String,
+        limit: usize,
+    ) -> std::pin::Pin<
+        Box<
+            dyn std::future::Future<
+                    Output = Result<Vec<neomodern_core::sync::jam::JamOnlineTrack>, String>,
+                > + Send
+                + '_,
+        >,
+    > {
+        Box::pin(async move {
+            if !self.session.net_allowed(Feature::Online) {
+                return Err("online search is disabled".to_owned());
+            }
+            let mut out: Vec<neomodern_core::sync::jam::JamOnlineTrack> = Vec::new();
+
+            // 1. Search configured neutral external source providers (Subsonic / HTTP / CLI).
+            for pid in self.source_registry.list_ids() {
+                if let Some(provider) = self.source_registry.get(&pid)
+                    && let Ok(results) = provider.search(&query, limit.min(15)).await
+                {
+                    for t in results {
+                        out.push(neomodern_core::sync::jam::JamOnlineTrack {
+                            source_id: pid.clone(),
+                            external_id: t.external_id,
+                            title: t.title,
+                            artist: t.artist,
+                            album: t.album.unwrap_or_default(),
+                            duration_ms: t.duration_ms,
+                        });
+                    }
+                }
+            }
+
+            // 2. Search built-in online catalog (InnerTube on Android, yt-dlp on Desktop).
+            let bin = self.online.resolve_ytdlp_bin(&self.session);
+            if let Ok(res) = self.online.search(&query, &bin).await {
+                for t in res.tracks.into_iter().take(limit) {
+                    out.push(neomodern_core::sync::jam::JamOnlineTrack {
+                        source_id: "online".to_owned(),
+                        external_id: t.id,
+                        title: t.title,
+                        artist: t.artist,
+                        album: t.album,
+                        duration_ms: t.duration_seconds.map(|s| (s * 1000.0).round() as u64),
+                    });
+                }
+            }
+
+            out.truncate(limit);
+            Ok(out)
+        })
+    }
+
+    fn resolve_and_cache(
+        &self,
+        source_id: String,
+        external_id: String,
+        title: String,
+        artist: String,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<PathBuf, String>> + Send + '_>>
+    {
+        Box::pin(async move {
+            if let Some(cached) = self.stream_cache.lookup(&source_id, &external_id) {
+                return Ok(cached);
+            }
+            if !self.session.net_allowed(Feature::Online) {
+                return Err("online streaming is disabled".to_owned());
+            }
+            let stream_url = if source_id == "online" {
+                let bin = self.online.resolve_ytdlp_bin(&self.session);
+                let dummy = OnlineTrack {
+                    id: external_id.clone(),
+                    title: title.clone(),
+                    artist: artist.clone(),
+                    album: String::new(),
+                    album_artist: String::new(),
+                    track_no: None,
+                    disc_no: None,
+                    year: None,
+                    duration_seconds: None,
+                    cover: None,
+                    cover_url: None,
+                    source_url: None,
+                };
+                let (url, _) = self
+                    .online
+                    .resolve_stream(&dummy, &bin)
+                    .await
+                    .map_err(|e| e.to_string())?;
+                url
+            } else {
+                let provider = self
+                    .source_registry
+                    .get(&source_id)
+                    .ok_or_else(|| "source provider not found".to_owned())?;
+                let stream = provider
+                    .resolve_stream(&external_id)
+                    .await
+                    .map_err(|e| e.to_string())?;
+                stream.url
+            };
+
+            let net = self.session.net_policy();
+            let (_, cached_path) = self
+                .stream_cache
+                .cache_url(&net, &stream_url, &source_id, &external_id, &title, &artist)
+                .await?;
+            self.url_to_cached
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(stream_url, cached_path.clone());
+            Ok(cached_path)
+        })
+    }
+
+    fn cached_path_for_url(&self, url: &str) -> Option<PathBuf> {
+        let path = self
+            .url_to_cached
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(url)
+            .cloned()?;
+        path.is_file().then_some(path)
+    }
 }
 
 pub fn diagnostics_build_report(app_version: String) -> Result<UiProblemReport, String> {

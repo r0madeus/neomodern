@@ -29,12 +29,19 @@ class PartyGuestSheet extends StatefulWidget {
   State<PartyGuestSheet> createState() => _PartyGuestSheetState();
 }
 
+enum _PartySearchMode { hostLibrary, online, myDevice }
+
 class _PartyGuestSheetState extends State<PartyGuestSheet> {
   final TextEditingController _searchCtrl = TextEditingController();
   Timer? _debounce;
+  _PartySearchMode _mode = _PartySearchMode.hostLibrary;
   UiPartySearchPage? _results;
+  List<UiPartyOnlineTrack>? _onlineResults;
+  List<UiTrackRow>? _localResults;
   bool _searching = false;
   int? _addingId;
+  String? _addingOnlineKey;
+  int? _uploadingId;
   String? _feedback;
   String? _error;
 
@@ -45,12 +52,30 @@ class _PartyGuestSheetState extends State<PartyGuestSheet> {
     super.dispose();
   }
 
+  void _setMode(_PartySearchMode next) {
+    if (_mode == next) return;
+    setState(() {
+      _mode = next;
+      _results = null;
+      _onlineResults = null;
+      _localResults = null;
+      _error = null;
+      _feedback = null;
+    });
+    final q = _searchCtrl.text.trim();
+    if (q.isNotEmpty) {
+      unawaited(_runSearch(q));
+    }
+  }
+
   void _onQueryChanged(String value) {
     _debounce?.cancel();
     final q = value.trim();
     if (q.isEmpty) {
       setState(() {
         _results = null;
+        _onlineResults = null;
+        _localResults = null;
         _searching = false;
         _error = null;
       });
@@ -62,21 +87,45 @@ class _PartyGuestSheetState extends State<PartyGuestSheet> {
   }
 
   Future<void> _runSearch(String q) async {
+    final mode = _mode;
     setState(() {
       _searching = true;
       _error = null;
     });
-    final page = await widget.controller.searchPartyGuest(q, offset: 0, limit: 30);
-    if (!mounted) return;
-    setState(() {
-      _searching = false;
-      _results = page;
-      if (page == null) {
-        _error = friendlyErrorMessage(
-          widget.controller.lastError ?? t('Search failed'),
-        );
-      }
-    });
+    if (mode == _PartySearchMode.hostLibrary) {
+      final page =
+          await widget.controller.searchPartyGuest(q, offset: 0, limit: 30);
+      if (!mounted || _mode != mode) return;
+      setState(() {
+        _searching = false;
+        _results = page;
+        if (page == null) {
+          _error = friendlyErrorMessage(
+            widget.controller.lastError ?? t('Search failed'),
+          );
+        }
+      });
+    } else if (mode == _PartySearchMode.online) {
+      final items =
+          await widget.controller.searchPartyGuestOnline(q, limit: 25);
+      if (!mounted || _mode != mode) return;
+      setState(() {
+        _searching = false;
+        _onlineResults = items;
+        if (items == null) {
+          _error = friendlyErrorMessage(
+            widget.controller.lastError ?? t('Search failed'),
+          );
+        }
+      });
+    } else {
+      final items = await widget.controller.searchTracks(q, limit: 25);
+      if (!mounted || _mode != mode) return;
+      setState(() {
+        _searching = false;
+        _localResults = items;
+      });
+    }
   }
 
   Future<void> _addTrack(UiPartySearchTrack track) async {
@@ -90,11 +139,65 @@ class _PartyGuestSheetState extends State<PartyGuestSheet> {
     setState(() {
       _addingId = null;
       if (err == null) {
-        _feedback = t('Added "{title}" to the host queue', {'title': track.title});
+        _feedback =
+            t('Added "{title}" to the host queue', {'title': track.title});
       } else {
         _error = friendlyErrorMessage(err);
       }
     });
+  }
+
+  Future<void> _addOnlineTrack(UiPartyOnlineTrack track) async {
+    final key = '${track.sourceId}:${track.externalId}';
+    setState(() {
+      _addingOnlineKey = key;
+      _error = null;
+      _feedback = null;
+    });
+    final err = await widget.controller.addPartyGuestOnlineTrack(track);
+    if (!mounted) return;
+    setState(() {
+      _addingOnlineKey = null;
+      if (err == null) {
+        _feedback =
+            t('Added "{title}" to the host queue', {'title': track.title});
+      } else {
+        _error = friendlyErrorMessage(err);
+      }
+    });
+  }
+
+  Future<void> _uploadLocalTrack(UiTrackRow track) async {
+    final id = track.id.toInt();
+    setState(() {
+      _uploadingId = id;
+      _error = null;
+      _feedback = null;
+    });
+    final err = await widget.controller.uploadPartyGuestTrack(id);
+    if (!mounted) return;
+    setState(() {
+      _uploadingId = null;
+      if (err == null) {
+        _feedback = t(
+          'Sent "{title}" to the host queue',
+          {'title': track.title},
+        );
+      } else {
+        _error = friendlyErrorMessage(err);
+      }
+    });
+  }
+
+  String _searchHint() {
+    switch (_mode) {
+      case _PartySearchMode.hostLibrary:
+        return t('Search host library to add tracks...');
+      case _PartySearchMode.online:
+        return t('Search online tracks via host...');
+      case _PartySearchMode.myDevice:
+        return t('Search your library to send to host...');
+    }
   }
 
   @override
@@ -221,7 +324,37 @@ class _PartyGuestSheetState extends State<PartyGuestSheet> {
                     ),
                   ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _ModeChip(
+                          label: t('Host Library'),
+                          icon: AppIcons.library,
+                          active: _mode == _PartySearchMode.hostLibrary,
+                          onTap: () => _setMode(_PartySearchMode.hostLibrary),
+                        ),
+                        const SizedBox(width: 8),
+                        _ModeChip(
+                          label: t('Online'),
+                          icon: AppIcons.sources,
+                          active: _mode == _PartySearchMode.online,
+                          onTap: () => _setMode(_PartySearchMode.online),
+                        ),
+                        const SizedBox(width: 8),
+                        _ModeChip(
+                          label: t('My Device'),
+                          icon: AppIcons.upload,
+                          active: _mode == _PartySearchMode.myDevice,
+                          onTap: () => _setMode(_PartySearchMode.myDevice),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
                   child: TextField(
                     controller: _searchCtrl,
                     onChanged: _onQueryChanged,
@@ -230,7 +363,7 @@ class _PartyGuestSheetState extends State<PartyGuestSheet> {
                     },
                     decoration: InputDecoration(
                       prefixIcon: const Icon(AppIcons.search, size: 18),
-                      hintText: t('Search host library to add tracks...'),
+                      hintText: _searchHint(),
                       isDense: true,
                       suffixIcon: _searchCtrl.text.isNotEmpty
                           ? IconButton(
@@ -269,9 +402,16 @@ class _PartyGuestSheetState extends State<PartyGuestSheet> {
                 Expanded(
                   child: _searching
                       ? const Center(child: CircularProgressIndicator())
-                      : _results != null
+                      : _mode == _PartySearchMode.hostLibrary &&
+                              _results != null
                           ? _buildSearchResults(_results!)
-                          : _buildUpNext(state),
+                          : _mode == _PartySearchMode.online &&
+                                  _onlineResults != null
+                              ? _buildOnlineResults(_onlineResults!)
+                              : _mode == _PartySearchMode.myDevice &&
+                                      _localResults != null
+                                  ? _buildLocalResults(_localResults!)
+                                  : _buildUpNext(state),
                 ),
               ],
             );
@@ -323,6 +463,114 @@ class _PartyGuestSheetState extends State<PartyGuestSheet> {
                   onPressed: () => _addTrack(item),
                   icon: const Icon(
                     AppIcons.plus,
+                    size: 18,
+                    color: AppTheme.accent500,
+                  ),
+                ),
+        );
+      },
+    );
+  }
+
+  Widget _buildOnlineResults(List<UiPartyOnlineTrack> items) {
+    if (items.isEmpty) {
+      return Center(
+        child: Text(
+          t('No online tracks found'),
+          style: const TextStyle(fontSize: 13, color: AppTheme.zinc400),
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+      itemCount: items.length,
+      separatorBuilder: (_, _) =>
+          const Divider(height: 1, color: AppTheme.zinc800),
+      itemBuilder: (_, i) {
+        final item = items[i];
+        final key = '${item.sourceId}:${item.externalId}';
+        final busy = _addingOnlineKey == key;
+        return ListTile(
+          dense: true,
+          title: Text(
+            item.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13.5, color: AppTheme.zinc100),
+          ),
+          subtitle: Text(
+            [item.artist, if (item.album.isNotEmpty) item.album].join(' · '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: AppTheme.zinc400),
+          ),
+          trailing: busy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : IconButton(
+                  tooltip: t('Add to queue'),
+                  onPressed: _addingOnlineKey != null
+                      ? null
+                      : () => _addOnlineTrack(item),
+                  icon: const Icon(
+                    AppIcons.plus,
+                    size: 18,
+                    color: AppTheme.accent500,
+                  ),
+                ),
+        );
+      },
+    );
+  }
+
+  Widget _buildLocalResults(List<UiTrackRow> items) {
+    if (items.isEmpty) {
+      return Center(
+        child: Text(
+          t('No matching tracks on this device'),
+          style: const TextStyle(fontSize: 13, color: AppTheme.zinc400),
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+      itemCount: items.length,
+      separatorBuilder: (_, _) =>
+          const Divider(height: 1, color: AppTheme.zinc800),
+      itemBuilder: (_, i) {
+        final item = items[i];
+        final id = item.id.toInt();
+        final busy = _uploadingId == id;
+        return ListTile(
+          dense: true,
+          title: Text(
+            item.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13.5, color: AppTheme.zinc100),
+          ),
+          subtitle: Text(
+            [item.artist, if (item.album.isNotEmpty) item.album].join(' · '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: AppTheme.zinc400),
+          ),
+          trailing: busy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : IconButton(
+                  tooltip: t('Send to host queue'),
+                  onPressed: _uploadingId != null
+                      ? null
+                      : () => _uploadLocalTrack(item),
+                  icon: const Icon(
+                    AppIcons.upload,
                     size: 18,
                     color: AppTheme.accent500,
                   ),
@@ -407,6 +655,60 @@ class _PartyGuestSheetState extends State<PartyGuestSheet> {
           ),
         );
       },
+    );
+  }
+}
+
+class _ModeChip extends StatelessWidget {
+  const _ModeChip({
+    required this.label,
+    required this.icon,
+    required this.active,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: active ? AppTheme.accentMuted : AppTheme.zinc950,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: active ? AppTheme.accent500 : AppTheme.zinc800,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 14,
+                color: active ? AppTheme.accent400 : AppTheme.zinc400,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: active ? AppTheme.zinc100 : AppTheme.zinc400,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

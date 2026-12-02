@@ -2148,6 +2148,12 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
             .unwrap_or_else(|| data_path.join("Downloads"))
             .join("NeoModern");
         let downloads_tx = event_tx.clone();
+        let post_lib = Arc::clone(&library);
+        let post_metadata = Arc::clone(&metadata);
+        let post_lyrics = Arc::clone(&lyrics);
+        let post_player = Arc::clone(&player);
+        let post_session = Arc::clone(&session);
+        let post_tx = event_tx.clone();
         let online = OnlineService::new(
             cache_path.join("online-covers"),
             default_download_dir,
@@ -2156,7 +2162,18 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
             }),
             session.net_policy(),
         )
-        .with_artist_images_dir(library.artist_images_dir());
+        .with_artist_images_dir(library.artist_images_dir())
+        .with_on_downloaded(Arc::new(move |paths| {
+            spawn_post_download_pipeline(
+                Arc::clone(&post_lib),
+                Arc::clone(&post_metadata),
+                Arc::clone(&post_lyrics),
+                Arc::clone(&post_player),
+                Arc::clone(&post_session),
+                post_tx.clone(),
+                paths,
+            );
+        }));
         #[cfg(not(target_os = "android"))]
         let online = online.with_tools_dir(data_path.join("tools"));
         let online = Arc::new(online);
@@ -4545,6 +4562,11 @@ pub async fn source_provider_play(
         let cache = state.stream_cache.clone();
         let net = state.session.net_policy();
         let lib = Arc::clone(&state.library);
+        let metadata = Arc::clone(&state.metadata);
+        let lyrics = Arc::clone(&state.lyrics);
+        let player = Arc::clone(&state.player);
+        let session = Arc::clone(&state.session);
+        let event_tx = state.event_tx.clone();
         let data_dir = state.data_dir.clone();
         let bg_url = stream_url.clone();
         let bg_provider = provider_id.clone();
@@ -4567,11 +4589,20 @@ pub async fn source_provider_play(
                     let s = cache.settings();
                     if s.auto_save_to_library {
                         let target = resolve_stream_save_folder(&s, &lib, &data_dir);
-                        if cache.save_to_folder(&entry.key, &target).is_ok() {
+                        if let Ok(saved_path) = cache.save_to_folder(&entry.key, &target) {
                             let _ = lib.add_folder(&target.to_string_lossy());
                             if let Ok(folders) = lib.folders() {
                                 lib.start_scan(folders);
                             }
+                            spawn_post_download_pipeline(
+                                Arc::clone(&lib),
+                                Arc::clone(&metadata),
+                                Arc::clone(&lyrics),
+                                Arc::clone(&player),
+                                Arc::clone(&session),
+                                event_tx.clone(),
+                                vec![saved_path],
+                            );
                         }
                     }
                 }
@@ -4837,7 +4868,130 @@ pub fn stream_cache_save_to_library(key: String) -> Result<String, String> {
     if let Ok(folders) = state.library.folders() {
         state.library.start_scan(folders);
     }
+    spawn_post_download_pipeline(
+        Arc::clone(&state.library),
+        Arc::clone(&state.metadata),
+        Arc::clone(&state.lyrics),
+        Arc::clone(&state.player),
+        Arc::clone(&state.session),
+        state.event_tx.clone(),
+        vec![saved.clone()],
+    );
     Ok(saved.to_string_lossy().into_owned())
+}
+
+/// Runs silently in the background after online downloads (or stream-cache saves)
+/// finish:
+/// 1. Waits briefly for the library scanner to index the new audio file(s).
+/// 2. If `Feature::Metadata` is allowed and the track has missing tags or cover,
+///    runs MusicBrainz matching and auto-applies ONLY high-confidence (>= 85%) matches.
+/// 3. If `Feature::Lyrics` is allowed, pre-fetches synced/plain lyrics via LRCLIB
+///    so downloaded tracks are ready for offline playback.
+fn spawn_post_download_pipeline(
+    lib: Arc<Library>,
+    metadata: Arc<MetadataService>,
+    lyrics: Arc<LyricsService>,
+    player: Arc<Player>,
+    session: Arc<SessionStore>,
+    event_tx: broadcast::Sender<UiEvent>,
+    paths: Vec<PathBuf>,
+) {
+    if paths.is_empty() || !session.auto_process_downloads() {
+        return;
+    }
+    let _ = std::thread::Builder::new()
+        .name("post-download-enrich".into())
+        .spawn(move || {
+            let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            else {
+                return;
+            };
+            rt.block_on(async move {
+                const AUTO_APPLY_MIN_SCORE: u8 = 85;
+                let mut any_updated = false;
+
+                for (idx, path) in paths.into_iter().enumerate() {
+                    if !session.auto_process_downloads() {
+                        break;
+                    }
+                    if idx > 0 {
+                        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+                    }
+                    let path_str = path.to_string_lossy().into_owned();
+
+                    // Wait up to 8s for the asynchronous library scan to index the file.
+                    let mut track_row = None;
+                    for _ in 0..32 {
+                        if let Ok(Some(row)) = lib.track_row_by_path(&path_str) {
+                            track_row = Some(row);
+                            break;
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                    }
+                    let Some(mut row) = track_row else {
+                        continue;
+                    };
+
+                    // Step 1: High-confidence MusicBrainz tag & cover completion when incomplete.
+                    if session.net_allowed(Feature::Metadata) {
+                        let album_trimmed = row.album.trim();
+                        let album_missing = album_trimmed.is_empty()
+                            || album_trimmed.eq_ignore_ascii_case("unknown album");
+                        let year_missing = row.year.is_none_or(|y| y <= 0);
+                        let track_no_missing = row.track_no.is_none_or(|n| n == 0);
+                        let cover_missing = lib
+                            .track_album(row.id)
+                            .ok()
+                            .flatten()
+                            .and_then(|a| a.cover)
+                            .is_none();
+
+                        if (album_missing || year_missing || track_no_missing || cover_missing)
+                            && let Ok(candidates) = metadata.match_track(&lib, row.id).await
+                            && let Some(best) = candidates
+                                .into_iter()
+                                .find(|c| c.score >= AUTO_APPLY_MIN_SCORE)
+                        {
+                            let mut proposal = best.proposal;
+                            proposal.cover = cover_missing;
+                            if let Ok(outcome) =
+                                metadata.apply(&lib, proposal, player.current_path()).await
+                                && (outcome.updated > 0 || outcome.cover.is_some())
+                            {
+                                refresh_player_meta(&lib, &player, &outcome.updated_paths);
+                                any_updated = true;
+                                if let Ok(Some(refreshed)) = lib.track_row_by_path(&path_str) {
+                                    row = refreshed;
+                                }
+                            }
+                        }
+                    }
+
+                    // Step 2: Pre-fetch synced/plain lyrics so offline playback has lyrics ready.
+                    if session.net_allowed(Feature::Lyrics) {
+                        let opts = LyricsOptions::new(
+                            session.lyrics_save(),
+                            session.lyrics_netease() && session.net_allowed(Feature::Lyrics),
+                            player.current_path(),
+                        )
+                        .with_queue_meta(Some((row.title.clone(), row.artist.clone())));
+                        let duration_secs = row
+                            .duration_ms
+                            .filter(|&d| d > 0)
+                            .map(|d| d as f64 / 1000.0);
+                        let _ = lyrics
+                            .for_track_with(Arc::clone(&lib), path_str, duration_secs, false, &opts)
+                            .await;
+                    }
+                }
+
+                if any_updated {
+                    let _ = event_tx.send(UiEvent::DownloadsChanged);
+                }
+            });
+        });
 }
 
 pub fn stream_cache_remove(key: String) -> Result<UiStreamCacheStatus, String> {
@@ -4855,6 +5009,17 @@ pub fn app_get_close_to_tray() -> Result<bool, String> {
 pub fn app_set_close_to_tray(enabled: bool) -> Result<bool, String> {
     let state = core()?;
     state.session.set_close_to_tray(enabled);
+    state.session.save_now(&state.player.export_session());
+    Ok(enabled)
+}
+
+pub fn app_get_auto_process_downloads() -> Result<bool, String> {
+    Ok(core()?.session.auto_process_downloads())
+}
+
+pub fn app_set_auto_process_downloads(enabled: bool) -> Result<bool, String> {
+    let state = core()?;
+    state.session.set_auto_process_downloads(enabled);
     state.session.save_now(&state.player.export_session());
     Ok(enabled)
 }

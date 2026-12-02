@@ -219,6 +219,8 @@ struct DownloadWork {
     lib: Arc<Library>,
 }
 
+pub type DownloadedObserver = Arc<dyn Fn(Vec<PathBuf>) + Send + Sync>;
+
 pub struct OnlineService {
     covers_dir: PathBuf,
     /// Artist pictures: user data, so a cache clean-up does not mean
@@ -232,6 +234,7 @@ pub struct OnlineService {
     next_job_id: AtomicU64,
     stream_covers: Mutex<HashMap<String, String>>,
     on_jobs: JobsObserver,
+    on_downloaded: Arc<Mutex<Option<DownloadedObserver>>>,
     client: reqwest::Client,
     net: Arc<NetPolicy>,
     worker_tx: mpsc::Sender<DownloadWork>,
@@ -263,6 +266,7 @@ impl OnlineService {
         let (worker_tx, worker_rx) = mpsc::channel::<DownloadWork>();
         let jobs = Arc::new(Mutex::new(Vec::new()));
         let cancelled = Arc::new(Mutex::new(HashSet::new()));
+        let on_downloaded: Arc<Mutex<Option<DownloadedObserver>>> = Arc::new(Mutex::new(None));
 
         let client = client_builder()
             .timeout(HTTP_TIMEOUT)
@@ -274,6 +278,7 @@ impl OnlineService {
             let worker_jobs = Arc::clone(&jobs);
             let worker_cancelled = Arc::clone(&cancelled);
             let worker_observer = Arc::clone(&on_jobs);
+            let worker_on_downloaded = Arc::clone(&on_downloaded);
             let worker_covers = covers_dir.clone();
             let worker_client = client.clone();
             let worker_net = Arc::clone(&net);
@@ -285,6 +290,7 @@ impl OnlineService {
                         worker_jobs,
                         worker_cancelled,
                         worker_observer,
+                        worker_on_downloaded,
                         worker_covers,
                         worker_client,
                         worker_net,
@@ -304,6 +310,7 @@ impl OnlineService {
             next_job_id: AtomicU64::new(1),
             stream_covers: Mutex::new(HashMap::new()),
             on_jobs,
+            on_downloaded,
             client,
             net,
             worker_tx,
@@ -312,6 +319,13 @@ impl OnlineService {
             #[cfg(not(target_os = "android"))]
             tools: None,
         }
+    }
+
+    /// Invoked with the list of freshly downloaded audio files right after
+    /// their folder has been queued for library scanning.
+    pub fn with_on_downloaded(self, observer: DownloadedObserver) -> Self {
+        *self.on_downloaded.lock().unwrap_or_else(|e| e.into_inner()) = Some(observer);
+        self
     }
 
     /// Where artist pictures are kept (user data, not the cache).
@@ -1489,11 +1503,13 @@ fn update_job(
     on_jobs(&snapshot);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn download_worker(
     rx: mpsc::Receiver<DownloadWork>,
     jobs: Arc<Mutex<Vec<DownloadJob>>>,
     cancelled: Arc<Mutex<HashSet<u64>>>,
     on_jobs: JobsObserver,
+    on_downloaded: Arc<Mutex<Option<DownloadedObserver>>>,
     covers_dir: PathBuf,
     client: reqwest::Client,
     net: Arc<NetPolicy>,
@@ -1542,6 +1558,7 @@ fn download_worker(
         });
 
         let mut succeeded = 0usize;
+        let mut downloaded_paths: Vec<PathBuf> = Vec::new();
         let mut last_error: Option<String> = None;
         let mut cached_covers: HashMap<String, Option<Vec<u8>>> = HashMap::new();
 
@@ -1583,8 +1600,9 @@ fn download_worker(
                 &is_cancelled,
             );
             match result {
-                Ok(_path) => {
+                Ok(path) => {
                     succeeded += 1;
+                    downloaded_paths.push(path);
                     update_job(&jobs, &on_jobs, work.job_id, |j| {
                         j.done_tracks = succeeded;
                     });
@@ -1602,6 +1620,13 @@ fn download_worker(
 
         if succeeded > 0 {
             register_and_scan_dir(&work.lib, &work.download_dir);
+            if let Some(cb) = on_downloaded
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone()
+            {
+                cb(downloaded_paths);
+            }
         }
 
         cancelled
@@ -2370,6 +2395,8 @@ pub fn target_track_stem(track: &OnlineTrack) -> (Vec<String>, String) {
     (vec![artist, album_dir], stem)
 }
 
+pub use crate::library::tags::clean_online_title;
+
 pub fn write_downloaded_tags(
     path: &Path,
     track: &OnlineTrack,
@@ -2394,8 +2421,9 @@ pub fn write_downloaded_tags(
             "audio format does not support tags".into(),
         ));
     };
-    if !track.title.trim().is_empty() {
-        tag.set_title(track.title.trim().to_owned());
+    let clean_title = clean_online_title(&track.title);
+    if !clean_title.is_empty() {
+        tag.set_title(clean_title);
     }
     if !track.artist.trim().is_empty() {
         tag.set_artist(track.artist.trim().to_owned());

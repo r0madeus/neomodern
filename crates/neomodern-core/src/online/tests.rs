@@ -641,6 +641,7 @@ fn queued_downloads_are_skipped_without_starting_ytdlp() {
         Arc::clone(&jobs),
         Arc::new(Mutex::new(HashSet::new())),
         Arc::new(|_| {}),
+        Arc::new(Mutex::new(None)),
         dir.path().join("covers"),
         reqwest::Client::new(),
         Arc::clone(&policy),

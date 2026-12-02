@@ -930,6 +930,7 @@ class AppStrings {
     'Added to queue': 'Sıraya eklendi',
     'Still caching stream — try again in a moment.':
         'Akış hâlâ önbelleğe alınıyor — birkaç saniye sonra tekrar dene.',
+    'Already saved to library': 'Kütüphaneye zaten kaydedildi',
   };
 }
 

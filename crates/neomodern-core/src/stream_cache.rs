@@ -271,6 +271,15 @@ impl StreamCache {
             (src, entry)
         };
 
+        // Idempotent guard: if this cached stream was already saved and the
+        // file still exists on disk, return it without creating duplicates.
+        if let Some(ref existing) = entry.saved_path {
+            let existing_path = PathBuf::from(existing);
+            if existing_path.is_file() {
+                return Ok(existing_path);
+            }
+        }
+
         std::fs::create_dir_all(target_dir).map_err(|e| e.to_string())?;
         let ext = Path::new(&entry.file_name)
             .extension()
@@ -287,11 +296,14 @@ impl StreamCache {
             &base_label
         });
 
-        let mut dest = target_dir.join(format!("{safe_stem}.{ext}"));
-        let mut suffix = 2u32;
-        while dest.exists() {
-            dest = target_dir.join(format!("{safe_stem} ({suffix}).{ext}"));
-            suffix += 1;
+        let dest = target_dir.join(format!("{safe_stem}.{ext}"));
+        if dest.is_file() {
+            let mut guard = self.lock();
+            if let Some(e) = guard.entries.get_mut(key) {
+                e.saved_path = Some(dest.to_string_lossy().into_owned());
+            }
+            self.persist_locked(&guard);
+            return Ok(dest);
         }
         std::fs::copy(&src, &dest).map_err(|e| e.to_string())?;
 
@@ -659,5 +671,29 @@ mod tests {
         }
         assert!(!p1.exists());
         assert!(p2.is_file());
+    }
+
+    #[test]
+    fn save_to_folder_is_idempotent_and_never_creates_duplicates() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cache = StreamCache::open(tmp.path().join("cache"));
+        let (entry, _) = cache
+            .put_bytes(
+                "online",
+                "yt-1",
+                "Amentü",
+                "toparlanın gitmiyoruz.",
+                "m4a",
+                b"audio-data",
+            )
+            .unwrap();
+        let dest_dir = tmp.path().join("Saved Streams");
+        let first = cache.save_to_folder(&entry.key, &dest_dir).unwrap();
+        let second = cache.save_to_folder(&entry.key, &dest_dir).unwrap();
+        let third = cache.save_to_folder(&entry.key, &dest_dir).unwrap();
+        assert_eq!(first, second);
+        assert_eq!(second, third);
+        let count = std::fs::read_dir(&dest_dir).unwrap().count();
+        assert_eq!(count, 1, "repeated saves must never create duplicate files");
     }
 }

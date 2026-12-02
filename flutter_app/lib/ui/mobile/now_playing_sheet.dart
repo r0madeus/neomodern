@@ -13,6 +13,7 @@ import 'package:neomodern/ui/mobile/cover_tint.dart';
 import 'package:neomodern/ui/tinted_backdrop.dart';
 import 'package:neomodern/ui/widgets/lyrics_timing_control.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
+import 'package:neomodern/ui/widgets/online_save_button.dart';
 import 'package:neomodern/ui/widgets/open_audio_files.dart';
 import 'package:neomodern/ui/widgets/swipe_track_action.dart';
 
@@ -696,39 +697,13 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                         ),
                                       ] else if (current != null) ...[
                                         const SizedBox(width: 8),
-                                        IconButton(
-                                          tooltip: t('Save to library'),
-                                          icon: const Icon(
-                                            AppIcons.save,
-                                            size: 22,
-                                            color: Colors.white,
-                                          ),
-                                          onPressed: () async {
-                                            final title = current.title;
-                                            final saved = await ctrl
-                                                .saveCurrentOnlineToLibrary();
-                                            if (!context.mounted) return;
-                                            final messenger =
-                                                ScaffoldMessenger.maybeOf(
-                                              context,
-                                            );
-                                            messenger?.showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                  saved != null
-                                                      ? t(
-                                                          'Saved "{title}" to library',
-                                                          {'title': title},
-                                                        )
-                                                      : t(
-                                                          'Still caching stream — try again in a moment.',
-                                                        ),
-                                                ),
-                                                behavior:
-                                                    SnackBarBehavior.floating,
-                                              ),
-                                            );
-                                          },
+                                        OnlineSaveToLibraryButton(
+                                          controller: ctrl,
+                                          trackPath: current.path,
+                                          title: current.title,
+                                          artist: current.artist,
+                                          iconSize: 22,
+                                          light: true,
                                         ),
                                       ],
                                     ],

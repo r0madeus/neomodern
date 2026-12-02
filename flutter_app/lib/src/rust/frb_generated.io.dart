@@ -89,6 +89,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiPartyNowPlaying dco_decode_box_autoadd_ui_party_now_playing(dynamic raw);
 
   @protected
+  UiPartyOnlineTrack dco_decode_box_autoadd_ui_party_online_track(dynamic raw);
+
+  @protected
   UiPlayerSnapshot dco_decode_box_autoadd_ui_player_snapshot(dynamic raw);
 
   @protected
@@ -212,6 +215,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiPartyGuestInfo> dco_decode_list_ui_party_guest_info(dynamic raw);
+
+  @protected
+  List<UiPartyOnlineTrack> dco_decode_list_ui_party_online_track(dynamic raw);
 
   @protected
   List<UiPartyRecent> dco_decode_list_ui_party_recent(dynamic raw);
@@ -506,6 +512,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiPartyNowPlaying dco_decode_ui_party_now_playing(dynamic raw);
 
   @protected
+  UiPartyOnlineTrack dco_decode_ui_party_online_track(dynamic raw);
+
+  @protected
   UiPartyRecent dco_decode_ui_party_recent(dynamic raw);
 
   @protected
@@ -714,6 +723,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  UiPartyOnlineTrack sse_decode_box_autoadd_ui_party_online_track(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UiPlayerSnapshot sse_decode_box_autoadd_ui_player_snapshot(
     SseDeserializer deserializer,
   );
@@ -885,6 +899,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiPartyGuestInfo> sse_decode_list_ui_party_guest_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiPartyOnlineTrack> sse_decode_list_ui_party_online_track(
     SseDeserializer deserializer,
   );
 
@@ -1269,6 +1288,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  UiPartyOnlineTrack sse_decode_ui_party_online_track(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UiPartyRecent sse_decode_ui_party_recent(SseDeserializer deserializer);
 
   @protected
@@ -1518,6 +1542,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_ui_party_online_track(
+    UiPartyOnlineTrack self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_ui_player_snapshot(
     UiPlayerSnapshot self,
     SseSerializer serializer,
@@ -1742,6 +1772,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_ui_party_guest_info(
     List<UiPartyGuestInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_party_online_track(
+    List<UiPartyOnlineTrack> self,
     SseSerializer serializer,
   );
 
@@ -2219,6 +2255,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_ui_party_now_playing(
     UiPartyNowPlaying self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_party_online_track(
+    UiPartyOnlineTrack self,
     SseSerializer serializer,
   );
 

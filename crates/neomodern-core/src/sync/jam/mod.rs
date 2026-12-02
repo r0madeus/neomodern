@@ -529,3 +529,80 @@ pub fn guest_name(raw: &str) -> String {
         name
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn jam_online_and_upload_commands_roundtrip_and_validate() {
+        let search = JamCmd::JamOnlineSearch {
+            id: 7,
+            query: "Daft Punk".into(),
+            limit: 15,
+        };
+        let parsed = JamCmd::parse(&search.to_bytes()).expect("valid online search");
+        assert_eq!(parsed, search);
+
+        let add = JamCmd::JamAddOnline {
+            id: 8,
+            source_id: "online".into(),
+            external_id: "abc123".into(),
+            title: "Instant Crush".into(),
+            artist: "Daft Punk".into(),
+            duration_ms: Some(337_000),
+        };
+        assert_eq!(JamCmd::parse(&add.to_bytes()).unwrap(), add);
+
+        let upload = JamCmd::JamUploadChunk {
+            id: 9,
+            upload_id: "u0123456789abcdef".into(),
+            title: "My Track".into(),
+            artist: "Local Artist".into(),
+            ext: "mp3".into(),
+            total_bytes: 1024,
+            offset: 0,
+            data_b64: "AAAA".into(),
+        };
+        assert_eq!(JamCmd::parse(&upload.to_bytes()).unwrap(), upload);
+    }
+
+    #[test]
+    fn jam_upload_rejects_traversal_bad_ext_and_oversize() {
+        let traversal = JamCmd::JamUploadChunk {
+            id: 1,
+            upload_id: "../evil".into(),
+            title: "X".into(),
+            artist: "Y".into(),
+            ext: "mp3".into(),
+            total_bytes: 10,
+            offset: 0,
+            data_b64: "AA==".into(),
+        };
+        assert!(traversal.validate().is_err());
+
+        let bad_ext = JamCmd::JamUploadChunk {
+            id: 2,
+            upload_id: "ok123".into(),
+            title: "X".into(),
+            artist: "Y".into(),
+            ext: "exe".into(),
+            total_bytes: 10,
+            offset: 0,
+            data_b64: "AA==".into(),
+        };
+        assert!(bad_ext.validate().is_err());
+
+        let too_big = JamCmd::JamUploadChunk {
+            id: 3,
+            upload_id: "ok123".into(),
+            title: "X".into(),
+            artist: "Y".into(),
+            ext: "flac".into(),
+            total_bytes: MAX_UPLOAD_BYTES + 1,
+            offset: 0,
+            data_b64: "AA==".into(),
+        };
+        assert!(too_big.validate().is_err());
+    }
+}

@@ -191,16 +191,21 @@ class _GenreViewState extends State<GenreView> {
 
     return SmoothScrollWrapper(
       controller: _scrollCtrl,
-      child: ListView(
+      child: CustomScrollView(
         controller: _scrollCtrl,
-        padding: EdgeInsets.fromLTRB(
-          hPad,
-          widget.showBackButton ? 16 : 12,
-          hPad,
-          widget.bottomPadding ?? 32,
-        ),
-        children: [
-          if (widget.showBackButton) ...[
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              hPad,
+              widget.showBackButton ? 16 : 12,
+              hPad,
+              0,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.showBackButton) ...[
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
@@ -436,52 +441,81 @@ class _GenreViewState extends State<GenreView> {
               ),
             ),
             const SizedBox(height: 10),
-            for (var i = 0; i < _tracks.length; i++)
-              if (widget.trackRowBuilder != null)
-                widget.trackRowBuilder!(
-                  context,
-                  i,
-                  _tracks[i],
-                  () => ctrl.playGenre(d.name, startIndex: i),
-                )
-              else
-                SizedBox(
-                  height: 56,
-                  child: DesktopTrackRow(
-                    indexLabel: '${i + 1}',
-                    track: _tracks[i],
-                    controller: ctrl,
-                    isActive: activePath == _tracks[i].path,
-                    horizontalPadding: 10,
-                    numberColumnWidth: 36,
-                    onTap: () => ctrl.playGenre(d.name, startIndex: i),
-                    onPlay: () => ctrl.playGenre(d.name, startIndex: i),
-                    onOpenArtist: widget.onOpenArtist,
-                    onOpenAlbum: widget.onOpenAlbum,
-                  ),
-                ),
-            if (_loadingMore)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Center(
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                ),
-              )
-            else if (_tracks.length < d.trackCount)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Center(
-                  child: OutlinedButton(
-                    onPressed: _loadMore,
-                    child: Text(t('Load more')),
-                  ),
+          ],
+                ],
+              ),
+            ),
+          ),
+          if (d != null && d.trackCount > 0) ...[
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: hPad),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, i) {
+                    if (widget.trackRowBuilder != null) {
+                      return widget.trackRowBuilder!(
+                        context,
+                        i,
+                        _tracks[i],
+                        () => ctrl.playGenre(d.name, startIndex: i),
+                      );
+                    }
+                    return SizedBox(
+                      height: 56,
+                      child: DesktopTrackRow(
+                        indexLabel: '${i + 1}',
+                        track: _tracks[i],
+                        controller: ctrl,
+                        isActive: activePath == _tracks[i].path,
+                        horizontalPadding: 10,
+                        numberColumnWidth: 36,
+                        onTap: () => ctrl.playGenre(d.name, startIndex: i),
+                        onPlay: () => ctrl.playGenre(d.name, startIndex: i),
+                        onOpenArtist: widget.onOpenArtist,
+                        onOpenAlbum: widget.onOpenAlbum,
+                      ),
+                    );
+                  },
+                  childCount: _tracks.length,
                 ),
               ),
-          ],
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                hPad,
+                0,
+                hPad,
+                widget.bottomPadding ?? 32,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: _loadingMore
+                    ? const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        child: Center(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      )
+                    : _tracks.length < d.trackCount
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Center(
+                              child: OutlinedButton(
+                                onPressed: _loadMore,
+                                child: Text(t('Load more')),
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+              ),
+            ),
+          ] else
+            SliverToBoxAdapter(
+              child: SizedBox(height: widget.bottomPadding ?? 32),
+            ),
         ],
       ),
     );

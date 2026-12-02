@@ -8,8 +8,11 @@ import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
+import 'package:neomodern/ui/downloads_view.dart';
+import 'package:neomodern/ui/folders_view.dart';
 import 'package:neomodern/ui/genre_view.dart';
 import 'package:neomodern/ui/mobile/sticky_play.dart';
+import 'package:neomodern/ui/offline_cache_playlist_view.dart';
 import 'package:neomodern/ui/online_album_dialog.dart';
 import 'package:neomodern/ui/playlist_cover_dialog.dart';
 import 'package:neomodern/ui/recap_view.dart';
@@ -2190,6 +2193,66 @@ class MobileSourcesPage extends StatelessWidget {
     return MobileSimplePage(
       title: t('Sources'),
       child: SourcesView(controller: controller),
+    );
+  }
+}
+
+class MobileFoldersPage extends StatelessWidget {
+  const MobileFoldersPage({
+    super.key,
+    required this.controller,
+    required this.onOpenArtist,
+    required this.onOpenAlbum,
+  });
+
+  final PlayerController controller;
+  final ValueChanged<String> onOpenArtist;
+  final ValueChanged<PlatformInt64> onOpenAlbum;
+
+  @override
+  Widget build(BuildContext context) {
+    return MobileSimplePage(
+      title: t('Folders'),
+      child: FoldersView(
+        controller: controller,
+        compact: true,
+        onOpenArtist: onOpenArtist,
+        onOpenAlbum: onOpenAlbum,
+      ),
+    );
+  }
+}
+
+class MobileOfflinePage extends StatelessWidget {
+  const MobileOfflinePage({super.key, required this.controller});
+
+  final PlayerController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return MobileSimplePage(
+      title: t('Offline'),
+      child: OfflineCachePlaylistView(
+        controller: controller,
+        compact: true,
+      ),
+    );
+  }
+}
+
+class MobileDownloadsPage extends StatelessWidget {
+  const MobileDownloadsPage({super.key, required this.controller});
+
+  final PlayerController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return MobileSimplePage(
+      title: t('Downloads'),
+      child: DownloadsView(
+        controller: controller,
+        compact: true,
+      ),
     );
   }
 }

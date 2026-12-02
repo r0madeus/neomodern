@@ -833,7 +833,15 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                             : AppIcons.repeat,
                                         size: 24,
                                         active: snap.repeat != 'off',
-                                        tooltip: t('Repeat: ${snap.repeat}'),
+                                        tooltip: t('Repeat: {mode}', {
+                                          'mode': t(
+                                            snap.repeat == 'one'
+                                                ? 'One'
+                                                : snap.repeat == 'all'
+                                                    ? 'All'
+                                                    : 'Off',
+                                          ),
+                                        }),
                                         onPressed: ctrl.cycleRepeat,
                                       ),
                                     ],
@@ -1223,7 +1231,7 @@ class _BelowFoldLyricsCardState extends State<_BelowFoldLyricsCard> {
                     const SizedBox(width: 8),
                     _DarkCircleButton(
                       icon: AppIcons.expand,
-                      tooltip: 'Expand Lyrics',
+                      tooltip: t('Expand Lyrics'),
                       onPressed: widget.onExpand,
                     ),
                   ],
@@ -1500,9 +1508,9 @@ class _MobileSleepTimerButtonState extends State<_MobileSleepTimerButton> {
                 ),
               ListTile(
                 dense: true,
-                title: const Text(
-                  'End of this song',
-                  style: TextStyle(color: AppTheme.zinc100),
+                title: Text(
+                  t('End of this song'),
+                  style: const TextStyle(color: AppTheme.zinc100),
                 ),
                 trailing: snap.sleepEndOfTrack
                     ? const Icon(
@@ -1520,9 +1528,9 @@ class _MobileSleepTimerButtonState extends State<_MobileSleepTimerButton> {
                 const Divider(color: AppTheme.zinc800),
                 ListTile(
                   dense: true,
-                  title: const Text(
-                    'Turn off timer',
-                    style: TextStyle(color: AppTheme.danger),
+                  title: Text(
+                    t('Turn off timer'),
+                    style: const TextStyle(color: AppTheme.danger),
                   ),
                   onTap: () {
                     Navigator.of(sheetCtx).pop();

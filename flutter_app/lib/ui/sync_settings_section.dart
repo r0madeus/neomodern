@@ -301,14 +301,15 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                     side: const BorderSide(color: AppTheme.zinc800),
                   ),
                   icon: const Icon(AppIcons.refresh, size: 16),
-                  label: const Text('Sync Now'),
+                  label: Text(t('Sync Now')),
                 )
               : null,
           children: [
             _RowToggle(
-              title: 'Allow phone connections',
-              subtitle:
-                  'Listen on your local network so paired phones can sync and control playback',
+              title: t('Allow phone connections'),
+              subtitle: t(
+                'Listen on your local network so paired phones can sync and control playback',
+              ),
               value: allowPhones,
               onChanged: ctrl.setAllowPhoneConnections,
             ),
@@ -319,9 +320,9 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                   child: TextField(
                     controller: _deviceNameCtrl,
                     enabled: !_savingName,
-                    decoration: const InputDecoration(
-                      labelText: 'Device name',
-                      hintText: 'My Computer',
+                    decoration: InputDecoration(
+                      labelText: t('Device name'),
+                      hintText: t('My Computer'),
                     ),
                     onSubmitted: (_) => _saveDeviceName(),
                   ),
@@ -333,7 +334,7 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                     foregroundColor: AppTheme.zinc100,
                     side: const BorderSide(color: AppTheme.zinc800),
                   ),
-                  child: const Text('Save'),
+                  child: Text(t('Save')),
                 ),
               ],
             ),
@@ -356,7 +357,9 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                     ),
                     icon: const Icon(AppIcons.qrCode, size: 17),
                     label: Text(
-                      pairing != null ? 'Refresh Pairing Code' : 'Pair Phone',
+                      pairing != null
+                          ? t('Refresh Pairing Code')
+                          : t('Pair Phone'),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -364,7 +367,7 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                     const SizedBox(width: 8),
                     TextButton(
                       onPressed: ctrl.closePairing,
-                      child: const Text('Close'),
+                      child: Text(t('Close')),
                     ),
                   ],
                   const Spacer(),
@@ -405,9 +408,9 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'PAIRING CODE',
-                              style: TextStyle(
+                            Text(
+                              t('PAIRING CODE'),
+                              style: const TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
                                 letterSpacing: 0.9,
@@ -427,7 +430,13 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Profile: ${pairing.profileName} · Expires in ${pairing.remainingSecs}s',
+                              t(
+                                'Profile: {name} · Expires in {secs}s',
+                                {
+                                  'name': pairing.profileName,
+                                  'secs': '${pairing.remainingSecs}',
+                                },
+                              ),
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: AppTheme.zinc400,
@@ -452,9 +461,9 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
               ],
             ],
             const SizedBox(height: 16),
-            const Text(
-              'PAIRED DEVICES',
-              style: TextStyle(
+            Text(
+              t('PAIRED DEVICES'),
+              style: const TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.9,
@@ -463,9 +472,9 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
             ),
             const SizedBox(height: 8),
             if (peers.isEmpty)
-              const Text(
-                'No paired devices yet.',
-                style: TextStyle(fontSize: 12.5, color: AppTheme.zinc400),
+              Text(
+                t('No paired devices yet.'),
+                style: const TextStyle(fontSize: 12.5, color: AppTheme.zinc400),
               )
             else
               for (var i = 0; i < peers.length; i++) ...[
@@ -653,10 +662,10 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
               if (!partyRunning) ...[
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Start a local Party Queue so nearby devices can scan or enter a join code to append tracks.',
-                      style: TextStyle(
+                      t('Start a local Party Queue so nearby devices can scan or enter a join code to append tracks.'),
+                      style: const TextStyle(
                         fontSize: 12.5,
                         color: AppTheme.zinc400,
                       ),
@@ -670,9 +679,9 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                       foregroundColor: AppTheme.zinc950,
                     ),
                     icon: const Icon(Icons.group_add_rounded, size: 17),
-                    label: const Text(
-                      'Start Session',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                    label: Text(
+                      t('Start Session'),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
@@ -701,9 +710,9 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'JOIN CODE',
-                            style: TextStyle(
+                          Text(
+                            t('JOIN CODE'),
+                            style: const TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w600,
                               letterSpacing: 0.9,
@@ -743,7 +752,7 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                                   side: const BorderSide(color: AppTheme.zinc800),
                                 ),
                                 icon: const Icon(AppIcons.refresh, size: 16),
-                                label: const Text('New Code'),
+                                label: Text(t('New Code')),
                               ),
                               FilledButton.icon(
                                 onPressed: ctrl.endParty,
@@ -752,7 +761,7 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                                   foregroundColor: Colors.white,
                                 ),
                                 icon: const Icon(AppIcons.stop, size: 16),
-                                label: const Text('End Session'),
+                                label: Text(t('End Session')),
                               ),
                             ],
                           ),
@@ -763,9 +772,9 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'GUESTS',
-                style: TextStyle(
+              Text(
+                t('GUESTS'),
+                style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0.9,
@@ -774,9 +783,9 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
               ),
               const SizedBox(height: 6),
               if (party == null || party.guests.isEmpty)
-                const Text(
-                  'No guests have joined yet.',
-                  style: TextStyle(fontSize: 12.5, color: AppTheme.zinc400),
+                Text(
+                  t('No guests have joined yet.'),
+                  style: const TextStyle(fontSize: 12.5, color: AppTheme.zinc400),
                 )
               else
                 for (final g in party.guests)
@@ -805,7 +814,7 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                           ),
                         ),
                         Text(
-                          '${g.added} added',
+                          t('{n} added', {'n': '${g.added}'}),
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppTheme.zinc400,
@@ -814,9 +823,9 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                         const SizedBox(width: 8),
                         TextButton(
                           onPressed: () => ctrl.removePartyGuest(g.id),
-                          child: const Text(
-                            'Remove',
-                            style: TextStyle(color: AppTheme.danger),
+                          child: Text(
+                            t('Remove'),
+                            style: const TextStyle(color: AppTheme.danger),
                           ),
                         ),
                       ],
@@ -824,9 +833,9 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                   ),
               if (party != null && party.recent.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                const Text(
-                  'RECENT GUEST ADDITIONS',
-                  style: TextStyle(
+                Text(
+                  t('RECENT GUEST ADDITIONS'),
+                  style: const TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 0.9,

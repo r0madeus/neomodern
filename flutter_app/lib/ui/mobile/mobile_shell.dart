@@ -159,7 +159,7 @@ class _MobileShellState extends State<MobileShell> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('QR scan failed: $e'),
+          content: Text(t('QR scan failed: {error}', {'error': '$e'})),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -188,20 +188,20 @@ class _MobileShellState extends State<MobileShell> {
       context: context,
       builder: (dialogCtx) => AlertDialog(
         backgroundColor: AppTheme.zinc900,
-        title: const Row(
+        title: Row(
           children: [
-            Icon(
+            const Icon(
               AppIcons.qrScan,
               size: 20,
               color: AppTheme.accent500,
             ),
-            SizedBox(width: 8),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Scanned QR Code',
+                t('Scanned QR Code'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
             ),
           ],
@@ -210,9 +210,9 @@ class _MobileShellState extends State<MobileShell> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Pairing / party code detected:',
-              style: TextStyle(fontSize: 12.5, color: AppTheme.zinc400),
+            Text(
+              t('Pairing / party code detected:'),
+              style: const TextStyle(fontSize: 12.5, color: AppTheme.zinc400),
             ),
             const SizedBox(height: 10),
             Container(
@@ -239,14 +239,14 @@ class _MobileShellState extends State<MobileShell> {
               unawaited(Clipboard.setData(ClipboardData(text: code)));
               Navigator.of(dialogCtx).pop();
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Copied QR code to clipboard.'),
+                SnackBar(
+                  content: Text(t('Copied QR code to clipboard.')),
                   behavior: SnackBarBehavior.floating,
                 ),
               );
             },
             icon: const Icon(AppIcons.copy, size: 16),
-            label: const Text('Copy'),
+            label: Text(t('Copy')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogCtx).pop(),
@@ -254,7 +254,7 @@ class _MobileShellState extends State<MobileShell> {
               backgroundColor: AppTheme.accent500,
               foregroundColor: AppTheme.zinc950,
             ),
-            child: const Text('Done'),
+            child: Text(t('Done')),
           ),
         ],
       ),
@@ -1069,7 +1069,7 @@ class _HomeTabState extends State<_HomeTab> {
                           ),
                         ),
                         child: Text(
-                          'Daily Mixes',
+                          t('Daily Mixes'),
                           style: AppTheme.displayStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w400,
@@ -2111,7 +2111,7 @@ class _SearchTabState extends State<_SearchTab> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            'No results for "$query"',
+            t('No results for "{query}"', {'query': query}),
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 15,
@@ -2713,9 +2713,9 @@ class _LibraryTabState extends State<_LibraryTab> {
                   AppIcons.playlistAdd,
                   color: AppTheme.zinc100,
                 ),
-                title: const Text(
-                  'New Playlist',
-                  style: TextStyle(
+                title: Text(
+                  t('New Playlist'),
+                  style: const TextStyle(
                     fontWeight: FontWeight.w600,
                     color: AppTheme.zinc50,
                   ),

@@ -324,7 +324,15 @@ class _PlayerBarState extends State<PlayerBar> {
                                 : AppIcons.repeat,
                             size: 20,
                             active: snap.repeat != 'off',
-                            tooltip: t('Repeat: ${snap.repeat}'),
+                            tooltip: t('Repeat: {mode}', {
+                              'mode': t(
+                                snap.repeat == 'one'
+                                    ? 'One'
+                                    : snap.repeat == 'all'
+                                        ? 'All'
+                                        : 'Off',
+                              ),
+                            }),
                             onPressed: ctrl.cycleRepeat,
                           ),
                         ],

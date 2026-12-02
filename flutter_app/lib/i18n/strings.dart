@@ -1260,6 +1260,8 @@ class AppStrings {
     'No matching tracks on this device': 'Bu cihazda eşleşen parça bulunamadı',
     'Sent "{title}" to the host queue': '"{title}" host sırasına gönderildi',
     'Send to host queue': 'Host sırasına gönder',
+    'Recent searches': 'Son aramalar',
+    'Remove from history': 'Geçmişten kaldır',
   };
 }
 

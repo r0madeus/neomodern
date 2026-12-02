@@ -340,7 +340,10 @@ void main() {
     expect(find.text('Albums'), findsOneWidget);
     expect(find.text('Artists'), findsOneWidget);
     expect(find.text('Songs'), findsOneWidget);
-    expect(find.text('Favorites'), findsNWidgets(2));
+    expect(find.text('Favorites'), findsOneWidget);
+    expect(find.text('Folders'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
+    expect(find.text('Downloads'), findsOneWidget);
   });
 
   testWidgets(

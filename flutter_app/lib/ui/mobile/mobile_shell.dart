@@ -11,9 +11,6 @@ import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
-import 'package:neomodern/ui/downloads_view.dart';
-import 'package:neomodern/ui/folders_view.dart';
-import 'package:neomodern/ui/offline_cache_playlist_view.dart';
 import 'package:neomodern/ui/mobile/mini_player.dart';
 import 'package:neomodern/ui/mobile/mobile_detail_pages.dart';
 import 'package:neomodern/ui/mobile/mobile_sheet.dart';
@@ -21,7 +18,6 @@ import 'package:neomodern/ui/mobile/now_playing_sheet.dart';
 import 'package:neomodern/ui/online_album_dialog.dart';
 import 'package:neomodern/ui/playlist_import_dialog.dart';
 import 'package:neomodern/ui/profiles_dialog.dart';
-import 'package:neomodern/ui/sources_view.dart';
 import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/widgets/error_toast.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
@@ -44,11 +40,6 @@ enum _LibraryFilter {
   albums,
   artists,
   songs,
-  folders,
-  offline,
-  downloads,
-  favorites,
-  sources,
 }
 
 enum _LibrarySort { recents, alpha }
@@ -353,6 +344,34 @@ class _MobileShellState extends State<MobileShell> {
     );
   }
 
+  void _openFolders() {
+    _pushDetail(
+      (_) => MobileFoldersPage(
+        controller: widget.controller,
+        onOpenArtist: _openArtist,
+        onOpenAlbum: _openAlbum,
+      ),
+    );
+  }
+
+  void _openOffline() {
+    _pushDetail(
+      (_) => MobileOfflinePage(controller: widget.controller),
+    );
+  }
+
+  void _openDownloads() {
+    _pushDetail(
+      (_) => MobileDownloadsPage(controller: widget.controller),
+    );
+  }
+
+  void _openSources() {
+    _pushDetail(
+      (_) => MobileSourcesPage(controller: widget.controller),
+    );
+  }
+
   void _openGenre(String genre) {
     _pushDetail(
       (_) => MobileGenrePage(
@@ -406,6 +425,10 @@ class _MobileShellState extends State<MobileShell> {
           onOpenFavorites: _openFavorites,
           onOpenSongs: _openSongs,
           onOpenSettings: _openSettings,
+          onOpenFolders: _openFolders,
+          onOpenOffline: _openOffline,
+          onOpenDownloads: _openDownloads,
+          onOpenSources: _openSources,
         ),
     };
   }
@@ -2660,6 +2683,10 @@ class _LibraryTab extends StatefulWidget {
     required this.onOpenFavorites,
     required this.onOpenSongs,
     required this.onOpenSettings,
+    required this.onOpenFolders,
+    required this.onOpenOffline,
+    required this.onOpenDownloads,
+    required this.onOpenSources,
   });
 
   final PlayerController controller;
@@ -2669,6 +2696,10 @@ class _LibraryTab extends StatefulWidget {
   final VoidCallback onOpenFavorites;
   final VoidCallback onOpenSongs;
   final VoidCallback onOpenSettings;
+  final VoidCallback onOpenFolders;
+  final VoidCallback onOpenOffline;
+  final VoidCallback onOpenDownloads;
+  final VoidCallback onOpenSources;
 
   @override
   State<_LibraryTab> createState() => _LibraryTabState();
@@ -2790,9 +2821,7 @@ class _LibraryTabState extends State<_LibraryTab> {
         text.toLowerCase().contains(q) ||
         sub.toLowerCase().contains(q);
 
-    if (_filter == _LibraryFilter.all ||
-        _filter == _LibraryFilter.playlists ||
-        _filter == _LibraryFilter.favorites) {
+    if (_filter == _LibraryFilter.all || _filter == _LibraryFilter.playlists) {
       if (matches(t('Favorites'), 'Playlist')) {
         out.add(
           _LibraryEntry(
@@ -2891,39 +2920,24 @@ class _LibraryTabState extends State<_LibraryTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Spotify-style "Your Library" header
+        // Editorial "Your Library" header (flush-left, no cramped leading icon)
         Padding(
-          padding: EdgeInsets.fromLTRB(16, topInset + 14, 8, 8),
+          padding: EdgeInsets.fromLTRB(16, topInset + 14, 8, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: const BoxDecoration(
-                      color: AppTheme.zinc800,
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      AppIcons.library,
-                      size: 16,
-                      color: AppTheme.accent400,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'Your Library',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.displayStyle(
-                        fontSize: 26,
+                        fontSize: 28,
                         fontWeight: FontWeight.w400,
                         color: AppTheme.editorialPaper,
-                        letterSpacing: -0.2,
+                        letterSpacing: -0.3,
                       ),
                     ),
                   ),
@@ -2931,7 +2945,7 @@ class _LibraryTabState extends State<_LibraryTab> {
                     tooltip: 'Search your library',
                     icon: const Icon(
                       AppIcons.search,
-                      size: 24,
+                      size: 22,
                       color: AppTheme.zinc200,
                     ),
                     onPressed: () {
@@ -2945,7 +2959,7 @@ class _LibraryTabState extends State<_LibraryTab> {
                     tooltip: t('Create'),
                     icon: const Icon(
                       AppIcons.plus,
-                      size: 26,
+                      size: 24,
                       color: AppTheme.zinc200,
                     ),
                     onPressed: _openCreateSheet,
@@ -2954,15 +2968,15 @@ class _LibraryTabState extends State<_LibraryTab> {
                     tooltip: t('Settings'),
                     icon: const Icon(
                       AppIcons.settings,
-                      size: 22,
+                      size: 21,
                       color: AppTheme.zinc400,
                     ),
                     onPressed: widget.onOpenSettings,
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              // Filter chips row
+              const SizedBox(height: 12),
+              // 4 core library filter chips
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -3010,42 +3024,6 @@ class _LibraryTabState extends State<_LibraryTab> {
                       active: _filter == _LibraryFilter.songs,
                       onTap: () => _toggleFilter(_LibraryFilter.songs),
                     ),
-                    const SizedBox(width: 8),
-                    _HomeChip(
-                      label: t('Folders'),
-                      active: _filter == _LibraryFilter.folders,
-                      onTap: () => _toggleFilter(_LibraryFilter.folders),
-                    ),
-                    const SizedBox(width: 8),
-                    _HomeChip(
-                      label: t('Offline'),
-                      active: _filter == _LibraryFilter.offline,
-                      onTap: () => _toggleFilter(_LibraryFilter.offline),
-                    ),
-                    const SizedBox(width: 8),
-                    _HomeChip(
-                      label: ctrl.failedDownloadCount > 0
-                          ? '${t('Downloads')} (${ctrl.failedDownloadCount}!)'
-                          : ctrl.activeDownloadCount > 0
-                              ? '${t('Downloads')} (${ctrl.activeDownloadCount})'
-                              : t('Downloads'),
-                      active: _filter == _LibraryFilter.downloads,
-                      onTap: () => _toggleFilter(_LibraryFilter.downloads),
-                    ),
-                    const SizedBox(width: 8),
-                    _HomeChip(
-                      label: t('Favorites'),
-                      active: _filter == _LibraryFilter.favorites,
-                      onTap: () => _toggleFilter(_LibraryFilter.favorites),
-                    ),
-                    if (sourcesEnabled) ...[
-                      const SizedBox(width: 8),
-                      _HomeChip(
-                        label: t('Sources'),
-                        active: _filter == _LibraryFilter.sources,
-                        onTap: () => _toggleFilter(_LibraryFilter.sources),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -3064,7 +3042,7 @@ class _LibraryTabState extends State<_LibraryTab> {
               }
               _wasKeyboardOpen = keyboardOpen;
               return Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                 child: Container(
                   height: 40,
                   decoration: BoxDecoration(
@@ -3163,128 +3141,231 @@ class _LibraryTabState extends State<_LibraryTab> {
                     },
                   ),
           )
-        else if (_filter == _LibraryFilter.folders)
+        else
           Expanded(
-            child: FoldersView(
-              controller: ctrl,
-              compact: true,
-              onOpenArtist: widget.onOpenArtist,
-              onOpenAlbum: widget.onOpenAlbum,
-            ),
-          )
-        else if (_filter == _LibraryFilter.offline)
-          Expanded(
-            child: OfflineCachePlaylistView(
-              controller: ctrl,
-              compact: true,
-            ),
-          )
-        else if (_filter == _LibraryFilter.downloads)
-          Expanded(
-            child: DownloadsView(
-              controller: ctrl,
-              compact: true,
-            ),
-          )
-        else if (_filter == _LibraryFilter.sources && sourcesEnabled)
-          Expanded(
-            child: SourcesView(controller: ctrl),
-          )
-        else ...[
-          // Sort + Grid/List toggle bar
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 10, 6),
-            child: Row(
-              children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() {
-                    _sort = _sort == _LibrarySort.recents
-                        ? _LibrarySort.alpha
-                        : _LibrarySort.recents;
-                  }),
+            child: CustomScrollView(
+              slivers: [
+                if (_filter == _LibraryFilter.all && !_searching)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _LibraryQuickAction(
+                              icon: AppIcons.folder,
+                              label: t('Folders'),
+                              onTap: widget.onOpenFolders,
+                            ),
+                            const SizedBox(width: 8),
+                            _LibraryQuickAction(
+                              icon: AppIcons.cloud,
+                              label: t('Offline'),
+                              onTap: widget.onOpenOffline,
+                            ),
+                            const SizedBox(width: 8),
+                            _LibraryQuickAction(
+                              icon: AppIcons.download,
+                              label: t('Downloads'),
+                              badgeCount: ctrl.failedDownloadCount > 0
+                                  ? ctrl.failedDownloadCount
+                                  : ctrl.activeDownloadCount,
+                              badgeError: ctrl.failedDownloadCount > 0,
+                              onTap: widget.onOpenDownloads,
+                            ),
+                            if (sourcesEnabled) ...[
+                              const SizedBox(width: 8),
+                              _LibraryQuickAction(
+                                icon: AppIcons.sources,
+                                label: t('Sources'),
+                                onTap: widget.onOpenSources,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                // Sort + Grid/List toggle bar
+                SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 10, 6),
                     child: Row(
                       children: [
-                        const Icon(
-                          AppIcons.sort,
-                          size: 18,
-                          color: AppTheme.zinc300,
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => setState(() {
+                            _sort = _sort == _LibrarySort.recents
+                                ? _LibrarySort.alpha
+                                : _LibrarySort.recents;
+                          }),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  AppIcons.sort,
+                                  size: 18,
+                                  color: AppTheme.zinc300,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  _sort == _LibrarySort.recents
+                                      ? 'Recents'
+                                      : 'Alphabetical',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppTheme.zinc200,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          _sort == _LibrarySort.recents
-                              ? 'Recents'
-                              : 'Alphabetical',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
+                        const Spacer(),
+                        IconButton(
+                          tooltip: _gridView ? 'List view' : 'Grid view',
+                          icon: Icon(
+                            _gridView ? AppIcons.list : AppIcons.grid,
+                            size: 20,
                             color: AppTheme.zinc200,
                           ),
+                          onPressed: () =>
+                              setState(() => _gridView = !_gridView),
                         ),
                       ],
                     ),
                   ),
                 ),
-                const Spacer(),
-                IconButton(
-                  tooltip: _gridView ? 'List view' : 'Grid view',
-                  icon: Icon(
-                    _gridView
-                        ? AppIcons.list
-                        : AppIcons.grid,
-                    size: 20,
-                    color: AppTheme.zinc200,
-                  ),
-                  onPressed: () => setState(() => _gridView = !_gridView),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: items.isEmpty
-                ? Center(
-                    child: Text(
-                      _filterCtrl.text.trim().isNotEmpty
-                          ? 'No results for "${_filterCtrl.text.trim()}"'
-                          : 'Your library is empty.',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: AppTheme.zinc400,
+                if (items.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: Text(
+                        _filterCtrl.text.trim().isNotEmpty
+                            ? 'No results for "${_filterCtrl.text.trim()}"'
+                            : 'Your library is empty.',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppTheme.zinc400,
+                        ),
                       ),
                     ),
                   )
-                : _gridView
-                    ? GridView.builder(
-                        padding: EdgeInsets.fromLTRB(
-                          16,
-                          4,
-                          16,
-                          mobileBottomClearance(context, ctrl),
-                        ),
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 16,
-                          childAspectRatio: 0.72,
-                        ),
-                        itemCount: items.length,
-                        itemBuilder: (context, index) =>
-                            _LibraryGridTile(entry: items[index]),
-                      )
-                    : ListView.builder(
-                        padding: EdgeInsets.only(
-                          bottom: mobileBottomClearance(context, ctrl),
-                        ),
-                        itemCount: items.length,
-                        itemBuilder: (context, index) =>
-                            _LibraryListTile(entry: items[index]),
+                else if (_gridView)
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      4,
+                      16,
+                      mobileBottomClearance(context, ctrl),
+                    ),
+                    sliver: SliverGrid(
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 3,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 16,
+                        childAspectRatio: 0.72,
                       ),
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) =>
+                            _LibraryGridTile(entry: items[index]),
+                        childCount: items.length,
+                      ),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: EdgeInsets.only(
+                      bottom: mobileBottomClearance(context, ctrl),
+                    ),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) =>
+                            _LibraryListTile(entry: items[index]),
+                        childCount: items.length,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ],
       ],
+    );
+  }
+}
+
+class _LibraryQuickAction extends StatelessWidget {
+  const _LibraryQuickAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.badgeCount = 0,
+    this.badgeError = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final int badgeCount;
+  final bool badgeError;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppTheme.zinc900,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: const BorderSide(color: AppTheme.hairline),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: AppTheme.zinc300),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.zinc100,
+                ),
+              ),
+              if (badgeCount > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: badgeError
+                        ? Colors.redAccent.withValues(alpha: 0.22)
+                        : AppTheme.accent500.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(9999),
+                  ),
+                  child: Text(
+                    badgeError ? '$badgeCount!' : '$badgeCount',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: badgeError
+                          ? Colors.redAccent
+                          : AppTheme.accent400,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

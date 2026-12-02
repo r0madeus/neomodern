@@ -178,7 +178,7 @@ class _FoldersViewState extends State<FoldersView> {
                       ],
                     ],
                   ),
-                  if (inSubfolder) ...[
+                  if (inSubfolder && !widget.compact) ...[
                     const SizedBox(height: 4),
                     Text(
                       page!.currentPath!,

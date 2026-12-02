@@ -159,7 +159,7 @@ class _OnlineSaveToLibraryButtonState extends State<OnlineSaveToLibraryButton> {
     if (_saving) return;
     if (_saved) {
       _showOverlayToast(
-        t('Already saved to library'),
+        t('Already on device'),
         success: true,
       );
       return;
@@ -175,7 +175,7 @@ class _OnlineSaveToLibraryButtonState extends State<OnlineSaveToLibraryButton> {
           _saving = false;
         });
         _showOverlayToast(
-          t('Saved "{title}" to library', {'title': widget.title}),
+          t('Downloaded "{title}" to device', {'title': widget.title}),
           success: true,
         );
       } else {
@@ -197,7 +197,7 @@ class _OnlineSaveToLibraryButtonState extends State<OnlineSaveToLibraryButton> {
     final iconColor = _saved ? AppTheme.accent400 : baseColor;
 
     return IconButton(
-      tooltip: _saved ? t('Already saved to library') : t('Save to library'),
+      tooltip: _saved ? t('On device') : t('Download to device'),
       visualDensity:
           widget.compact ? VisualDensity.compact : VisualDensity.standard,
       padding: widget.compact ? EdgeInsets.zero : const EdgeInsets.all(8),
@@ -216,7 +216,7 @@ class _OnlineSaveToLibraryButtonState extends State<OnlineSaveToLibraryButton> {
           : AnimatedSwitcher(
               duration: const Duration(milliseconds: 180),
               child: Icon(
-                _saved ? AppIcons.saveChecked : AppIcons.save,
+                _saved ? AppIcons.saveChecked : AppIcons.download,
                 key: ValueKey(_saved),
                 size: widget.iconSize,
                 color: iconColor,

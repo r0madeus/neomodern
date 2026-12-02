@@ -154,15 +154,27 @@ class _FoldersViewState extends State<FoldersView> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        OutlinedButton.icon(
-                          onPressed: () => _playFolderTracks(shuffle: true),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppTheme.zinc100,
-                            side: const BorderSide(color: AppTheme.zinc800),
+                        if (widget.compact)
+                          IconButton(
+                            tooltip: t('Shuffle'),
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(
+                              AppIcons.shuffle,
+                              size: 18,
+                              color: AppTheme.zinc200,
+                            ),
+                            onPressed: () => _playFolderTracks(shuffle: true),
+                          )
+                        else
+                          OutlinedButton.icon(
+                            onPressed: () => _playFolderTracks(shuffle: true),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppTheme.zinc100,
+                              side: const BorderSide(color: AppTheme.zinc800),
+                            ),
+                            icon: const Icon(AppIcons.shuffle, size: 16),
+                            label: Text(t('Shuffle')),
                           ),
-                          icon: const Icon(AppIcons.shuffle, size: 16),
-                          label: Text(t('Shuffle')),
-                        ),
                       ],
                     ],
                   ),

@@ -22,6 +22,7 @@ class HomeView extends StatefulWidget {
     required this.onOpenArtist,
     required this.onOpenFavorites,
     required this.onOpenSettings,
+    this.onOpenSearch,
     this.onOpenRecap,
   });
 
@@ -30,6 +31,7 @@ class HomeView extends StatefulWidget {
   final ValueChanged<String> onOpenArtist;
   final VoidCallback onOpenFavorites;
   final VoidCallback onOpenSettings;
+  final VoidCallback? onOpenSearch;
   final VoidCallback? onOpenRecap;
 
   @override
@@ -144,24 +146,42 @@ class _HomeViewState extends State<HomeView> {
               ),
               const SizedBox(height: 6),
               Text(
-                t('Add a music folder in Settings to scan your local collection.'),
+                t('Add a music folder or search online to start listening right away.'),
+                textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 13.5,
                   color: AppTheme.zinc400,
                 ),
               ),
               const SizedBox(height: 18),
-              FilledButton.icon(
-                onPressed: widget.onOpenSettings,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.accent500,
-                  foregroundColor: AppTheme.zinc950,
-                ),
-                icon: const Icon(AppIcons.folderOpen, size: 18),
-                label: Text(
-                  t('Open Folder Settings'),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                alignment: WrapAlignment.center,
+                children: [
+                  FilledButton.icon(
+                    onPressed: widget.onOpenSettings,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.accent500,
+                      foregroundColor: AppTheme.zinc950,
+                    ),
+                    icon: const Icon(AppIcons.folderOpen, size: 18),
+                    label: Text(
+                      t('Open Folder Settings'),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  if (widget.onOpenSearch != null)
+                    OutlinedButton.icon(
+                      onPressed: widget.onOpenSearch,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.zinc100,
+                        side: const BorderSide(color: AppTheme.zinc700),
+                      ),
+                      icon: const Icon(AppIcons.search, size: 17),
+                      label: Text(t('Search online')),
+                    ),
+                ],
               ),
             ],
           ),

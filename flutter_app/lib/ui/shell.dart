@@ -209,8 +209,20 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
-  void _openSettings() {
-    setState(() => _tab = NavTab.settings);
+  SettingsCategory _settingsInitialCategory = SettingsCategory.general;
+
+  void _openFolderSettings() {
+    setState(() {
+      _settingsInitialCategory = SettingsCategory.library;
+      _tab = NavTab.settings;
+    });
+  }
+
+  void _openSearch() {
+    setState(() {
+      _tab = NavTab.search;
+      _searchFocusNonce++;
+    });
   }
 
   void _openFavorites() {
@@ -304,14 +316,15 @@ class _AppShellState extends State<AppShell> {
           onOpenAlbum: _openAlbum,
           onOpenArtist: _openArtist,
           onOpenFavorites: _openFavorites,
-          onOpenSettings: _openSettings,
+          onOpenSettings: _openFolderSettings,
+          onOpenSearch: _openSearch,
           onOpenRecap: _openRecap,
         ),
       NavTab.songs => SongsView(
           controller: ctrl,
           onOpenArtist: _openArtist,
           onOpenAlbum: _openAlbum,
-          onOpenSettings: _openSettings,
+          onOpenSettings: _openFolderSettings,
         ),
       NavTab.albums => AlbumsView(
           controller: ctrl,
@@ -319,7 +332,7 @@ class _AppShellState extends State<AppShell> {
           externalSelectionNonce: _externalAlbumNonce,
           onOpenArtist: _openArtist,
           onOpenAlbum: _openAlbum,
-          onOpenSettings: _openSettings,
+          onOpenSettings: _openFolderSettings,
         ),
       NavTab.artists => ArtistsView(
           controller: ctrl,
@@ -351,7 +364,11 @@ class _AppShellState extends State<AppShell> {
           onOpenArtist: _openArtist,
           onOpenAlbum: _openAlbum,
         ),
-      NavTab.settings => SettingsView(controller: ctrl),
+      NavTab.settings => SettingsView(
+          key: ValueKey(_settingsInitialCategory),
+          controller: ctrl,
+          initialCategory: _settingsInitialCategory,
+        ),
       NavTab.favorites => FavoritesView(
           controller: ctrl,
           onOpenArtist: _openArtist,

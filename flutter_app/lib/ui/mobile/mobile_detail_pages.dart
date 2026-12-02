@@ -2213,15 +2213,24 @@ class MobileRecapPage extends StatelessWidget {
 }
 
 class MobileSettingsPage extends StatelessWidget {
-  const MobileSettingsPage({super.key, required this.controller});
+  const MobileSettingsPage({
+    super.key,
+    required this.controller,
+    this.initialCategory = SettingsCategory.general,
+  });
 
   final PlayerController controller;
+  final SettingsCategory initialCategory;
 
   @override
   Widget build(BuildContext context) {
     return MobileSimplePage(
       title: t('Settings'),
-      child: SettingsView(controller: controller, showTitle: false),
+      child: SettingsView(
+        controller: controller,
+        showTitle: false,
+        initialCategory: initialCategory,
+      ),
     );
   }
 }

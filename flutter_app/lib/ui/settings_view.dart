@@ -12,6 +12,7 @@ import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/backup_settings_section.dart';
+import 'package:neomodern/ui/batch_metadata_dialog.dart';
 import 'package:neomodern/ui/modules_settings_section.dart';
 import 'package:neomodern/ui/move_folder_dialog.dart';
 import 'package:neomodern/ui/playlist_import_dialog.dart';
@@ -644,6 +645,25 @@ class _SettingsViewState extends State<SettingsView> {
         _SettingsSection(
           title: t('Library tools'),
           children: [
+            _SettingRow(
+              title: t('Complete missing tags'),
+              subtitle: t(
+                'Scan albums and tracks with missing covers, years, or artist/album tags via MusicBrainz',
+              ),
+              trailing: OutlinedButton.icon(
+                onPressed: () => showBatchMetadataDialog(
+                  context,
+                  controller: ctrl,
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.zinc100,
+                  side: const BorderSide(color: AppTheme.zinc800),
+                ),
+                icon: const Icon(AppIcons.tag, size: 16),
+                label: Text(t('Start scan')),
+              ),
+            ),
+            const Divider(height: 22, color: AppTheme.zinc800),
             _SettingRow(
               title: t('Audio quality & duplicates'),
               subtitle: t(

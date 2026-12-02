@@ -341,18 +341,45 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
   String? _autoEnrichedArtist;
   List<UiExternalTrack> _externalTracks = const [];
   bool _loadingExternal = false;
+  int _seenLibraryRevision = 0;
 
   @override
   void initState() {
     super.initState();
     _detail = widget.detail;
+    _seenLibraryRevision = widget.controller.libraryRevision;
+    widget.controller.addListener(_onControllerChanged);
     _maybeAutoEnrich();
     _maybeLoadExternalTracks();
+  }
+
+  void _onControllerChanged() {
+    final rev = widget.controller.libraryRevision;
+    if (rev == _seenLibraryRevision) return;
+    _seenLibraryRevision = rev;
+    final name = _detail.name;
+    unawaited(
+      widget.controller.fetchArtistDetail(name).then((fresh) {
+        if (!mounted || fresh == null || _detail.name != name) return;
+        setState(() => _detail = fresh);
+      }),
+    );
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
   }
 
   @override
   void didUpdateWidget(covariant _ArtistDetailView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      _seenLibraryRevision = widget.controller.libraryRevision;
+      widget.controller.addListener(_onControllerChanged);
+    }
     if (widget.detail != oldWidget.detail) {
       _detail = widget.detail;
       if (widget.detail.name != oldWidget.detail.name) {

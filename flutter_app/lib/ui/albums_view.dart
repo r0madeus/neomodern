@@ -44,18 +44,36 @@ class _AlbumsViewState extends State<AlbumsView> {
   Timer? _debounce;
   UiAlbumDetail? _selectedAlbum;
   bool _loadingDetail = false;
+  int _seenLibraryRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    _seenLibraryRevision = widget.controller.libraryRevision;
+    widget.controller.addListener(_onControllerChanged);
     if (widget.externalAlbumId != null) {
       unawaited(_openAlbum(widget.externalAlbumId!));
+    }
+  }
+
+  void _onControllerChanged() {
+    final rev = widget.controller.libraryRevision;
+    if (rev == _seenLibraryRevision) return;
+    _seenLibraryRevision = rev;
+    final openId = _selectedAlbum?.album.id;
+    if (openId != null) {
+      unawaited(_openAlbum(openId));
     }
   }
 
   @override
   void didUpdateWidget(covariant AlbumsView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      _seenLibraryRevision = widget.controller.libraryRevision;
+      widget.controller.addListener(_onControllerChanged);
+    }
     if (widget.externalAlbumId == null && oldWidget.externalAlbumId != null) {
       setState(() => _selectedAlbum = null);
     } else if (widget.externalAlbumId != null &&
@@ -67,6 +85,7 @@ class _AlbumsViewState extends State<AlbumsView> {
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
     _debounce?.cancel();
     _searchCtrl.dispose();
     super.dispose();

@@ -198,6 +198,11 @@ class PlayerController extends ChangeNotifier {
 
   bool _autoProcessDownloads = true;
   bool get autoProcessDownloads => _autoProcessDownloads;
+
+  /// Monotonically incremented whenever tracks, albums, artists, folders,
+  /// covers, tags, or playlists change so open detail pages refresh immediately.
+  int _libraryRevision = 0;
+  int get libraryRevision => _libraryRevision;
   bool get scanOnStartup => _uiPrefs.scanOnStartup;
   bool get showFormatBadges => _uiPrefs.showFormatBadges;
   List<UiPinnedItem> get pinnedItems => _pinnedItems;
@@ -537,6 +542,7 @@ class PlayerController extends ChangeNotifier {
         _refreshSourceProviders(),
       ]);
       _refreshCurrentCover(_snapshot.current?.path, force: true);
+      _libraryRevision++;
       notifyListeners();
     } catch (e) {
       _lastError = e.toString();
@@ -842,7 +848,11 @@ class PlayerController extends ChangeNotifier {
 
   Future<UiTrashedTrackRow?> trashTrack(PlatformInt64 trackId) async {
     try {
-      return await libraryTrashTrack(trackId: trackId);
+      final row = await libraryTrashTrack(trackId: trackId);
+      if (row != null) {
+        await _onLibraryChanged();
+      }
+      return row;
     } catch (e) {
       _lastError = e.toString();
       notifyListeners();
@@ -862,7 +872,11 @@ class PlayerController extends ChangeNotifier {
 
   Future<bool> restoreTrashedTrack(PlatformInt64 trashId) async {
     try {
-      return await libraryRestoreTrashedTrack(trashId: trashId);
+      final restored = await libraryRestoreTrashedTrack(trashId: trashId);
+      if (restored) {
+        await _onLibraryChanged();
+      }
+      return restored;
     } catch (e) {
       _lastError = e.toString();
       notifyListeners();
@@ -1195,6 +1209,7 @@ class PlayerController extends ChangeNotifier {
     try {
       final info = await playlistsCreate(name: name);
       await _refreshPlaylists();
+      _libraryRevision++;
       notifyListeners();
       return info;
     } catch (e) {
@@ -1208,6 +1223,7 @@ class PlayerController extends ChangeNotifier {
     try {
       await playlistsRename(id: id, name: name);
       await Future.wait([_refreshPlaylists(), _refreshPinned()]);
+      _libraryRevision++;
       notifyListeners();
     } catch (e) {
       _lastError = e.toString();
@@ -1219,6 +1235,7 @@ class PlayerController extends ChangeNotifier {
     try {
       await playlistsDelete(id: id);
       await Future.wait([_refreshPlaylists(), _refreshPinned()]);
+      _libraryRevision++;
       notifyListeners();
     } catch (e) {
       _lastError = e.toString();
@@ -1240,6 +1257,7 @@ class PlayerController extends ChangeNotifier {
         trackIds: Int64List.fromList(trackIds.map((e) => e.toInt()).toList()),
       );
       await _refreshPlaylists();
+      _libraryRevision++;
       notifyListeners();
     } catch (e) {
       _lastError = e.toString();
@@ -1254,6 +1272,7 @@ class PlayerController extends ChangeNotifier {
     try {
       await playlistsRemoveTrack(id: playlistId, position: position);
       await _refreshPlaylists();
+      _libraryRevision++;
       notifyListeners();
     } catch (e) {
       _lastError = e.toString();
@@ -1270,6 +1289,7 @@ class PlayerController extends ChangeNotifier {
     try {
       await playlistsMoveTrack(playlistId: playlistId, from: from, to: to);
       await _refreshPlaylists();
+      _libraryRevision++;
       notifyListeners();
     } catch (e) {
       _lastError = e.toString();
@@ -1295,6 +1315,7 @@ class PlayerController extends ChangeNotifier {
       _trackCoverLoading.clear();
       _currentTrackRow = null;
       _currentTrackRowPath = null;
+      _libraryRevision++;
       notifyListeners();
     } catch (e) {
       _lastError = e.toString();
@@ -1313,6 +1334,7 @@ class PlayerController extends ChangeNotifier {
     try {
       final info = await playlistsImportM3U(srcPath: srcPath, name: name);
       await _refreshPlaylists();
+      _libraryRevision++;
       notifyListeners();
       return info;
     } catch (e) {
@@ -1823,7 +1845,7 @@ class PlayerController extends ChangeNotifier {
     try {
       _folders = await libraryRemoveFolder(id: id);
       _missingFolders = await rust_api.libraryMissingFolders();
-      notifyListeners();
+      await _onLibraryChanged();
     } catch (e) {
       _lastError = e.toString();
       notifyListeners();

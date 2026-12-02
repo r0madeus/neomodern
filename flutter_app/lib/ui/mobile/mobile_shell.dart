@@ -1649,19 +1649,38 @@ class _SearchTabState extends State<_SearchTab> {
   String? _onlineError;
   int _onlineSearchEpoch = 0;
   final Set<String> _downloadingTrackIds = <String>{};
+  int _seenLibraryRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    _seenLibraryRevision = widget.controller.libraryRevision;
+    widget.controller.addListener(_onControllerChanged);
     unawaited(_loadGenres());
     if (widget.initialQuery.isNotEmpty) {
       unawaited(_runSearch(widget.initialQuery.trim()));
     }
   }
 
+  void _onControllerChanged() {
+    final rev = widget.controller.libraryRevision;
+    if (rev == _seenLibraryRevision) return;
+    _seenLibraryRevision = rev;
+    unawaited(_loadGenres());
+    final q = _searchCtrl.text.trim();
+    if (q.isNotEmpty) {
+      unawaited(_runSearch(q));
+    }
+  }
+
   @override
   void didUpdateWidget(covariant _SearchTab oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      _seenLibraryRevision = widget.controller.libraryRevision;
+      widget.controller.addListener(_onControllerChanged);
+    }
     if (widget.initialQuery != oldWidget.initialQuery &&
         widget.initialQuery != _searchCtrl.text) {
       _searchCtrl.text = widget.initialQuery;
@@ -1671,6 +1690,7 @@ class _SearchTabState extends State<_SearchTab> {
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
     _debounce?.cancel();
     _searchCtrl.dispose();
     super.dispose();

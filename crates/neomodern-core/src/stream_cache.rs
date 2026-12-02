@@ -296,15 +296,18 @@ impl StreamCache {
             &base_label
         });
 
-        let dest = target_dir.join(format!("{safe_stem}.{ext}"));
-        if dest.is_file() {
+        // Also check across all audio extensions (case-insensitive stem match)
+        // so saving an .opus/.webm cache entry never creates a duplicate next
+        // to an already-saved .m4a/.mp3/.flac file for the same track.
+        if let Some(existing) = find_existing_audio_by_stem(target_dir, &safe_stem) {
             let mut guard = self.lock();
             if let Some(e) = guard.entries.get_mut(key) {
-                e.saved_path = Some(dest.to_string_lossy().into_owned());
+                e.saved_path = Some(existing.to_string_lossy().into_owned());
             }
             self.persist_locked(&guard);
-            return Ok(dest);
+            return Ok(existing);
         }
+        let dest = target_dir.join(format!("{safe_stem}.{ext}"));
         std::fs::copy(&src, &dest).map_err(|e| e.to_string())?;
 
         // Best-effort tag embedding so saved streams carry clean Title/Artist
@@ -598,6 +601,23 @@ fn unix_now() -> i64 {
         .unwrap_or(0)
 }
 
+/// Finds an existing non-empty audio file in `dir` whose file stem matches
+/// `stem` case-insensitively (across any supported audio extension).
+fn find_existing_audio_by_stem(dir: &Path, stem: &str) -> Option<PathBuf> {
+    std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.is_file()
+                && crate::library::scan::is_audio_file(p)
+                && std::fs::metadata(p).is_ok_and(|m| m.len() > 0)
+                && p.file_stem()
+                    .is_some_and(|s| s.to_string_lossy().eq_ignore_ascii_case(stem))
+        })
+        .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -695,5 +715,26 @@ mod tests {
         assert_eq!(second, third);
         let count = std::fs::read_dir(&dest_dir).unwrap().count();
         assert_eq!(count, 1, "repeated saves must never create duplicate files");
+    }
+
+    #[test]
+    fn save_to_folder_reuses_existing_file_across_audio_extensions() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cache = StreamCache::open(tmp.path().join("cache"));
+        let dest_dir = tmp.path().join("Saved Streams");
+        std::fs::create_dir_all(&dest_dir).unwrap();
+        let preexisting = dest_dir.join("Artist - Track.m4a");
+        std::fs::write(&preexisting, b"existing-m4a-bytes").unwrap();
+
+        let (entry, _) = cache
+            .put_bytes("online", "yt-2", "Track", "Artist", "opus", b"opus-bytes")
+            .unwrap();
+        let saved = cache.save_to_folder(&entry.key, &dest_dir).unwrap();
+        assert_eq!(saved, preexisting);
+        let count = std::fs::read_dir(&dest_dir).unwrap().count();
+        assert_eq!(
+            count, 1,
+            "saving .opus cache entry must reuse existing .m4a file instead of creating a duplicate"
+        );
     }
 }

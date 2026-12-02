@@ -49,6 +49,7 @@ class AppIcons {
   static const IconData more = LucideIcons.ellipsis;
   static const IconData back = LucideIcons.arrowLeft;
   static const IconData close = LucideIcons.x;
+  static const IconData chevronUp = LucideIcons.chevronUp;
   static const IconData chevronDown = LucideIcons.chevronDown;
   static const IconData refresh = LucideIcons.refreshCw;
   static const IconData upload = LucideIcons.upload;

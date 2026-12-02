@@ -84,6 +84,7 @@ class _AppShellState extends State<AppShell> {
   bool _rightPanelOpen = false;
   RightPanelTab _rightPanelTab = RightPanelTab.nowPlaying;
   bool _welcomeChecked = false;
+  final Set<NavTab> _visitedTabs = {NavTab.home};
 
   @override
   void initState() {
@@ -309,38 +310,82 @@ class _AppShellState extends State<AppShell> {
     unawaited(widget.controller.saveUiPrefs());
   }
 
-  Widget _buildActiveView(NavTab activeTab, PlayerController ctrl) {
+  Widget _buildMainContent(
+    NavTab activeTab,
+    String routeKey,
+    PlayerController ctrl,
+  ) {
+    _visitedTabs.add(activeTab);
+    final stackIndex = switch (activeTab) {
+      NavTab.home => 0,
+      NavTab.songs => 1,
+      NavTab.albums => 2,
+      NavTab.artists => 3,
+      NavTab.search => 4,
+      _ => 5,
+    };
+
+    return IndexedStack(
+      index: stackIndex,
+      children: [
+        _visitedTabs.contains(NavTab.home)
+            ? HomeView(
+                controller: ctrl,
+                onOpenAlbum: _openAlbum,
+                onOpenArtist: _openArtist,
+                onOpenFavorites: _openFavorites,
+                onOpenSettings: _openFolderSettings,
+                onOpenSearch: _openSearch,
+                onOpenRecap: _openRecap,
+              )
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(NavTab.songs)
+            ? SongsView(
+                controller: ctrl,
+                onOpenArtist: _openArtist,
+                onOpenAlbum: _openAlbum,
+                onOpenSettings: _openFolderSettings,
+              )
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(NavTab.albums)
+            ? AlbumsView(
+                controller: ctrl,
+                externalAlbumId: _externalAlbumId,
+                externalSelectionNonce: _externalAlbumNonce,
+                onOpenArtist: _openArtist,
+                onOpenAlbum: _openAlbum,
+                onOpenSettings: _openFolderSettings,
+              )
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(NavTab.artists)
+            ? ArtistsView(
+                controller: ctrl,
+                externalArtistName: _externalArtistName,
+                externalSelectionNonce: _externalArtistNonce,
+                onOpenAlbum: _openAlbum,
+                onOpenArtist: _openArtist,
+              )
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(NavTab.search)
+            ? SearchView(
+                controller: ctrl,
+                onOpenAlbum: _openAlbum,
+                onOpenArtist: _openArtist,
+                focusNonce: _searchFocusNonce,
+              )
+            : const SizedBox.shrink(),
+        stackIndex == 5
+            ? ViewFadeIn(
+                key: ValueKey(routeKey),
+                child: _buildDynamicView(activeTab, ctrl),
+              )
+            : const SizedBox.shrink(),
+      ],
+    );
+  }
+
+  Widget _buildDynamicView(NavTab activeTab, PlayerController ctrl) {
     return switch (activeTab) {
-      NavTab.home => HomeView(
-          controller: ctrl,
-          onOpenAlbum: _openAlbum,
-          onOpenArtist: _openArtist,
-          onOpenFavorites: _openFavorites,
-          onOpenSettings: _openFolderSettings,
-          onOpenSearch: _openSearch,
-          onOpenRecap: _openRecap,
-        ),
-      NavTab.songs => SongsView(
-          controller: ctrl,
-          onOpenArtist: _openArtist,
-          onOpenAlbum: _openAlbum,
-          onOpenSettings: _openFolderSettings,
-        ),
-      NavTab.albums => AlbumsView(
-          controller: ctrl,
-          externalAlbumId: _externalAlbumId,
-          externalSelectionNonce: _externalAlbumNonce,
-          onOpenArtist: _openArtist,
-          onOpenAlbum: _openAlbum,
-          onOpenSettings: _openFolderSettings,
-        ),
-      NavTab.artists => ArtistsView(
-          controller: ctrl,
-          externalArtistName: _externalArtistName,
-          externalSelectionNonce: _externalArtistNonce,
-          onOpenAlbum: _openAlbum,
-          onOpenArtist: _openArtist,
-        ),
       NavTab.folders => FoldersView(
           controller: ctrl,
           onOpenArtist: _openArtist,
@@ -351,12 +396,6 @@ class _AppShellState extends State<AppShell> {
         ),
       NavTab.downloads => DownloadsView(
           controller: ctrl,
-        ),
-      NavTab.search => SearchView(
-          controller: ctrl,
-          onOpenAlbum: _openAlbum,
-          onOpenArtist: _openArtist,
-          focusNonce: _searchFocusNonce,
         ),
       NavTab.sources => SourcesView(controller: ctrl),
       NavTab.recap => RecapView(
@@ -386,6 +425,7 @@ class _AppShellState extends State<AppShell> {
               onOpenAlbum: _openAlbum,
             )
           : const SizedBox.shrink(),
+      _ => const SizedBox.shrink(),
     };
   }
 
@@ -512,9 +552,10 @@ class _AppShellState extends State<AppShell> {
                                 onDragEnd: _handleSidebarDragEnd,
                               ),
                               Expanded(
-                                child: ViewFadeIn(
-                                  key: ValueKey(routeKey),
-                                  child: _buildActiveView(activeTab, ctrl),
+                                child: _buildMainContent(
+                                  activeTab,
+                                  routeKey,
+                                  ctrl,
                                 ),
                               ),
                               if (_rightPanelOpen) ...[
@@ -742,6 +783,41 @@ class _Sidebar extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           _NavItem(
+            icon: AppIcons.search,
+            label: t('Search'),
+            collapsed: collapsed,
+            active: selected == NavTab.search,
+            trailingWidget: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+              decoration: BoxDecoration(
+                color: AppTheme.zinc800.withValues(alpha: 0.60),
+                borderRadius: BorderRadius.circular(3),
+                border: Border.all(color: AppTheme.hairline),
+              ),
+              child: Text(
+                'Ctrl K',
+                style: AppTheme.monoStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.zinc400,
+                ),
+              ),
+            ),
+            onTap: () => onSelect(NavTab.search),
+          ),
+          const SizedBox(height: 2),
+          _NavItem(
+            icon: AppIcons.recap,
+            label: t('Recap'),
+            collapsed: collapsed,
+            active: selected == NavTab.recap,
+            onTap: () => onSelect(NavTab.recap),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+            child: Divider(height: 1, color: AppTheme.hairline),
+          ),
+          _NavItem(
             icon: AppIcons.songs,
             label: t('Songs'),
             collapsed: collapsed,
@@ -778,94 +854,65 @@ class _Sidebar extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           _NavItem(
-            icon: AppIcons.download,
+            icon: AppIcons.cloud,
             label: t('Offline'),
             collapsed: collapsed,
             active: selected == NavTab.offlineCache,
             onTap: () => onSelect(NavTab.offlineCache),
           ),
-          const SizedBox(height: 2),
-          _NavItem(
-            icon: AppIcons.download,
-            label: t('Downloads'),
-            collapsed: collapsed,
-            active: selected == NavTab.downloads,
-            trailingWidget: controller.failedDownloadCount > 0
-                ? Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.danger.withAlpha(36),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: AppTheme.danger.withAlpha(110),
+          if (controller.downloads.isNotEmpty ||
+              selected == NavTab.downloads) ...[
+            const SizedBox(height: 2),
+            _NavItem(
+              icon: AppIcons.download,
+              label: t('Downloads'),
+              collapsed: collapsed,
+              active: selected == NavTab.downloads,
+              trailingWidget: controller.failedDownloadCount > 0
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1.5,
                       ),
-                    ),
-                    child: Text(
-                      '${controller.failedDownloadCount}',
-                      style: AppTheme.monoStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.danger,
+                      decoration: BoxDecoration(
+                        color: AppTheme.danger.withAlpha(36),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: AppTheme.danger.withAlpha(110),
+                        ),
                       ),
-                    ),
-                  )
-                : controller.activeDownloadCount > 0
-                    ? Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1.5,
+                      child: Text(
+                        '${controller.failedDownloadCount}',
+                        style: AppTheme.monoStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.danger,
                         ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.accentMuted,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          '${controller.activeDownloadCount}',
-                          style: AppTheme.monoStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.accent400,
+                      ),
+                    )
+                  : controller.activeDownloadCount > 0
+                      ? Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1.5,
                           ),
-                        ),
-                      )
-                    : null,
-            onTap: () => onSelect(NavTab.downloads),
-          ),
-          const SizedBox(height: 2),
-          _NavItem(
-            icon: AppIcons.search,
-            label: t('Search'),
-            collapsed: collapsed,
-            active: selected == NavTab.search,
-            trailingWidget: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-              decoration: BoxDecoration(
-                color: AppTheme.zinc800.withValues(alpha: 0.60),
-                borderRadius: BorderRadius.circular(3),
-                border: Border.all(color: AppTheme.hairline),
-              ),
-              child: Text(
-                'Ctrl K',
-                style: AppTheme.monoStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w500,
-                  color: AppTheme.zinc400,
-                ),
-              ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.accentMuted,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '${controller.activeDownloadCount}',
+                            style: AppTheme.monoStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.accent400,
+                            ),
+                          ),
+                        )
+                      : null,
+              onTap: () => onSelect(NavTab.downloads),
             ),
-            onTap: () => onSelect(NavTab.search),
-          ),
-          const SizedBox(height: 2),
-          _NavItem(
-            icon: AppIcons.recap,
-            label: t('Recap'),
-            collapsed: collapsed,
-            active: selected == NavTab.recap,
-            onTap: () => onSelect(NavTab.recap),
-          ),
+          ],
           if (controller.hasEnabledSourceProviders) ...[
             const SizedBox(height: 2),
             _NavItem(

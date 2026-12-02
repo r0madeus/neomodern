@@ -2261,11 +2261,17 @@ fn wire__crate__api__neomodern__library_play_all_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_start_index = <u32>::sse_decode(&mut deserializer);
             let api_search = <Option<String>>::sse_decode(&mut deserializer);
+            let api_sort_by = <Option<String>>::sse_decode(&mut deserializer);
+            let api_sort_dir = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
-                    let output_ok =
-                        crate::api::neomodern::library_play_all(api_start_index, api_search)?;
+                    let output_ok = crate::api::neomodern::library_play_all(
+                        api_start_index,
+                        api_search,
+                        api_sort_by,
+                        api_sort_dir,
+                    )?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -2821,11 +2827,17 @@ fn wire__crate__api__neomodern__library_tracks_page_impl(
             let api_offset = <u32>::sse_decode(&mut deserializer);
             let api_limit = <u32>::sse_decode(&mut deserializer);
             let api_search = <Option<String>>::sse_decode(&mut deserializer);
+            let api_sort_by = <Option<String>>::sse_decode(&mut deserializer);
+            let api_sort_dir = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
                     let output_ok = crate::api::neomodern::library_tracks_page(
-                        api_offset, api_limit, api_search,
+                        api_offset,
+                        api_limit,
+                        api_search,
+                        api_sort_by,
+                        api_sort_dir,
                     )?;
                     std::result::Result::Ok(output_ok)
                 })())

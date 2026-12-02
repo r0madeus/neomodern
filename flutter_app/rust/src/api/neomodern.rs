@@ -2719,13 +2719,15 @@ pub fn library_tracks_page(
     offset: u32,
     limit: u32,
     search: Option<String>,
+    sort_by: Option<String>,
+    sort_dir: Option<String>,
 ) -> Result<Vec<UiTrackRow>, String> {
     let lib = &core()?.library;
     let page = lib
         .search_tracks_page(
             u64::from(offset),
             u64::from(limit),
-            SortSpec::parse("artist", None),
+            SortSpec::parse(sort_by.as_deref().unwrap_or("artist"), sort_dir.as_deref()),
             search.as_deref().unwrap_or(""),
         )
         .map_err(|e| e.to_string())?;
@@ -2809,12 +2811,14 @@ pub fn library_track_cover(path: String) -> Result<Option<String>, String> {
 pub fn library_play_all(
     start_index: u32,
     search: Option<String>,
+    sort_by: Option<String>,
+    sort_dir: Option<String>,
 ) -> Result<UiPlayerSnapshot, String> {
     let state = core()?;
     let tracks = state
         .library
         .matching_tracks(
-            SortSpec::parse("artist", None),
+            SortSpec::parse(sort_by.as_deref().unwrap_or("artist"), sort_dir.as_deref()),
             search.as_deref().unwrap_or(""),
         )
         .map_err(|e| e.to_string())?;

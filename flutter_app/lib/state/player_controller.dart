@@ -948,6 +948,8 @@ class PlayerController extends ChangeNotifier {
       () => libraryPlayAll(
         startIndex: startIndex,
         search: query.isEmpty ? null : query,
+        sortBy: _trackSortBy,
+        sortDir: _trackSortDir,
       ),
     );
   }
@@ -1644,6 +1646,24 @@ class PlayerController extends ChangeNotifier {
   }
 
   // Library search & virtualized paging
+  String _trackSortBy = 'artist';
+  String _trackSortDir = 'asc';
+
+  String get trackSortBy => _trackSortBy;
+  String get trackSortDir => _trackSortDir;
+
+  Future<void> setTrackSort(String by, {String? dir}) async {
+    final nextDir = dir ??
+        (_trackSortBy == by
+            ? (_trackSortDir == 'asc' ? 'desc' : 'asc')
+            : (by == 'added' ? 'desc' : 'asc'));
+    if (_trackSortBy == by && _trackSortDir == nextDir) return;
+    _trackSortBy = by;
+    _trackSortDir = nextDir;
+    await _refreshTracks();
+    notifyListeners();
+  }
+
   Future<void> setTrackSearch(String query) async {
     if (_trackSearch == query) return;
     _trackSearch = query;
@@ -1682,6 +1702,8 @@ class PlayerController extends ChangeNotifier {
         offset: offset,
         limit: _pageSize,
         search: q.isEmpty ? null : q,
+        sortBy: _trackSortBy,
+        sortDir: _trackSortDir,
       );
       if (epoch != _trackQueryEpoch) return;
       for (var i = 0; i < items.length; i++) {

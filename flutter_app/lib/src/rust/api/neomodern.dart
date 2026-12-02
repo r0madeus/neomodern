@@ -165,10 +165,14 @@ Future<List<UiTrackRow>> libraryTracksPage({
   required int offset,
   required int limit,
   String? search,
+  String? sortBy,
+  String? sortDir,
 }) => RustLib.instance.api.crateApiNeomodernLibraryTracksPage(
   offset: offset,
   limit: limit,
   search: search,
+  sortBy: sortBy,
+  sortDir: sortDir,
 );
 
 Future<List<UiAlbumRow>> libraryAlbumsPage({
@@ -199,9 +203,13 @@ Future<String?> libraryTrackCover({required String path}) =>
 Future<UiPlayerSnapshot> libraryPlayAll({
   required int startIndex,
   String? search,
+  String? sortBy,
+  String? sortDir,
 }) => RustLib.instance.api.crateApiNeomodernLibraryPlayAll(
   startIndex: startIndex,
   search: search,
+  sortBy: sortBy,
+  sortDir: sortDir,
 );
 
 Future<UiPlayerSnapshot> libraryPlayAlbum({

@@ -285,11 +285,10 @@ class _NowPlayingSideState extends State<_NowPlayingSide> {
                             widget.onOpenAlbum != null
                         ? () => widget.onOpenAlbum!(currentRow!.albumId!)
                         : null,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      height: 1.25,
-                      color: AppTheme.zinc50,
+                    style: AppTheme.displayStyle(
+                      fontSize: 20,
+                      height: 1.2,
+                      color: AppTheme.editorialPaper,
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -1102,9 +1101,8 @@ class _LyricsSideState extends State<_LyricsSide> {
           padding: const EdgeInsets.all(24),
           child: Text(
             '♪ ${t('Instrumental')}',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
+            style: AppTheme.displayStyle(
+              fontSize: 20,
               color: tint.dim,
             ),
           ),

@@ -938,6 +938,19 @@ class AppStrings {
     'Keep permanently': 'Kalıcı kaydet',
     'Automatic cache — tap download to keep permanently':
         'Otomatik geçici önbellek — kalıcı yapmak için indir simgesine bas',
+    'Add a music folder or search online to start listening right away.':
+        'Hemen dinlemeye başlamak için bir müzik klasörü ekle veya çevrimiçi ara.',
+    'Allow access to your music files': 'Müzik dosyalarına erişime izin ver',
+    'Grant audio permission to scan and play songs on your device.':
+        'Cihazındaki şarkıları taramak ve çalmak için ses izni ver.',
+    'Allow': 'İzin ver',
+    'Waiting...': 'Bekleniyor...',
+    'Your Library': 'Kütüphanen',
+    'Your library is empty.': 'Kütüphanen henüz boş.',
+    'Filter your library...': 'Kütüphanende filtrele...',
+    'Recents': 'Son eklenenler',
+    'Alphabetical': 'Alfabetik',
+    'Songs, artists or albums': 'Şarkı, sanatçı veya albüm ara',
   };
 }
 

@@ -24,7 +24,7 @@ import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 import 'package:neomodern/ui/widgets/update_banner.dart';
 
-enum _SettingsCategory {
+enum SettingsCategory {
   general,
   audio,
   library,
@@ -38,10 +38,12 @@ class SettingsView extends StatefulWidget {
     super.key,
     required this.controller,
     this.showTitle = true,
+    this.initialCategory = SettingsCategory.general,
   });
 
   final PlayerController controller;
   final bool showTitle;
+  final SettingsCategory initialCategory;
 
   @override
   State<SettingsView> createState() => _SettingsViewState();
@@ -69,7 +71,7 @@ class _SettingsViewState extends State<SettingsView> {
   bool _loadingAudioDevices = false;
   bool _savingCachedLyrics = false;
   bool _sharingLyrics = false;
-  _SettingsCategory _category = _SettingsCategory.general;
+  late SettingsCategory _category;
   int _categoryDirection = 1;
 
   Future<void> _loadAudioDevices() async {
@@ -83,9 +85,9 @@ class _SettingsViewState extends State<SettingsView> {
     });
   }
 
-  bool _show(_SettingsCategory cat) => _category == cat;
+  bool _show(SettingsCategory cat) => _category == cat;
 
-  void _selectCategory(_SettingsCategory next) {
+  void _selectCategory(SettingsCategory next) {
     if (next == _category) return;
     setState(() {
       _categoryDirection = next.index >= _category.index ? 1 : -1;
@@ -99,6 +101,7 @@ class _SettingsViewState extends State<SettingsView> {
   @override
   void initState() {
     super.initState();
+    _category = widget.initialCategory;
     if (AndroidPlatformBridge.isAndroid) {
       unawaited(_loadAppIcon());
     }
@@ -310,12 +313,12 @@ class _SettingsViewState extends State<SettingsView> {
                 child: Row(
                   children: [
                     for (final entry in const [
-                      (_SettingsCategory.general, 'General'),
-                      (_SettingsCategory.audio, 'Audio'),
-                      (_SettingsCategory.library, 'Library'),
-                      (_SettingsCategory.modules, 'Modules'),
-                      (_SettingsCategory.sync, 'Sync'),
-                      (_SettingsCategory.system, 'System'),
+                      (SettingsCategory.general, 'General'),
+                      (SettingsCategory.audio, 'Audio'),
+                      (SettingsCategory.library, 'Library'),
+                      (SettingsCategory.modules, 'Modules'),
+                      (SettingsCategory.sync, 'Sync'),
+                      (SettingsCategory.system, 'System'),
                     ])
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
@@ -342,7 +345,7 @@ class _SettingsViewState extends State<SettingsView> {
               switchOutCurve: Curves.easeInCubic,
               transitionBuilder: (child, animation) {
                 final isIncoming =
-                    child.key == ValueKey<_SettingsCategory>(_category);
+                    child.key == ValueKey<SettingsCategory>(_category);
                 final dx = isIncoming
                     ? _categoryDirection * 0.06
                     : -_categoryDirection * 0.04;
@@ -359,7 +362,7 @@ class _SettingsViewState extends State<SettingsView> {
                 );
               },
               child: KeyedSubtree(
-                key: ValueKey<_SettingsCategory>(_category),
+                key: ValueKey<SettingsCategory>(_category),
                 child: SmoothScrollWrapper(
                   builder: (context, scrollController) => Align(
                     alignment: Alignment.topCenter,
@@ -376,7 +379,7 @@ class _SettingsViewState extends State<SettingsView> {
                         children: [
 
         // Language Section
-        if (_show(_SettingsCategory.general)) ...[
+        if (_show(SettingsCategory.general)) ...[
         _SettingsSection(
           title: t('Language'),
           children: [
@@ -484,7 +487,7 @@ class _SettingsViewState extends State<SettingsView> {
         ],
 
         // Library Folders Section
-        if (_show(_SettingsCategory.library)) ...[
+        if (_show(SettingsCategory.library)) ...[
         _SettingsSection(
           title: t('Library Folders'),
           subtitle: folders.length == 1
@@ -759,7 +762,7 @@ class _SettingsViewState extends State<SettingsView> {
         ],
 
         // Playback Section
-        if (_show(_SettingsCategory.audio)) ...[
+        if (_show(SettingsCategory.audio)) ...[
         _SettingsSection(
           title: t('Playback'),
           children: [
@@ -1234,24 +1237,24 @@ class _SettingsViewState extends State<SettingsView> {
         const SizedBox(height: 20),
         ],
 
-        if (_show(_SettingsCategory.general)) ...[
+        if (_show(SettingsCategory.general)) ...[
           _buildNetworkAndPrivacySection(ctrl),
           const SizedBox(height: 20),
         ],
 
-        if (!isAndroid && _show(_SettingsCategory.library)) ...[
+        if (!isAndroid && _show(SettingsCategory.library)) ...[
           _buildOnlineAndDownloadsSection(ctrl),
           const SizedBox(height: 20),
         ],
 
-        if (_show(_SettingsCategory.library)) ...[
+        if (_show(SettingsCategory.library)) ...[
           _buildArtistInfoSection(ctrl),
           const SizedBox(height: 20),
           _buildLyricsSection(ctrl),
           const SizedBox(height: 20),
         ],
 
-        if (_show(_SettingsCategory.system)) ...[
+        if (_show(SettingsCategory.system)) ...[
           _buildUpdatesSection(ctrl),
           const SizedBox(height: 20),
           _buildDiagnosticsSection(ctrl),
@@ -1260,12 +1263,12 @@ class _SettingsViewState extends State<SettingsView> {
           const SizedBox(height: 20),
         ],
 
-        if (_show(_SettingsCategory.sync)) ...[
+        if (_show(SettingsCategory.sync)) ...[
           SyncSettingsSection(controller: ctrl),
           const SizedBox(height: 20),
         ],
 
-        if (_show(_SettingsCategory.modules)) ...[
+        if (_show(SettingsCategory.modules)) ...[
           ModulesSettingsSection(controller: ctrl),
         ],
                         ],

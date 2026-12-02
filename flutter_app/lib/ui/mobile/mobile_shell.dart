@@ -18,6 +18,7 @@ import 'package:neomodern/ui/mobile/now_playing_sheet.dart';
 import 'package:neomodern/ui/online_album_dialog.dart';
 import 'package:neomodern/ui/playlist_import_dialog.dart';
 import 'package:neomodern/ui/profiles_dialog.dart';
+import 'package:neomodern/ui/settings_view.dart';
 import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/widgets/error_toast.dart';
 import 'package:neomodern/ui/widgets/genre_cover_art.dart';
@@ -346,6 +347,15 @@ class _MobileShellState extends State<MobileShell> {
     );
   }
 
+  void _openFolderSettings() {
+    _pushDetail(
+      (_) => MobileSettingsPage(
+        controller: widget.controller,
+        initialCategory: SettingsCategory.library,
+      ),
+    );
+  }
+
   void _openFolders() {
     _pushDetail(
       (_) => MobileFoldersPage(
@@ -413,6 +423,8 @@ class _MobileShellState extends State<MobileShell> {
                 onOpenFavorites: _openFavorites,
                 onOpenSongs: _openSongs,
                 onOpenSettings: _openSettings,
+                onOpenFolderSettings: _openFolderSettings,
+                onOpenSearch: () => _selectTab(MobileNavTab.search),
                 onScanQr: AndroidPlatformBridge.isAndroid ? _scanQrCode : null,
               )
             : const SizedBox.shrink(),
@@ -492,22 +504,24 @@ class _MobileShellState extends State<MobileShell> {
                             color: AppTheme.accent500,
                           ),
                           const SizedBox(width: 10),
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Allow access to your music files',
-                                  style: TextStyle(
+                                  t('Allow access to your music files'),
+                                  style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                     color: AppTheme.zinc100,
                                   ),
                                 ),
-                                SizedBox(height: 2),
+                                const SizedBox(height: 2),
                                 Text(
-                                  'Grant audio permission to scan and play songs on your device.',
-                                  style: TextStyle(
+                                  t(
+                                    'Grant audio permission to scan and play songs on your device.',
+                                  ),
+                                  style: const TextStyle(
                                     fontSize: 11.5,
                                     color: AppTheme.zinc400,
                                   ),
@@ -530,7 +544,9 @@ class _MobileShellState extends State<MobileShell> {
                               minimumSize: const Size(0, 34),
                             ),
                             child: Text(
-                              _requestingPermission ? 'Waiting...' : 'Allow',
+                              _requestingPermission
+                                  ? t('Waiting...')
+                                  : t('Allow'),
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
@@ -735,6 +751,8 @@ class _HomeTab extends StatefulWidget {
     required this.onOpenFavorites,
     required this.onOpenSongs,
     required this.onOpenSettings,
+    required this.onOpenFolderSettings,
+    required this.onOpenSearch,
     this.onScanQr,
   });
 
@@ -747,6 +765,8 @@ class _HomeTab extends StatefulWidget {
   final VoidCallback onOpenFavorites;
   final VoidCallback onOpenSongs;
   final VoidCallback onOpenSettings;
+  final VoidCallback onOpenFolderSettings;
+  final VoidCallback onOpenSearch;
   final VoidCallback? onScanQr;
 
   @override
@@ -973,16 +993,15 @@ class _HomeTabState extends State<_HomeTab> {
                   Text(
                     t('Welcome to NeoModern'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.zinc50,
+                    style: AppTheme.displayStyle(
+                      fontSize: 24,
+                      color: AppTheme.editorialPaper,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     t(
-                      'Add a music folder in Settings to scan your local collection.',
+                      'Add a music folder or search online to start listening right away.',
                     ),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
@@ -991,14 +1010,33 @@ class _HomeTabState extends State<_HomeTab> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  FilledButton.icon(
-                    onPressed: widget.onOpenSettings,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.accent500,
-                      foregroundColor: AppTheme.zinc950,
-                    ),
-                    icon: const Icon(AppIcons.folderOpen, size: 18),
-                    label: Text(t('Open Folder Settings')),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: widget.onOpenFolderSettings,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.accent500,
+                          foregroundColor: AppTheme.zinc950,
+                        ),
+                        icon: const Icon(AppIcons.folderOpen, size: 18),
+                        label: Text(
+                          t('Open Folder Settings'),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: widget.onOpenSearch,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppTheme.zinc100,
+                          side: const BorderSide(color: AppTheme.zinc700),
+                        ),
+                        icon: const Icon(AppIcons.search, size: 17),
+                        label: Text(t('Search online')),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -1560,11 +1598,13 @@ class _BrowseCategory {
     required this.name,
     required this.subtitle,
     this.coverPath,
+    this.isFallback = false,
   });
 
   final String name;
   final String subtitle;
   final String? coverPath;
+  final bool isFallback;
 }
 
 class _SearchTab extends StatefulWidget {
@@ -1829,6 +1869,7 @@ class _SearchTabState extends State<_SearchTab> {
           name: _defaultCategories[i],
           subtitle: t('Genre'),
           coverPath: covers.isNotEmpty ? covers[i % covers.length] : null,
+          isFallback: true,
         ),
     ];
   }
@@ -1925,15 +1966,15 @@ class _SearchTabState extends State<_SearchTab> {
                       color: AppTheme.zinc900,
                     ),
                     cursorColor: AppTheme.zinc900,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
                       filled: false,
                       isDense: true,
                       contentPadding: EdgeInsets.zero,
-                      hintText: 'Songs, artists or albums',
-                      hintStyle: TextStyle(
+                      hintText: t('Songs, artists or albums'),
+                      hintStyle: const TextStyle(
                         fontSize: 15,
                         color: AppTheme.zinc500,
                       ),
@@ -1942,7 +1983,7 @@ class _SearchTabState extends State<_SearchTab> {
                 ),
                 if (_searchCtrl.text.isNotEmpty)
                   IconButton(
-                    tooltip: 'Clear search',
+                    tooltip: t('Clear search'),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(
                       minWidth: 28,
@@ -2022,7 +2063,7 @@ class _SearchTabState extends State<_SearchTab> {
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(
-            'Browse all',
+            t('Browse all'),
             style: AppTheme.displayStyle(
               fontSize: 22,
               color: AppTheme.editorialPaper,
@@ -2046,7 +2087,15 @@ class _SearchTabState extends State<_SearchTab> {
               subtitle: cat.subtitle,
               coverPath: cat.coverPath,
               compact: true,
-              onTap: () => widget.onOpenGenre(cat.name),
+              onTap: () {
+                if (cat.isFallback) {
+                  _searchCtrl.text = cat.name;
+                  _onChanged(cat.name);
+                  unawaited(_runOnlineSearch(cat.name));
+                } else {
+                  widget.onOpenGenre(cat.name);
+                }
+              },
             );
           },
         ),
@@ -2854,7 +2903,7 @@ class _LibraryTabState extends State<_LibraryTab> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Your Library',
+                      t('Your Library'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.displayStyle(
@@ -2866,7 +2915,7 @@ class _LibraryTabState extends State<_LibraryTab> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Search your library',
+                    tooltip: t('Search your library'),
                     icon: const Icon(
                       AppIcons.search,
                       size: 22,
@@ -2994,15 +3043,15 @@ class _LibraryTabState extends State<_LibraryTab> {
                             fontSize: 14,
                             color: AppTheme.zinc100,
                           ),
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
                             filled: false,
                             isDense: true,
                             contentPadding: EdgeInsets.zero,
-                            hintText: 'Filter your library...',
-                            hintStyle: TextStyle(
+                            hintText: t('Filter your library...'),
+                            hintStyle: const TextStyle(
                               fontSize: 14,
                               color: AppTheme.zinc400,
                             ),
@@ -3139,8 +3188,8 @@ class _LibraryTabState extends State<_LibraryTab> {
                                 const SizedBox(width: 6),
                                 Text(
                                   _sort == _LibrarySort.recents
-                                      ? 'Recents'
-                                      : 'Alphabetical',
+                                      ? t('Recents')
+                                      : t('Alphabetical'),
                                   style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w500,
@@ -3173,7 +3222,7 @@ class _LibraryTabState extends State<_LibraryTab> {
                       child: Text(
                         _filterCtrl.text.trim().isNotEmpty
                             ? 'No results for "${_filterCtrl.text.trim()}"'
-                            : 'Your library is empty.',
+                            : t('Your library is empty.'),
                         style: const TextStyle(
                           fontSize: 14,
                           color: AppTheme.zinc400,

@@ -818,6 +818,9 @@ void main() {
         title: 'Airbag',
         artist: 'Radiohead',
       ),
+      fakeGenres: const [
+        UiGenreInfo(name: 'Rock', trackCount: 4, albumCount: 1),
+      ],
     );
     addTearDown(ctrl.dispose);
 

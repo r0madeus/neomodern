@@ -433,6 +433,7 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
           p,
           cacheWidth: 960,
           fit: BoxFit.cover,
+          gaplessPlayback: true,
           errorBuilder: (_, _, _) => TintedBackdrop.gradient(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
@@ -558,10 +559,13 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
         ctrl.isPlaying && ctrl.snapshot.context == contextKey;
 
     return SmoothScrollWrapper(
-      builder: (context, scrollController) => ListView(
+      builder: (context, scrollController) => CustomScrollView(
         controller: scrollController,
-        padding: const EdgeInsets.only(bottom: 32),
-        children: [
+        slivers: [
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
         // Full-bleed 290px hero banner with gradient overlay
         SizedBox(
           height: 290,
@@ -993,21 +997,30 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
               ],
               if (detail.bio != null && detail.bio!.trim().isNotEmpty)
                 _buildAboutSection(detail.bio!),
-              if (detail.tracks.isNotEmpty) ...[
-                const SizedBox(height: 28),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Text(
-                    t('All Tracks'),
-                    style: AppTheme.displayStyle(
-                      fontSize: 22,
-                      color: AppTheme.editorialPaper,
-                    ),
+            ],
+          ),
+        ),
+              ],
+            ),
+          ),
+          if (detail.tracks.isNotEmpty) ...[
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(26, 28, 26, 10),
+              sliver: SliverToBoxAdapter(
+                child: Text(
+                  t('All Tracks'),
+                  style: AppTheme.displayStyle(
+                    fontSize: 22,
+                    color: AppTheme.editorialPaper,
                   ),
                 ),
-                const SizedBox(height: 10),
-                for (var i = 0; i < detail.tracks.length; i++)
-                  SizedBox(
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, i) => SizedBox(
                     height: 56,
                     child: DesktopTrackRow(
                       indexLabel: '${i + 1}',
@@ -1026,78 +1039,94 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                       onOpenArtist: widget.onOpenArtist,
                     ),
                   ),
-              ] else if (_loadingExternal) ...[
-                const SizedBox(height: 28),
-                const Center(child: CircularProgressIndicator()),
-              ] else if (_externalTracks.isNotEmpty) ...[
-                const SizedBox(height: 28),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Text(
-                    t('Online'),
-                    style: AppTheme.displayStyle(
-                      fontSize: 22,
-                      color: AppTheme.editorialPaper,
-                    ),
+                  childCount: detail.tracks.length,
+                ),
+              ),
+            ),
+          ] else if (_loadingExternal)
+            const SliverPadding(
+              padding: EdgeInsets.fromLTRB(20, 28, 20, 32),
+              sliver: SliverToBoxAdapter(
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            )
+          else if (_externalTracks.isNotEmpty) ...[
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(26, 28, 26, 10),
+              sliver: SliverToBoxAdapter(
+                child: Text(
+                  t('Online'),
+                  style: AppTheme.displayStyle(
+                    fontSize: 22,
+                    color: AppTheme.editorialPaper,
                   ),
                 ),
-                const SizedBox(height: 10),
-                for (final tr in _externalTracks)
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                    leading: const Icon(
-                      AppIcons.songs,
-                      size: 18,
-                      color: AppTheme.accent400,
-                    ),
-                    title: Text(
-                      tr.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: AppTheme.zinc100,
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, i) {
+                    final tr = _externalTracks[i];
+                    return ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                      leading: const Icon(
+                        AppIcons.songs,
+                        size: 18,
+                        color: AppTheme.accent400,
                       ),
-                    ),
-                    subtitle: Text(
-                      tr.artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.zinc400,
+                      title: Text(
+                        tr.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppTheme.zinc100,
+                        ),
                       ),
-                    ),
-                    trailing: ctrl.isLoadingExternalTrack(tr)
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: t('Play'),
-                                icon: const Icon(
-                                  AppIcons.play,
-                                  color: AppTheme.accent400,
+                      subtitle: Text(
+                        tr.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.zinc400,
+                        ),
+                      ),
+                      trailing: ctrl.isLoadingExternalTrack(tr)
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: t('Play'),
+                                  icon: const Icon(
+                                    AppIcons.play,
+                                    color: AppTheme.accent400,
+                                  ),
+                                  onPressed: () => ctrl.playExternalTrack(tr),
                                 ),
-                                onPressed: () => ctrl.playExternalTrack(tr),
-                              ),
-                              OnlineTrackQueueMenu.external(
-                                controller: ctrl,
-                                track: tr,
-                              ),
-                            ],
-                          ),
-                    onTap: () => ctrl.playExternalTrack(tr),
-                  ),
-              ],
-            ],
-          ),
-        ),
-      ],
+                                OnlineTrackQueueMenu.external(
+                                  controller: ctrl,
+                                  track: tr,
+                                ),
+                              ],
+                            ),
+                      onTap: () => ctrl.playExternalTrack(tr),
+                    );
+                  },
+                  childCount: _externalTracks.length,
+                ),
+              ),
+            ),
+          ] else
+            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+        ],
       ),
     );
   }
@@ -1352,6 +1381,7 @@ class _OnlineAlbumCover extends StatelessWidget {
           height: size,
           cacheWidth: (size * 2).round(),
           fit: BoxFit.cover,
+          gaplessPlayback: true,
           errorBuilder: (_, _, _) => _placeholder(),
         ),
       );

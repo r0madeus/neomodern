@@ -238,6 +238,7 @@ class CoverArt extends StatelessWidget {
         fit: BoxFit.cover,
         filterQuality: FilterQuality.medium,
         cacheWidth: cacheWidth,
+        gaplessPlayback: true,
         errorBuilder: (_, _, _) => _placeholder(),
       );
     }

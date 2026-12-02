@@ -752,6 +752,7 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
         height: 164,
         cacheWidth: 640,
         fit: BoxFit.cover,
+        gaplessPlayback: true,
         errorBuilder: (_, _, _) => const CoverArt(
           path: null,
           size: 164,
@@ -864,13 +865,15 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
               ),
             )
           else
-            ListView(
+            CustomScrollView(
               controller: _scrollCtrl,
-              padding: EdgeInsets.only(
-                top: topInset + 56,
-                bottom: mobileBottomClearance(context, ctrl),
-              ),
-              children: [
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.only(top: topInset + 56),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                 Center(
                   child: ClipOval(
                     child: _buildArtistAvatar(
@@ -1141,101 +1144,140 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
                 ],
                 if (detail.bio != null && detail.bio!.trim().isNotEmpty)
                   _buildAboutSection(detail.bio!),
+                      ],
+                    ),
+                  ),
+                ),
                 if (detail.tracks.isNotEmpty) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                    child: Text(
-                      t('All Tracks'),
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                      child: Text(
+                        t('All Tracks'),
+                        style: AppTheme.displayStyle(
+                          fontSize: 20,
+                          color: AppTheme.editorialPaper,
+                        ),
                       ),
                     ),
                   ),
-                  for (var i = 0; i < detail.tracks.length; i++)
-                    MobileTrackTile(
-                      controller: ctrl,
-                      track: detail.tracks[i],
-                      onTap: () => ctrl.playArtist(detail.name, startIndex: i),
-                      onOpenAlbum: widget.onOpenAlbum,
+                  SliverPadding(
+                    padding: EdgeInsets.only(
+                      bottom: mobileBottomClearance(context, ctrl),
                     ),
-                ] else if (_loadingExternal) ...[
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 28),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                ] else if (_externalTracks.isNotEmpty) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                    child: Text(
-                      t('Online'),
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, i) => MobileTrackTile(
+                          controller: ctrl,
+                          track: detail.tracks[i],
+                          onTap: () =>
+                              ctrl.playArtist(detail.name, startIndex: i),
+                          onOpenAlbum: widget.onOpenAlbum,
+                        ),
+                        childCount: detail.tracks.length,
                       ),
                     ),
                   ),
-                  for (final tr in _externalTracks)
-                    SwipeToQueueTile(
-                      onAddToQueue: () => ctrl.enqueueExternalTrack(tr),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
+                ] else if (_loadingExternal)
+                  SliverPadding(
+                    padding: EdgeInsets.only(
+                      top: 28,
+                      bottom: mobileBottomClearance(context, ctrl) + 28,
+                    ),
+                    sliver: const SliverToBoxAdapter(
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                  )
+                else if (_externalTracks.isNotEmpty) ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                      child: Text(
+                        t('Online'),
+                        style: AppTheme.displayStyle(
+                          fontSize: 20,
+                          color: AppTheme.editorialPaper,
                         ),
-                        leading: const Icon(
-                          AppIcons.songs,
-                          size: 18,
-                          color: AppTheme.accent400,
-                        ),
-                        title: Text(
-                          tr.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: AppTheme.zinc100,
-                          ),
-                        ),
-                        subtitle: Text(
-                          tr.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.zinc400,
-                          ),
-                        ),
-                        trailing: ctrl.isLoadingExternalTrack(tr)
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    tooltip: t('Play'),
-                                    icon: const Icon(
-                                      AppIcons.play,
-                                      color: AppTheme.accent400,
-                                    ),
-                                    onPressed: () => ctrl.playExternalTrack(tr),
-                                  ),
-                                  OnlineTrackQueueMenu.external(
-                                    controller: ctrl,
-                                    track: tr,
-                                  ),
-                                ],
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: EdgeInsets.only(
+                      bottom: mobileBottomClearance(context, ctrl),
+                    ),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, i) {
+                          final tr = _externalTracks[i];
+                          return SwipeToQueueTile(
+                            onAddToQueue: () => ctrl.enqueueExternalTrack(tr),
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
                               ),
-                        onTap: () => ctrl.playExternalTrack(tr),
+                              leading: const Icon(
+                                AppIcons.songs,
+                                size: 18,
+                                color: AppTheme.accent400,
+                              ),
+                              title: Text(
+                                tr.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppTheme.zinc100,
+                                ),
+                              ),
+                              subtitle: Text(
+                                tr.artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.zinc400,
+                                ),
+                              ),
+                              trailing: ctrl.isLoadingExternalTrack(tr)
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          tooltip: t('Play'),
+                                          icon: const Icon(
+                                            AppIcons.play,
+                                            color: AppTheme.accent400,
+                                          ),
+                                          onPressed: () =>
+                                              ctrl.playExternalTrack(tr),
+                                        ),
+                                        OnlineTrackQueueMenu.external(
+                                          controller: ctrl,
+                                          track: tr,
+                                        ),
+                                      ],
+                                    ),
+                              onTap: () => ctrl.playExternalTrack(tr),
+                            ),
+                          );
+                        },
+                        childCount: _externalTracks.length,
                       ),
                     ),
-                ],
+                  ),
+                ] else
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: mobileBottomClearance(context, ctrl),
+                    ),
+                  ),
               ],
             ),
           Positioned(
@@ -1315,6 +1357,7 @@ class _MobileOnlineAlbumCover extends StatelessWidget {
           height: size,
           cacheWidth: (size * 2).round(),
           fit: BoxFit.cover,
+          gaplessPlayback: true,
           errorBuilder: (_, _, _) => _placeholder(),
         ),
       );

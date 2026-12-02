@@ -113,6 +113,9 @@ class PlayerController extends ChangeNotifier {
   // Online, Downloads, Artist Enrichment, Network Settings, and Updates
   UiOnlineStatus? _onlineStatus;
   List<UiDownloadJob> _downloads = const [];
+  Timer? _scanNotifyTimer;
+  Timer? _downloadsThrottleTimer;
+  bool _downloadsRefreshPending = false;
   UiNetSettings? _netSettings;
   UiArtistScanProgress? _artistScanProgress;
   UiUpdateInfo? _updateInfo;
@@ -427,7 +430,16 @@ class PlayerController extends ChangeNotifier {
       case UiEvent_ScanProgress(:final scanned, :final done):
         _isScanning = !done;
         _scannedCount = scanned.toInt();
-        notifyListeners();
+        if (done) {
+          _scanNotifyTimer?.cancel();
+          _scanNotifyTimer = null;
+          notifyListeners();
+        } else {
+          _scanNotifyTimer ??= Timer(const Duration(milliseconds: 200), () {
+            _scanNotifyTimer = null;
+            notifyListeners();
+          });
+        }
       case UiEvent_SyncChanged():
         unawaited(_onSyncChanged());
       case UiEvent_RemoteChanged():
@@ -3024,6 +3036,22 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> _onDownloadsChanged() async {
     if (!_initialized) return;
+    if (_downloadsThrottleTimer != null) {
+      _downloadsRefreshPending = true;
+      return;
+    }
+    await _flushDownloadsRefresh();
+    _downloadsThrottleTimer = Timer(const Duration(milliseconds: 250), () {
+      _downloadsThrottleTimer = null;
+      if (_downloadsRefreshPending) {
+        _downloadsRefreshPending = false;
+        unawaited(_onDownloadsChanged());
+      }
+    });
+  }
+
+  Future<void> _flushDownloadsRefresh() async {
+    if (!_initialized) return;
     try {
       _downloads = await onlineDownloads();
       notifyListeners();
@@ -3298,6 +3326,8 @@ class PlayerController extends ChangeNotifier {
       AndroidAudioBridge.instance.onToggleFavorite = null;
     }
     _stopInterpTimer();
+    _scanNotifyTimer?.cancel();
+    _downloadsThrottleTimer?.cancel();
     _eventSub?.cancel();
     positionNotifier.dispose();
     super.dispose();

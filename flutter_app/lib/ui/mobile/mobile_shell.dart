@@ -58,6 +58,7 @@ class _MobileShellState extends State<MobileShell> {
   final ValueNotifier<int> _rootRev = ValueNotifier<int>(0);
 
   MobileNavTab _tab = MobileNavTab.home;
+  final Set<MobileNavTab> _visitedTabs = {MobileNavTab.home};
   String _searchInitialQuery = '';
 
   bool _hasAudioPermission = true;
@@ -390,47 +391,57 @@ class _MobileShellState extends State<MobileShell> {
       if (next != MobileNavTab.search) {
         _searchInitialQuery = '';
       }
+      _visitedTabs.add(next);
       _tab = next;
     });
     _rootRev.value++;
   }
 
-  Widget _buildActiveTab(PlayerController ctrl) {
-    return switch (_tab) {
-      MobileNavTab.home => _HomeTab(
-          controller: ctrl,
-          hasPermissionBanner: !_hasAudioPermission,
-          onOpenAlbum: _openAlbum,
-          onOpenArtist: _openArtist,
-          onOpenPlaylist: _openPlaylist,
-          onOpenMix: _openMix,
-          onOpenFavorites: _openFavorites,
-          onOpenSongs: _openSongs,
-          onOpenSettings: _openSettings,
-          onScanQr: AndroidPlatformBridge.isAndroid ? _scanQrCode : null,
-        ),
-      MobileNavTab.search => _SearchTab(
-          controller: ctrl,
-          initialQuery: _searchInitialQuery,
-          onOpenAlbum: _openAlbum,
-          onOpenArtist: _openArtist,
-          onOpenGenre: _openGenre,
-          onOpenRecap: _openRecap,
-        ),
-      MobileNavTab.library => _LibraryTab(
-          controller: ctrl,
-          onOpenPlaylist: _openPlaylist,
-          onOpenAlbum: _openAlbum,
-          onOpenArtist: _openArtist,
-          onOpenFavorites: _openFavorites,
-          onOpenSongs: _openSongs,
-          onOpenSettings: _openSettings,
-          onOpenFolders: _openFolders,
-          onOpenOffline: _openOffline,
-          onOpenDownloads: _openDownloads,
-          onOpenSources: _openSources,
-        ),
-    };
+  Widget _buildTabStack(PlayerController ctrl) {
+    return IndexedStack(
+      index: _tab.index,
+      children: [
+        _visitedTabs.contains(MobileNavTab.home)
+            ? _HomeTab(
+                controller: ctrl,
+                hasPermissionBanner: !_hasAudioPermission,
+                onOpenAlbum: _openAlbum,
+                onOpenArtist: _openArtist,
+                onOpenPlaylist: _openPlaylist,
+                onOpenMix: _openMix,
+                onOpenFavorites: _openFavorites,
+                onOpenSongs: _openSongs,
+                onOpenSettings: _openSettings,
+                onScanQr: AndroidPlatformBridge.isAndroid ? _scanQrCode : null,
+              )
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(MobileNavTab.search)
+            ? _SearchTab(
+                controller: ctrl,
+                initialQuery: _searchInitialQuery,
+                onOpenAlbum: _openAlbum,
+                onOpenArtist: _openArtist,
+                onOpenGenre: _openGenre,
+                onOpenRecap: _openRecap,
+              )
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(MobileNavTab.library)
+            ? _LibraryTab(
+                controller: ctrl,
+                onOpenPlaylist: _openPlaylist,
+                onOpenAlbum: _openAlbum,
+                onOpenArtist: _openArtist,
+                onOpenFavorites: _openFavorites,
+                onOpenSongs: _openSongs,
+                onOpenSettings: _openSettings,
+                onOpenFolders: _openFolders,
+                onOpenOffline: _openOffline,
+                onOpenDownloads: _openDownloads,
+                onOpenSources: _openSources,
+              )
+            : const SizedBox.shrink(),
+      ],
+    );
   }
 
   @override
@@ -549,10 +560,7 @@ class _MobileShellState extends State<MobileShell> {
                         valueListenable: _rootRev,
                         builder: (context, _, _) => ListenableBuilder(
                           listenable: ctrl,
-                          builder: (context, _) => ViewFadeIn(
-                            key: ValueKey(_tab),
-                            child: _buildActiveTab(ctrl),
-                          ),
+                          builder: (context, _) => _buildTabStack(ctrl),
                         ),
                       ),
                     ),

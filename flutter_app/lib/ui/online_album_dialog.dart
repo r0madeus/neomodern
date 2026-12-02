@@ -95,6 +95,7 @@ class OnlineCoverArt extends StatelessWidget {
             height: size,
             cacheWidth: size != null ? (size! * 2).round() : 360,
             fit: BoxFit.cover,
+            gaplessPlayback: true,
             errorBuilder: (_, _, _) => CoverArt(
               path: coverPath,
               size: size,

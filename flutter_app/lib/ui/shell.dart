@@ -34,6 +34,7 @@ import 'package:neomodern/ui/offline_cache_playlist_view.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/open_audio_files.dart';
+import 'package:neomodern/ui/widgets/profile_avatar.dart';
 import 'package:neomodern/ui/widgets/update_banner.dart';
 
 enum NavTab {
@@ -1140,19 +1141,17 @@ class _Sidebar extends StatelessWidget {
                 child: Center(
                   child: InkWell(
                     onTap: onOpenProfiles,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(18),
                     child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: controller.activeProfile != null
-                              ? parseProfileColor(
-                                  controller.activeProfile!.color)
-                              : AppTheme.accent500,
-                          shape: BoxShape.circle,
-                        ),
+                      padding: const EdgeInsets.all(4),
+                      child: ProfileAvatar(
+                        profileId: controller.activeProfile?.id.toInt() ?? 0,
+                        name: controller.activeProfile?.name ?? t('Profile'),
+                        color: controller.activeProfile != null
+                            ? parseProfileColor(
+                                controller.activeProfile!.color)
+                            : AppTheme.accent500,
+                        size: 28,
                       ),
                     ),
                   ),

@@ -114,9 +114,9 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
         side: const BorderSide(color: AppTheme.zinc800),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 500),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -124,19 +124,19 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
               Row(
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       color: AppTheme.accentMuted,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     alignment: Alignment.center,
                     child: const NeoModernLogo(
-                      size: 24,
+                      size: 22,
                       color: AppTheme.accent500,
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -144,15 +144,15 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                         Text(
                           t('Welcome to NeoModern'),
                           style: AppTheme.displayStyle(
-                            fontSize: 21,
+                            fontSize: 20,
                             color: AppTheme.editorialPaper,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 1),
                         Text(
                           t('Set up your music library'),
                           style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: 12.5,
                             color: AppTheme.zinc400,
                           ),
                         ),
@@ -161,23 +161,65 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.zinc950.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppTheme.hairline),
+                ),
+                child: Column(
+                  children: [
+                    _WelcomeFeatureRow(
+                      icon: AppIcons.songs,
+                      title: t('Local & online music'),
+                      subtitle: t(
+                        'Play lossless local files or search and stream online tracks in one place.',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _WelcomeFeatureRow(
+                      icon: AppIcons.sparkles,
+                      title: t('Smart tags & synced lyrics'),
+                      subtitle: t(
+                        'Auto-complete missing tags and covers via MusicBrainz and follow live lyrics.',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _WelcomeFeatureRow(
+                      icon: AppIcons.smartphone,
+                      title: t('Profiles & Wi-Fi sync'),
+                      subtitle: t(
+                        'Keep separate favorites per profile and sync or remote-control across devices.',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
               Text(
                 t('Choose where NeoModern should scan your local music files. Your files stay in place.'),
                 style: const TextStyle(
-                  fontSize: 13,
+                  fontSize: 12.5,
                   color: AppTheme.zinc400,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
               if (_loading)
                 const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 18),
+                  padding: EdgeInsets.symmetric(vertical: 14),
                   child: Center(child: CircularProgressIndicator()),
                 )
               else if (_defaultDir != null)
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: AppTheme.zinc950,
                     borderRadius: BorderRadius.circular(8),
@@ -187,7 +229,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                     children: [
                       const Icon(
                         AppIcons.folder,
-                        size: 20,
+                        size: 18,
                         color: AppTheme.accent500,
                       ),
                       const SizedBox(width: 10),
@@ -226,7 +268,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                     color: AppTheme.zinc500,
                   ),
                 ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               Wrap(
                 alignment: WrapAlignment.end,
                 spacing: 8,
@@ -262,6 +304,61 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _WelcomeFeatureRow extends StatelessWidget {
+  const _WelcomeFeatureRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 26,
+          height: 26,
+          decoration: BoxDecoration(
+            color: AppTheme.accentMuted,
+            borderRadius: BorderRadius.circular(7),
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, size: 14, color: AppTheme.accent400),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.zinc100,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: AppTheme.zinc400,
+                  height: 1.25,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

@@ -25,6 +25,7 @@ import 'package:neomodern/ui/widgets/genre_cover_art.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/online_queue_menu.dart';
+import 'package:neomodern/ui/widgets/profile_avatar.dart';
 import 'package:neomodern/ui/widgets/swipe_track_action.dart';
 import 'package:neomodern/ui/widgets/update_banner.dart';
 
@@ -1422,38 +1423,24 @@ class _CircularProfileButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final active = controller.activeProfile;
-    final name = (active?.name ?? 'Profile').trim();
-    final initial = name.isNotEmpty ? name.substring(0, 1).toUpperCase() : 'P';
+    final name = (active?.name ?? t('Profile')).trim();
     final bgColor =
         active != null ? parseProfileColor(active.color) : AppTheme.accent500;
-    final fgColor =
-        bgColor.computeLuminance() > 0.55 ? AppTheme.zinc950 : Colors.white;
 
     return Tooltip(
       message: name,
       child: Material(
-        color: bgColor,
-        shape: CircleBorder(
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
-        ),
+        color: Colors.transparent,
+        shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
-          child: SizedBox(
-            width: 34,
-            height: 34,
-            child: Center(
-              child: Text(
-                initial,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: fgColor,
-                  height: 1,
-                ),
-              ),
-            ),
+          child: ProfileAvatar(
+            profileId: active?.id.toInt() ?? 0,
+            name: name,
+            color: bgColor,
+            size: 34,
           ),
         ),
       ),

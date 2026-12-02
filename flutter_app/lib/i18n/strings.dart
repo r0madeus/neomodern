@@ -931,6 +931,13 @@ class AppStrings {
     'Still caching stream — try again in a moment.':
         'Akış hâlâ önbelleğe alınıyor — birkaç saniye sonra tekrar dene.',
     'Already saved to library': 'Kütüphaneye zaten kaydedildi',
+    'Download to device': 'Cihaza indir',
+    'On device': 'Cihazda',
+    'Already on device': 'Zaten cihazda',
+    'Downloaded "{title}" to device': '"{title}" cihaza indirildi',
+    'Keep permanently': 'Kalıcı kaydet',
+    'Automatic cache — tap download to keep permanently':
+        'Otomatik geçici önbellek — kalıcı yapmak için indir simgesine bas',
   };
 }
 

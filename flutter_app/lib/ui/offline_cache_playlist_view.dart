@@ -32,6 +32,7 @@ class _OfflineCachePlaylistViewState extends State<OfflineCachePlaylistView> {
   String? _error;
   String? _lastTrackPath;
   Timer? _autoRefreshTimer;
+  final Set<String> _savedKeys = <String>{};
 
   @override
   void initState() {
@@ -83,14 +84,24 @@ class _OfflineCachePlaylistViewState extends State<OfflineCachePlaylistView> {
   }
 
   Future<void> _saveToLibrary(UiCachedStreamEntry entry) async {
+    if (_savedKeys.contains(entry.key)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(t('Already on device')),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
     setState(() => _busy = true);
     try {
       await streamCacheSaveToLibrary(key: entry.key);
       if (mounted) {
+        setState(() => _savedKeys.add(entry.key));
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              t('Saved "{title}" to library', {'title': entry.title}),
+              t('Downloaded "{title}" to device', {'title': entry.title}),
             ),
             duration: const Duration(seconds: 2),
           ),
@@ -153,7 +164,7 @@ class _OfflineCachePlaylistViewState extends State<OfflineCachePlaylistView> {
                   Row(
                     children: [
                       const Icon(
-                        AppIcons.download,
+                        AppIcons.cloud,
                         size: 22,
                         color: AppTheme.accent400,
                       ),
@@ -208,7 +219,7 @@ class _OfflineCachePlaylistViewState extends State<OfflineCachePlaylistView> {
                         ? t(
                             'Streamed tracks are cached here automatically for offline playback.',
                           )
-                        : '${t('{n} tracks', {'n': entries.length.toString()})} · ${_formatSize(totalBytes)}',
+                        : '${t('{n} tracks', {'n': entries.length.toString()})} · ${_formatSize(totalBytes)} · ${t('Automatic cache — tap download to keep permanently')}',
                     style: const TextStyle(
                       fontSize: 12.5,
                       color: AppTheme.zinc400,
@@ -308,14 +319,20 @@ class _OfflineCachePlaylistViewState extends State<OfflineCachePlaylistView> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       IconButton(
-                                        tooltip: t('Save to library'),
+                                        tooltip: _savedKeys.contains(e.key)
+                                            ? t('On device')
+                                            : t('Keep permanently'),
                                         onPressed: _busy
                                             ? null
                                             : () => _saveToLibrary(e),
-                                        icon: const Icon(
-                                          AppIcons.save,
+                                        icon: Icon(
+                                          _savedKeys.contains(e.key)
+                                              ? AppIcons.saveChecked
+                                              : AppIcons.download,
                                           size: 17,
-                                          color: AppTheme.accent400,
+                                          color: _savedKeys.contains(e.key)
+                                              ? AppTheme.accent400
+                                              : AppTheme.zinc300,
                                         ),
                                       ),
                                       IconButton(

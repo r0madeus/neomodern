@@ -3088,16 +3088,19 @@ class _LibraryTabState extends State<_LibraryTab> {
                               label: t('Offline'),
                               onTap: widget.onOpenOffline,
                             ),
-                            const SizedBox(width: 8),
-                            _LibraryQuickAction(
-                              icon: AppIcons.download,
-                              label: t('Downloads'),
-                              badgeCount: ctrl.failedDownloadCount > 0
-                                  ? ctrl.failedDownloadCount
-                                  : ctrl.activeDownloadCount,
-                              badgeError: ctrl.failedDownloadCount > 0,
-                              onTap: widget.onOpenDownloads,
-                            ),
+                            if (!AndroidPlatformBridge.isAndroid ||
+                                ctrl.downloads.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              _LibraryQuickAction(
+                                icon: AppIcons.download,
+                                label: t('Downloads'),
+                                badgeCount: ctrl.failedDownloadCount > 0
+                                    ? ctrl.failedDownloadCount
+                                    : ctrl.activeDownloadCount,
+                                badgeError: ctrl.failedDownloadCount > 0,
+                                onTap: widget.onOpenDownloads,
+                              ),
+                            ],
                             if (sourcesEnabled) ...[
                               const SizedBox(width: 8),
                               _LibraryQuickAction(

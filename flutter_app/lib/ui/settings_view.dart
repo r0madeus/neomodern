@@ -1385,6 +1385,17 @@ class _SettingsViewState extends State<SettingsView> {
         ),
         const Divider(height: 20, color: AppTheme.zinc800),
         _SettingRow(
+          title: t('Auto-process downloads'),
+          subtitle: t(
+            'Automatically clean titles, complete missing tags & covers (85%+ match), and pre-fetch lyrics after downloading',
+          ),
+          trailing: Switch(
+            value: ctrl.autoProcessDownloads,
+            onChanged: ctrl.setAutoProcessDownloads,
+          ),
+        ),
+        const Divider(height: 20, color: AppTheme.zinc800),
+        _SettingRow(
           title: t('Custom yt-dlp Path'),
           subtitle: status?.ytdlpPath?.isNotEmpty == true
               ? status!.ytdlpPath!

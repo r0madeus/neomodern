@@ -245,6 +245,99 @@ fn apply(tag: &mut Tag, c: &TagChanges) {
     }
 }
 
+/// Strips common video-upload noise tags (e.g. `(Official Video)`, `[Official Audio]`,
+/// `(Lyrics)`, `[HD]`, `(Visualizer)`, `(Resmi Klip)`) from online track titles while
+/// preserving meaningful musical qualifiers like `(Acoustic)`, `(Live)`, `(Remix)`,
+/// `(Remastered)`, or `(feat. ...)`.
+pub fn clean_online_title(raw: &str) -> String {
+    const NOISE_EXACT: &[&str] = &[
+        "official video",
+        "official music video",
+        "official audio",
+        "official lyric video",
+        "official lyrics video",
+        "official lyrics",
+        "official visualizer",
+        "official visualiser",
+        "official hd video",
+        "official 4k video",
+        "official mv",
+        "music video",
+        "lyric video",
+        "lyrics video",
+        "lyrics",
+        "visualizer",
+        "visualiser",
+        "audio",
+        "audio only",
+        "video",
+        "full song",
+        "full audio",
+        "hd",
+        "hq",
+        "4k",
+        "1080p",
+        "mv",
+        "m/v",
+        "topic",
+        "resmi klip",
+        "resmi video",
+        "sözleri",
+        "şarkı sözleri",
+    ];
+
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+
+    let mut out = String::with_capacity(trimmed.len());
+    let chars: Vec<char> = trimmed.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let ch = chars[i];
+        if ch == '(' || ch == '[' {
+            let close = if ch == '(' { ')' } else { ']' };
+            if let Some(rel_end) = chars[i + 1..].iter().position(|&c| c == close) {
+                let end = i + 1 + rel_end;
+                let inner: String = chars[i + 1..end].iter().collect();
+                let norm = inner
+                    .trim()
+                    .to_lowercase()
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let is_noise = NOISE_EXACT.contains(&norm.as_str())
+                    || (norm.starts_with("official ")
+                        && (norm.contains("video")
+                            || norm.contains("audio")
+                            || norm.contains("lyric")
+                            || norm.contains("visual")));
+                if is_noise {
+                    i = end + 1;
+                    continue;
+                }
+            }
+        }
+        out.push(ch);
+        i += 1;
+    }
+
+    let cleaned = out
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .trim_end_matches(|c: char| c == '-' || c == '|' || c == '·' || c.is_whitespace())
+        .trim()
+        .to_owned();
+
+    if cleaned.is_empty() {
+        trimmed.to_owned()
+    } else {
+        cleaned
+    }
+}
+
 /// Makes sure the file has its format's primary tag, creating it (seeded from
 /// another readable tag, e.g. ID3v1) when it is missing.
 fn ensure_primary(tagged: &mut TaggedFile) {
@@ -507,4 +600,49 @@ pub fn write_for_tracks(
         lib.rescan_files(&written)?;
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clean_online_title;
+
+    #[test]
+    fn clean_online_title_strips_video_and_upload_noise() {
+        assert_eq!(
+            clean_online_title("Midnight City (Official Video)"),
+            "Midnight City"
+        );
+        assert_eq!(
+            clean_online_title("Yalnızlık Ömür Boyu [Official Audio] [HD]"),
+            "Yalnızlık Ömür Boyu"
+        );
+        assert_eq!(
+            clean_online_title("Sarı Çizmeli Mehmet Ağa (Resmi Klip)"),
+            "Sarı Çizmeli Mehmet Ağa"
+        );
+        assert_eq!(
+            clean_online_title("Dreams (Official 4K Visualizer) -"),
+            "Dreams"
+        );
+    }
+
+    #[test]
+    fn clean_online_title_preserves_meaningful_qualifiers() {
+        assert_eq!(
+            clean_online_title("Creep (Acoustic) [Official Audio]"),
+            "Creep (Acoustic)"
+        );
+        assert_eq!(
+            clean_online_title("Hotel California (Live) (HD)"),
+            "Hotel California (Live)"
+        );
+        assert_eq!(
+            clean_online_title("Starboy (feat. Daft Punk) [Official Video]"),
+            "Starboy (feat. Daft Punk)"
+        );
+        assert_eq!(
+            clean_online_title("Bohemian Rhapsody (Remastered 2011)"),
+            "Bohemian Rhapsody (Remastered 2011)"
+        );
+    }
 }

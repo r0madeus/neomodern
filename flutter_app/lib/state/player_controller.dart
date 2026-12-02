@@ -195,6 +195,9 @@ class PlayerController extends ChangeNotifier {
   double get rightPanelWidth => _uiPrefs.rightPanelWidth;
   bool _closeToTray = true;
   bool get closeToTray => _closeToTray;
+
+  bool _autoProcessDownloads = true;
+  bool get autoProcessDownloads => _autoProcessDownloads;
   bool get scanOnStartup => _uiPrefs.scanOnStartup;
   bool get showFormatBadges => _uiPrefs.showFormatBadges;
   List<UiPinnedItem> get pinnedItems => _pinnedItems;
@@ -382,6 +385,7 @@ class PlayerController extends ChangeNotifier {
           onNext: next,
         );
         unawaited(_loadCloseToTray());
+        unawaited(_loadAutoProcessDownloads());
       }
     } catch (e) {
       _initError = e.toString();
@@ -2689,6 +2693,25 @@ class PlayerController extends ChangeNotifier {
     try {
       await appSetCloseToTray(enabled: enabled);
       await DesktopTrayBridge.setCloseToTray(enabled);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> _loadAutoProcessDownloads() async {
+    try {
+      _autoProcessDownloads = await appGetAutoProcessDownloads();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> setAutoProcessDownloads(bool enabled) async {
+    if (_autoProcessDownloads == enabled) return;
+    _autoProcessDownloads = enabled;
+    notifyListeners();
+    try {
+      await appSetAutoProcessDownloads(enabled: enabled);
     } catch (e) {
       _lastError = e.toString();
       notifyListeners();

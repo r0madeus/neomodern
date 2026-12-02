@@ -213,6 +213,10 @@ pub struct SessionState {
     /// folder or the OS Music folder.
     #[serde(default)]
     pub download_dir: Option<PathBuf>,
+    /// Automatically clean titles, enrich missing tags/covers (high-confidence),
+    /// and pre-fetch lyrics right after online downloads complete.
+    #[serde(default = "default_true")]
+    pub auto_process_downloads: bool,
     /// Optional custom path to the `yt-dlp` executable (`None` = search PATH).
     #[serde(default)]
     pub ytdlp_path: Option<PathBuf>,
@@ -301,6 +305,7 @@ impl Default for SessionState {
             close_to_tray: default_close_to_tray(),
             trash_auto_purge_days: default_trash_auto_purge_days(),
             download_dir: None,
+            auto_process_downloads: true,
             ytdlp_path: None,
             pinned: Vec::new(),
             lyrics_save: SaveMode::default(),
@@ -462,6 +467,7 @@ pub struct SessionStore {
     close_to_tray: AtomicBool,
     trash_auto_purge_days: std::sync::atomic::AtomicU32,
     download_dir: Mutex<Option<PathBuf>>,
+    auto_process_downloads: AtomicBool,
     ytdlp_path: Mutex<Option<PathBuf>>,
     pinned: Mutex<Vec<PinnedRef>>,
     lyrics_save: Mutex<SaveMode>,
@@ -487,6 +493,7 @@ impl SessionStore {
                 default_trash_auto_purge_days(),
             ),
             download_dir: Mutex::new(None),
+            auto_process_downloads: AtomicBool::new(true),
             ytdlp_path: Mutex::new(None),
             pinned: Mutex::new(Vec::new()),
             lyrics_save: Mutex::new(SaveMode::default()),
@@ -523,6 +530,8 @@ impl SessionStore {
             .store(state.trash_auto_purge_days, Ordering::SeqCst);
         *self.download_dir.lock().unwrap_or_else(|e| e.into_inner()) =
             clean_opt_path(state.download_dir.clone());
+        self.auto_process_downloads
+            .store(state.auto_process_downloads, Ordering::SeqCst);
         *self.ytdlp_path.lock().unwrap_or_else(|e| e.into_inner()) =
             clean_opt_path(state.ytdlp_path.clone());
         *self.pinned.lock().unwrap_or_else(|e| e.into_inner()) = state.pinned.clone();
@@ -705,6 +714,14 @@ impl SessionStore {
         *self.download_dir.lock().unwrap_or_else(|e| e.into_inner()) = clean_opt_path(dir);
     }
 
+    pub fn auto_process_downloads(&self) -> bool {
+        self.auto_process_downloads.load(Ordering::SeqCst)
+    }
+
+    pub fn set_auto_process_downloads(&self, enabled: bool) {
+        self.auto_process_downloads.store(enabled, Ordering::SeqCst);
+    }
+
     pub fn ytdlp_path(&self) -> Option<PathBuf> {
         self.ytdlp_path
             .lock()
@@ -783,6 +800,7 @@ impl SessionStore {
         state.close_to_tray = self.close_to_tray();
         state.trash_auto_purge_days = self.trash_auto_purge_days();
         state.download_dir = self.download_dir();
+        state.auto_process_downloads = self.auto_process_downloads();
         state.ytdlp_path = self.ytdlp_path();
         state.pinned = self.pinned();
         state.lyrics_save = self.lyrics_save();
@@ -940,6 +958,7 @@ mod tests {
             close_to_tray: false,
             trash_auto_purge_days: 30,
             download_dir: Some(PathBuf::from("/music/downloads")),
+            auto_process_downloads: true,
             ytdlp_path: None,
             pinned: vec![
                 PinnedRef {

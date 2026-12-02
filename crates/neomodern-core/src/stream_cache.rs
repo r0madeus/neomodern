@@ -312,8 +312,8 @@ impl StreamCache {
 
         // Best-effort tag embedding so saved streams carry clean Title/Artist
         // metadata in NeoModern and any other music player.
-        let title_tag =
-            (!entry.title.trim().is_empty()).then(|| Some(entry.title.trim().to_owned()));
+        let cleaned_title = crate::library::tags::clean_online_title(&entry.title);
+        let title_tag = (!cleaned_title.is_empty()).then_some(Some(cleaned_title));
         let artist_tag =
             (!entry.artist.trim().is_empty()).then(|| Some(entry.artist.trim().to_owned()));
         if title_tag.is_some() || artist_tag.is_some() {

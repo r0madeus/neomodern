@@ -1248,6 +1248,9 @@ class AppStrings {
     '{plays} plays · {time} on one song':
         'Tek şarkıda {plays} dinleme · {time}',
     '≈ {n} movies': '≈ {n} film',
+    'Auto-process downloads': 'İndirilenleri otomatik düzenle',
+    'Automatically clean titles, complete missing tags & covers (85%+ match), and pre-fetch lyrics after downloading':
+        'İndirme sonrası başlıkları temizle, eksik etiket ve kapakları (%85+ eşleşmede) tamamla ve şarkı sözlerini önceden çek',
   };
 }
 

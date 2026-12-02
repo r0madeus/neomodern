@@ -22,6 +22,7 @@ import 'package:neomodern/ui/recap_view.dart';
 import 'package:neomodern/ui/right_panel.dart';
 import 'package:neomodern/ui/search_view.dart';
 import 'package:neomodern/ui/settings_view.dart';
+import 'package:neomodern/ui/shortcuts_dialog.dart';
 import 'package:neomodern/ui/songs_view.dart';
 import 'package:neomodern/ui/sources_view.dart';
 import 'package:neomodern/ui/track_menu.dart';
@@ -183,6 +184,11 @@ class _AppShellState extends State<AppShell> {
         widget.controller.cycleRepeat();
         return KeyEventResult.handled;
       }
+      if (event.logicalKey == LogicalKeyboardKey.f1 ||
+          event.character == '?') {
+        unawaited(showShortcutsDialog(context));
+        return KeyEventResult.handled;
+      }
     }
     return KeyEventResult.ignored;
   }
@@ -215,6 +221,13 @@ class _AppShellState extends State<AppShell> {
   void _openFolderSettings() {
     setState(() {
       _settingsInitialCategory = SettingsCategory.library;
+      _tab = NavTab.settings;
+    });
+  }
+
+  void _openModulesSettings() {
+    setState(() {
+      _settingsInitialCategory = SettingsCategory.modules;
       _tab = NavTab.settings;
     });
   }
@@ -371,6 +384,7 @@ class _AppShellState extends State<AppShell> {
                 controller: ctrl,
                 onOpenAlbum: _openAlbum,
                 onOpenArtist: _openArtist,
+                onOpenOnlineSettings: _openModulesSettings,
                 focusNonce: _searchFocusNonce,
               )
             : const SizedBox.shrink(),
@@ -1146,6 +1160,30 @@ class _Sidebar extends StatelessWidget {
               ),
             ),
 
+          _NavItem(
+            icon: AppIcons.terminal,
+            label: t('Keyboard Shortcuts'),
+            collapsed: collapsed,
+            active: false,
+            trailingWidget: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+              decoration: BoxDecoration(
+                color: AppTheme.zinc800.withValues(alpha: 0.60),
+                borderRadius: BorderRadius.circular(3),
+                border: Border.all(color: AppTheme.hairline),
+              ),
+              child: Text(
+                '?',
+                style: AppTheme.monoStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.zinc400,
+                ),
+              ),
+            ),
+            onTap: () => unawaited(showShortcutsDialog(context)),
+          ),
+          const SizedBox(height: 2),
           _NavItem(
             icon: AppIcons.settings,
             label: t('Settings'),

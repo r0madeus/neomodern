@@ -143,10 +143,9 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                       children: [
                         Text(
                           t('Welcome to NeoModern'),
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.zinc100,
+                          style: AppTheme.displayStyle(
+                            fontSize: 21,
+                            color: AppTheme.editorialPaper,
                           ),
                         ),
                         const SizedBox(height: 2),

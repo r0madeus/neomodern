@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
@@ -22,6 +24,7 @@ class SearchView extends StatefulWidget {
     required this.controller,
     required this.onOpenAlbum,
     required this.onOpenArtist,
+    this.onOpenOnlineSettings,
     this.focusNonce = 0,
     this.onFetchGenres,
     this.onSearchArtists,
@@ -33,6 +36,7 @@ class SearchView extends StatefulWidget {
   final PlayerController controller;
   final ValueChanged<PlatformInt64> onOpenAlbum;
   final ValueChanged<String> onOpenArtist;
+  final VoidCallback? onOpenOnlineSettings;
   final int focusNonce;
   final Future<List<UiGenreInfo>> Function()? onFetchGenres;
   final Future<List<UiArtistRow>> Function(String query)? onSearchArtists;
@@ -818,12 +822,22 @@ class _SearchViewState extends State<SearchView> {
             ),
           )
         else if (_onlineError != null)
-          OnlineErrorBanner(
-            message: _onlineError!,
-            onRetry: _onlineQuery.isNotEmpty
-                ? () => unawaited(_runOnlineSearch(_onlineQuery))
-                : null,
-          )
+          if (!Platform.isAndroid &&
+              _onlineError!.toLowerCase().contains('yt-dlp'))
+            _YtDlpSetupCard(
+              errorText: _onlineError!,
+              onOpenSettings: widget.onOpenOnlineSettings,
+              onRetry: _onlineQuery.isNotEmpty
+                  ? () => unawaited(_runOnlineSearch(_onlineQuery))
+                  : null,
+            )
+          else
+            OnlineErrorBanner(
+              message: _onlineError!,
+              onRetry: _onlineQuery.isNotEmpty
+                  ? () => unawaited(_runOnlineSearch(_onlineQuery))
+                  : null,
+            )
         else if (_onlineAlbums.isEmpty && _onlineTracks.isEmpty)
           Text(
             t('No matching tracks found.'),
@@ -1271,6 +1285,131 @@ class _OnlineTrackRowState extends State<_OnlineTrackRow> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _YtDlpSetupCard extends StatelessWidget {
+  const _YtDlpSetupCard({
+    required this.errorText,
+    this.onOpenSettings,
+    this.onRetry,
+  });
+
+  final String errorText;
+  final VoidCallback? onOpenSettings;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final installCmd = Platform.isWindows
+        ? 'winget install yt-dlp.yt-dlp'
+        : 'sudo apt install yt-dlp';
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.zinc900,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppTheme.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                AppIcons.terminal,
+                size: 18,
+                color: AppTheme.accent400,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  t('Online search on desktop needs yt-dlp'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.editorialPaper,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            t(
+              'Install yt-dlp once using the command below, then attach it in Settings → Modules.',
+            ),
+            style: const TextStyle(fontSize: 12.5, color: AppTheme.zinc400),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: AppTheme.zinc950,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: AppTheme.hairline),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: SelectableText(
+                    installCmd,
+                    style: AppTheme.monoStyle(
+                      fontSize: 12,
+                      color: AppTheme.zinc200,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: t('Copy'),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () {
+                    unawaited(Clipboard.setData(ClipboardData(text: installCmd)));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(t('Command copied')),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  },
+                  icon: const Icon(
+                    AppIcons.copy,
+                    size: 15,
+                    color: AppTheme.zinc400,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (onOpenSettings != null)
+                FilledButton.icon(
+                  onPressed: onOpenSettings,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.accent500,
+                    foregroundColor: AppTheme.zinc950,
+                  ),
+                  icon: const Icon(AppIcons.settings, size: 15),
+                  label: Text(
+                    t('Open Settings'),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              if (onRetry != null)
+                OutlinedButton(
+                  onPressed: onRetry,
+                  child: Text(t('Retry')),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

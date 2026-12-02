@@ -353,16 +353,27 @@ class _MobileAlbumPageState extends State<MobileAlbumPage> {
   UiAlbumDetail? _detail;
   bool _loading = true;
   bool _docked = false;
+  int _seenLibraryRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    _seenLibraryRevision = widget.controller.libraryRevision;
+    widget.controller.addListener(_onControllerChanged);
     _scrollCtrl.addListener(_onScroll);
+    unawaited(_load());
+  }
+
+  void _onControllerChanged() {
+    final rev = widget.controller.libraryRevision;
+    if (rev == _seenLibraryRevision) return;
+    _seenLibraryRevision = rev;
     unawaited(_load());
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
     _scrollCtrl.dispose();
     super.dispose();
   }
@@ -657,16 +668,27 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
   bool _enriching = false;
   bool _bioExpanded = false;
   bool _docked = false;
+  int _seenLibraryRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    _seenLibraryRevision = widget.controller.libraryRevision;
+    widget.controller.addListener(_onControllerChanged);
     _scrollCtrl.addListener(_onScroll);
+    unawaited(_load());
+  }
+
+  void _onControllerChanged() {
+    final rev = widget.controller.libraryRevision;
+    if (rev == _seenLibraryRevision) return;
+    _seenLibraryRevision = rev;
     unawaited(_load());
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
     _scrollCtrl.dispose();
     super.dispose();
   }
@@ -1394,11 +1416,21 @@ class _MobilePlaylistPageState extends State<MobilePlaylistPage> {
   bool _loading = true;
   bool _docked = false;
   bool _editing = false;
+  int _seenLibraryRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    _seenLibraryRevision = widget.controller.libraryRevision;
+    widget.controller.addListener(_onControllerChanged);
     _scrollCtrl.addListener(_onScroll);
+    unawaited(_load());
+  }
+
+  void _onControllerChanged() {
+    final rev = widget.controller.libraryRevision;
+    if (rev == _seenLibraryRevision) return;
+    _seenLibraryRevision = rev;
     unawaited(_load());
   }
 
@@ -1429,6 +1461,7 @@ class _MobilePlaylistPageState extends State<MobilePlaylistPage> {
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
     _scrollCtrl.dispose();
     super.dispose();
   }
@@ -1782,16 +1815,27 @@ class _MobileMixPageState extends State<MobileMixPage> {
   UiHomeMixDetail? _detail;
   bool _loading = true;
   bool _docked = false;
+  int _seenLibraryRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    _seenLibraryRevision = widget.controller.libraryRevision;
+    widget.controller.addListener(_onControllerChanged);
     _scrollCtrl.addListener(_onScroll);
+    unawaited(_load());
+  }
+
+  void _onControllerChanged() {
+    final rev = widget.controller.libraryRevision;
+    if (rev == _seenLibraryRevision) return;
+    _seenLibraryRevision = rev;
     unawaited(_load());
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
     _scrollCtrl.dispose();
     super.dispose();
   }
@@ -1967,11 +2011,17 @@ class _MobileFavoritesPageState extends State<MobileFavoritesPage> {
   @override
   void initState() {
     super.initState();
+    widget.controller.addListener(_onControllerChanged);
     _scrollCtrl.addListener(_onScroll);
+  }
+
+  void _onControllerChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
     _scrollCtrl.dispose();
     super.dispose();
   }

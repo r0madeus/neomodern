@@ -37,11 +37,27 @@ class _FoldersViewState extends State<FoldersView> {
   String? _currentPath;
   bool _loading = true;
   String? _error;
+  int _seenLibraryRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    _seenLibraryRevision = widget.controller.libraryRevision;
+    widget.controller.addListener(_onControllerChanged);
     unawaited(_load(null));
+  }
+
+  void _onControllerChanged() {
+    final rev = widget.controller.libraryRevision;
+    if (rev == _seenLibraryRevision) return;
+    _seenLibraryRevision = rev;
+    unawaited(_load(_currentPath));
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
   }
 
   Future<void> _load(String? path) async {

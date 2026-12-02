@@ -63,17 +63,32 @@ class _GenreViewState extends State<GenreView> {
   List<UiTrackRow> _tracks = const [];
   String? _error;
   int _generation = 0;
+  int _seenLibraryRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    _seenLibraryRevision = widget.controller.libraryRevision;
+    widget.controller.addListener(_onControllerChanged);
     _scrollCtrl.addListener(_onScroll);
+    unawaited(_load());
+  }
+
+  void _onControllerChanged() {
+    final rev = widget.controller.libraryRevision;
+    if (rev == _seenLibraryRevision) return;
+    _seenLibraryRevision = rev;
     unawaited(_load());
   }
 
   @override
   void didUpdateWidget(covariant GenreView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      _seenLibraryRevision = widget.controller.libraryRevision;
+      widget.controller.addListener(_onControllerChanged);
+    }
     if (oldWidget.name != widget.name) {
       unawaited(_load());
     }
@@ -81,6 +96,7 @@ class _GenreViewState extends State<GenreView> {
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
     _scrollCtrl.removeListener(_onScroll);
     _scrollCtrl.dispose();
     super.dispose();

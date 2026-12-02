@@ -42,16 +42,37 @@ class _PlaylistsViewState extends State<PlaylistsView> {
   bool _loading = true;
   final Set<int> _selectedIndices = {};
   int? _selectionAnchor;
+  int _seenLibraryRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    _seenLibraryRevision = widget.controller.libraryRevision;
+    widget.controller.addListener(_onControllerChanged);
     _load();
+  }
+
+  void _onControllerChanged() {
+    final rev = widget.controller.libraryRevision;
+    if (rev == _seenLibraryRevision) return;
+    _seenLibraryRevision = rev;
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
   }
 
   @override
   void didUpdateWidget(covariant PlaylistsView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      _seenLibraryRevision = widget.controller.libraryRevision;
+      widget.controller.addListener(_onControllerChanged);
+    }
     if (oldWidget.playlistId != widget.playlistId) {
       _selectedIndices.clear();
       _selectionAnchor = null;

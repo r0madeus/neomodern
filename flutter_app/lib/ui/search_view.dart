@@ -76,10 +76,13 @@ class _SearchViewState extends State<SearchView> {
   String? _onlineError;
   int _onlineSearchEpoch = 0;
   final Set<String> _downloadingTrackIds = <String>{};
+  int _seenLibraryRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    _seenLibraryRevision = widget.controller.libraryRevision;
+    widget.controller.addListener(_onControllerChanged);
     unawaited(_loadGenres());
     if (widget.focusNonce > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -88,9 +91,25 @@ class _SearchViewState extends State<SearchView> {
     }
   }
 
+  void _onControllerChanged() {
+    final rev = widget.controller.libraryRevision;
+    if (rev == _seenLibraryRevision) return;
+    _seenLibraryRevision = rev;
+    unawaited(_loadGenres());
+    final q = _debouncedQuery.trim();
+    if (q.isNotEmpty) {
+      unawaited(_runSearch(q));
+    }
+  }
+
   @override
   void didUpdateWidget(covariant SearchView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      _seenLibraryRevision = widget.controller.libraryRevision;
+      widget.controller.addListener(_onControllerChanged);
+    }
     if (widget.focusNonce != oldWidget.focusNonce) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _focusNode.requestFocus();
@@ -100,6 +119,7 @@ class _SearchViewState extends State<SearchView> {
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
     _debounce?.cancel();
     _queryCtrl.dispose();
     _focusNode.dispose();

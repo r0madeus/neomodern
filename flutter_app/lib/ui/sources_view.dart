@@ -73,16 +73,16 @@ class _ExternalSourcesSettingsSectionState
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
           backgroundColor: AppTheme.zinc900,
-          title: const Text('Add External Source'),
+          title: Text(t('Add External Source')),
           content: SizedBox(
             width: 380,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Configure a neutral external provider: HTTP/JSON (http:// or https://), OpenSubsonic / Navidrome (subsonic://user:pass@host or subsonics://), or a desktop CLI/JSON adapter (cli:/path/to/adapter).',
-                  style: TextStyle(
+                Text(
+                  t('Configure a neutral external provider: HTTP/JSON (http:// or https://), OpenSubsonic / Navidrome (subsonic://user:pass@host or subsonics://), or a desktop CLI/JSON adapter (cli:/path/to/adapter).'),
+                  style: const TextStyle(
                     fontSize: 12,
                     color: AppTheme.zinc400,
                   ),
@@ -92,8 +92,8 @@ class _ExternalSourcesSettingsSectionState
                   controller: nameCtrl,
                   autofocus: true,
                   enabled: !saving,
-                  decoration: const InputDecoration(
-                    labelText: 'Name',
+                  decoration: InputDecoration(
+                    labelText: t('Name'),
                     hintText: 'Navidrome / Local Bridge',
                   ),
                 ),
@@ -101,8 +101,8 @@ class _ExternalSourcesSettingsSectionState
                 TextField(
                   controller: urlCtrl,
                   enabled: !saving,
-                  decoration: const InputDecoration(
-                    labelText: 'Endpoint',
+                  decoration: InputDecoration(
+                    labelText: t('Endpoint'),
                     hintText: 'subsonics://user:pass@host:4533',
                   ),
                 ),
@@ -122,7 +122,7 @@ class _ExternalSourcesSettingsSectionState
           actions: [
             TextButton(
               onPressed: saving ? null : () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
+              child: Text(t('Cancel')),
             ),
             FilledButton(
               onPressed: saving
@@ -146,7 +146,7 @@ class _ExternalSourcesSettingsSectionState
                         Navigator.of(context).pop();
                       }
                     },
-              child: const Text('Add'),
+              child: Text(t('Add')),
             ),
           ],
         ),

@@ -97,7 +97,7 @@ class ModulesSettingsSection extends StatelessWidget {
                         border: Border.all(color: AppTheme.hairline),
                       ),
                       child: Text(
-                        'OFFLINE',
+                        t('OFFLINE'),
                         style: AppTheme.monoStyle(
                           fontSize: 10,
                           color: AppTheme.zinc400,

@@ -98,4 +98,5 @@ class AppIcons {
   static const IconData sparkles = LucideIcons.sparkles;
   static const IconData timer = LucideIcons.timer;
   static const IconData minus = LucideIcons.minus;
+  static const IconData camera = LucideIcons.camera;
 }

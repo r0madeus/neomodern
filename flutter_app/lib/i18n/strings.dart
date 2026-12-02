@@ -994,6 +994,64 @@ class AppStrings {
         'Aşağıdaki komutla yt-dlp aracını bir kez kurup Ayarlar → Modüller bölümünden bağlayabilirsin.',
     'Command copied': 'Komut kopyalandı',
     'Open Settings': 'Ayarları Aç',
+    'Local & online music': 'Yerel ve çevrimiçi müzik',
+    'Play lossless local files or search and stream online tracks in one place.':
+        'Kayıpsız yerel dosyaları çal veya çevrimiçi parçaları tek yerden arayıp dinle.',
+    'Smart tags & synced lyrics': 'Akıllı etiketler ve senkron sözler',
+    'Auto-complete missing tags and covers via MusicBrainz and follow live lyrics.':
+        'Eksik etiket ve kapakları MusicBrainz ile tamamla, canlı şarkı sözlerini takip et.',
+    'Profiles & Wi-Fi sync': 'Profiller ve Wi-Fi senkronizasyon',
+    'Keep separate favorites per profile and sync or remote-control across devices.':
+        'Her profil için ayrı favoriler tut, cihazlar arası senkronize et veya uzaktan kontrol et.',
+    'Choose profile photo': 'Profil fotoğrafı seç',
+    'Welcome, {name}!': 'Hoş geldin, {name}!',
+    'Your personal listening space is ready.':
+        'Kişisel dinleme alanın hazır.',
+    'Personal favorites, playlists & Recap':
+        'Kişisel favoriler, çalma listeleri ve Özet',
+    'Your likes, playlists, queue, and listening stats stay separate from other profiles.':
+        'Beğenilerin, çalma listelerin, sıran ve dinleme istatistiklerin diğer profillerden ayrı tutulur.',
+    'Shared music library': 'Ortak müzik kütüphanesi',
+    'Music folders already added on this device are immediately ready to play.':
+        'Bu cihazda ekli müzik klasörleri hemen çalmaya hazır.',
+    'Optional PIN & photo': 'İsteğe bağlı PIN ve fotoğraf',
+    'Personalize your avatar or add a PIN anytime from Profiles.':
+        'Profiller ekranından istediğin zaman fotoğraf ekleyebilir veya PIN koyabilirsin.',
+    'Set photo': 'Fotoğraf seç',
+    'Start listening': 'Dinlemeye başla',
+    'Enter a profile name.': 'Bir profil adı gir.',
+    'Profile photo': 'Profil fotoğrafı',
+    'Remove photo': 'Fotoğrafı kaldır',
+    'Change photo': 'Fotoğrafı değiştir',
+    'Enter PIN for {name}': '{name} için PIN gir',
+    'Switch': 'Geç',
+    'Rename Profile': 'Profili Yeniden Adlandır',
+    'Profile name': 'Profil adı',
+    'Delete Profile': 'Profili Sil',
+    'Delete "{name}" and its favorites, playlists, and listening history?':
+        '"{name}" profilini ve favorileri, çalma listeleri ile dinleme geçmişini silmek istiyor musun?',
+    'Each profile keeps its own queue, favorites, playlists, and listening history.':
+        'Her profil kendi sırasını, favorilerini, çalma listelerini ve dinleme geçmişini ayrı tutar.',
+    'PIN protected': 'PIN korumalı',
+    'Change / Clear PIN': 'PIN değiştir / kaldır',
+    'Set PIN': 'PIN koy',
+    'Switch away before deleting': 'Silmeden önce başka profile geç',
+    'Delete profile': 'Profili sil',
+    'New profile name': 'Yeni profil adı',
+    'Maximum of {n} profiles reached': 'En fazla {n} profil oluşturulabilir',
+    '4 to 8 digits': '4 ile 8 rakam',
+    'Manage PIN ({name})': 'PIN Yönetimi ({name})',
+    'Set PIN ({name})': 'PIN Koy ({name})',
+    'Enter 4–8 digit PIN': '4–8 haneli PIN gir',
+    'Remove PIN': 'PIN kaldır',
+    'PIN must be 4 to 8 digits.': 'PIN 4 ile 8 rakam arasında olmalı.',
+    'Save PIN': 'PIN kaydet',
+    'Enter your PIN.': 'PIN kodunu gir.',
+    'Locked Profile': 'Kilitli Profil',
+    'Enter PIN to unlock this profile': 'Bu profili açmak için PIN gir',
+    'PIN (4–8 digits)': 'PIN (4–8 rakam)',
+    'Unlock': 'Kilidi Aç',
+    'Or switch profile': 'Veya başka profile geç',
   };
 }
 

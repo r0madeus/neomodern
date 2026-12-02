@@ -1,9 +1,14 @@
+import 'dart:async';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
+import 'package:neomodern/ui/widgets/profile_avatar.dart';
 
 Color parseProfileColor(String hex) {
   final cleaned = hex.trim().replaceFirst('#', '');
@@ -27,7 +32,7 @@ class ProfileBadgeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final active = controller.activeProfile;
-    final name = active?.name ?? 'Profile';
+    final name = active?.name ?? t('Profile');
     final dotColor =
         active != null ? parseProfileColor(active.color) : AppTheme.accent500;
 
@@ -41,20 +46,18 @@ class ProfileBadgeButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           hoverColor: AppTheme.zinc800,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: AppTheme.zinc800),
             ),
             child: Row(
               children: [
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: dotColor,
-                    shape: BoxShape.circle,
-                  ),
+                ProfileAvatar(
+                  profileId: active?.id.toInt() ?? 0,
+                  name: name,
+                  color: dotColor,
+                  size: 26,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -101,6 +104,196 @@ Future<void> showProfilesDialog(
   );
 }
 
+Future<bool> _pickProfilePhotoFile(int profileId) async {
+  final picked = await FilePicker.pickFiles(
+    type: FileType.image,
+    dialogTitle: t('Choose profile photo'),
+  );
+  if (picked.isEmpty) return false;
+  final path = picked.first.path;
+  if (path == null || path.isEmpty) return false;
+  final saved = await ProfileAvatarStore.setAvatar(profileId, path);
+  return saved != null;
+}
+
+/// Editorial welcome card shown right after creating a new profile.
+/// Explains what is personal vs shared and lets the user set a profile photo.
+Future<void> showProfileWelcomeDialog(
+  BuildContext context,
+  UiProfile profile,
+) {
+  final color = parseProfileColor(profile.color);
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => Dialog(
+      backgroundColor: AppTheme.zinc900,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppTheme.zinc800),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: ProfileAvatar(
+                  profileId: profile.id.toInt(),
+                  name: profile.name,
+                  color: color,
+                  size: 64,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                t('Welcome, {name}!', {'name': profile.name}),
+                textAlign: TextAlign.center,
+                style: AppTheme.displayStyle(
+                  fontSize: 21,
+                  color: AppTheme.editorialPaper,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                t('Your personal listening space is ready.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppTheme.zinc400,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppTheme.zinc950.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppTheme.hairline),
+                ),
+                child: Column(
+                  children: [
+                    _ProfileWelcomeBullet(
+                      icon: AppIcons.star,
+                      title: t('Personal favorites, playlists & Recap'),
+                      subtitle: t(
+                        'Your likes, playlists, queue, and listening stats stay separate from other profiles.',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _ProfileWelcomeBullet(
+                      icon: AppIcons.folder,
+                      title: t('Shared music library'),
+                      subtitle: t(
+                        'Music folders already added on this device are immediately ready to play.',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _ProfileWelcomeBullet(
+                      icon: AppIcons.lock,
+                      title: t('Optional PIN & photo'),
+                      subtitle: t(
+                        'Personalize your avatar or add a PIN anytime from Profiles.',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        unawaited(_pickProfilePhotoFile(profile.id.toInt())),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.zinc100,
+                      side: const BorderSide(color: AppTheme.zinc800),
+                    ),
+                    icon: const Icon(AppIcons.camera, size: 16),
+                    label: Text(t('Set photo')),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.accent500,
+                      foregroundColor: AppTheme.zinc950,
+                    ),
+                    child: Text(
+                      t('Start listening'),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _ProfileWelcomeBullet extends StatelessWidget {
+  const _ProfileWelcomeBullet({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: AppTheme.accentMuted,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, size: 14, color: AppTheme.accent400),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.zinc100,
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.zinc400,
+                  height: 1.32,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class ProfilesDialog extends StatefulWidget {
   const ProfilesDialog({super.key, required this.controller});
 
@@ -124,9 +317,12 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
   Future<void> _createProfile() async {
     final name = _newNameCtrl.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'Enter a profile name.');
+      setState(() => _error = t('Enter a profile name.'));
       return;
     }
+    final beforeIds = (widget.controller.profilesState?.profiles ?? const [])
+        .map((p) => p.id)
+        .toSet();
     setState(() {
       _busy = true;
       _error = null;
@@ -140,6 +336,83 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
         _newNameCtrl.clear();
       }
     });
+    if (err == null) {
+      final after = widget.controller.profilesState?.profiles ?? const [];
+      UiProfile? created;
+      for (final p in after) {
+        if (!beforeIds.contains(p.id)) {
+          created = p;
+          break;
+        }
+      }
+      created ??= after.cast<UiProfile?>().lastWhere(
+            (p) => p?.name == name,
+            orElse: () => null,
+          );
+      if (created != null && mounted) {
+        await showProfileWelcomeDialog(context, created);
+      }
+    }
+  }
+
+  Future<void> _managePhoto(UiProfile profile) async {
+    final id = profile.id.toInt();
+    final hasPhoto = await ProfileAvatarStore.hasAvatar(id);
+    if (!mounted) return;
+    if (!hasPhoto) {
+      await _pickProfilePhotoFile(id);
+      return;
+    }
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.zinc900,
+        title: Text(t('Profile photo')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ProfileAvatar(
+              profileId: id,
+              name: profile.name,
+              color: parseProfileColor(profile.color),
+              size: 72,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              profile.name,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.zinc100,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop('remove'),
+            child: Text(
+              t('Remove photo'),
+              style: const TextStyle(color: AppTheme.danger),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(t('Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop('change'),
+            child: Text(t('Change photo')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'remove') {
+      await ProfileAvatarStore.clearAvatar(id);
+    } else if (action == 'change') {
+      await _pickProfilePhotoFile(id);
+    }
   }
 
   Future<void> _switchTo(UiProfile profile) async {
@@ -147,8 +420,8 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
     if (profile.hasPin) {
       pin = await _promptForPin(
         context,
-        title: 'Enter PIN for ${profile.name}',
-        confirmLabel: 'Switch',
+        title: t('Enter PIN for {name}', {'name': profile.name}),
+        confirmLabel: t('Switch'),
       );
       if (pin == null || !mounted) return;
     }
@@ -174,21 +447,21 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.zinc900,
-        title: const Text('Rename Profile'),
+        title: Text(t('Rename Profile')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'Profile name'),
+          decoration: InputDecoration(hintText: t('Profile name')),
           onSubmitted: (v) => Navigator.of(context).pop(v.trim()),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+            child: Text(t('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(ctrl.text.trim()),
-            child: const Text('Save'),
+            child: Text(t('Save')),
           ),
         ],
       ),
@@ -230,19 +503,22 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.zinc900,
-        title: const Text('Delete Profile'),
+        title: Text(t('Delete Profile')),
         content: Text(
-          'Delete "${profile.name}" and its favorites, playlists, and listening history?',
+          t(
+            'Delete "{name}" and its favorites, playlists, and listening history?',
+            {'name': profile.name},
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(t('Cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppTheme.danger),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
+            child: Text(t('Delete')),
           ),
         ],
       ),
@@ -253,6 +529,9 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
       _error = null;
     });
     final err = await widget.controller.deleteProfile(profile.id);
+    if (err == null) {
+      unawaited(ProfileAvatarStore.clearAvatar(profile.id.toInt()));
+    }
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -278,7 +557,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
             side: const BorderSide(color: AppTheme.zinc800),
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460, maxHeight: 580),
+            constraints: const BoxConstraints(maxWidth: 480, maxHeight: 600),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -287,12 +566,11 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                 children: [
                   Row(
                     children: [
-                      const Text(
-                        'Profiles',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.zinc100,
+                      Text(
+                        t('Profiles'),
+                        style: AppTheme.displayStyle(
+                          fontSize: 20,
+                          color: AppTheme.editorialPaper,
                         ),
                       ),
                       const Spacer(),
@@ -304,9 +582,9 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Each profile keeps its own queue, favorites, playlists, and listening history.',
-                    style: TextStyle(
+                  Text(
+                    t('Each profile keeps its own queue, favorites, playlists, and listening history.'),
+                    style: const TextStyle(
                       fontSize: 12,
                       color: AppTheme.zinc400,
                     ),
@@ -366,12 +644,19 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                               ),
                               child: Row(
                                 children: [
-                                  Container(
-                                    width: 12,
-                                    height: 12,
-                                    decoration: BoxDecoration(
-                                      color: color,
-                                      shape: BoxShape.circle,
+                                  Tooltip(
+                                    message: t('Profile photo'),
+                                    child: InkWell(
+                                      customBorder: const CircleBorder(),
+                                      onTap: _busy
+                                          ? null
+                                          : () => _managePhoto(p),
+                                      child: ProfileAvatar(
+                                        profileId: p.id.toInt(),
+                                        name: p.name,
+                                        color: color,
+                                        size: 34,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 10),
@@ -407,9 +692,9 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                                                   borderRadius:
                                                       BorderRadius.circular(4),
                                                 ),
-                                                child: const Text(
-                                                  'Active',
-                                                  style: TextStyle(
+                                                child: Text(
+                                                  t('Active'),
+                                                  style: const TextStyle(
                                                     fontSize: 10.5,
                                                     fontWeight: FontWeight.w600,
                                                     color: AppTheme.accent500,
@@ -420,9 +705,9 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                                           ],
                                         ),
                                         if (p.hasPin)
-                                          const Text(
-                                            'PIN protected',
-                                            style: TextStyle(
+                                          Text(
+                                            t('PIN protected'),
+                                            style: const TextStyle(
                                               fontSize: 11,
                                               color: AppTheme.zinc500,
                                             ),
@@ -431,7 +716,18 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                                     ),
                                   ),
                                   IconButton(
-                                    tooltip: 'Rename',
+                                    tooltip: t('Profile photo'),
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(
+                                      AppIcons.camera,
+                                      size: 16,
+                                      color: AppTheme.zinc400,
+                                    ),
+                                    onPressed:
+                                        _busy ? null : () => _managePhoto(p),
+                                  ),
+                                  IconButton(
+                                    tooltip: t('Rename'),
                                     visualDensity: VisualDensity.compact,
                                     icon: const Icon(
                                       Icons.edit_outlined,
@@ -442,7 +738,9 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                                         _busy ? null : () => _renameProfile(p),
                                   ),
                                   IconButton(
-                                    tooltip: p.hasPin ? 'Change / Clear PIN' : 'Set PIN',
+                                    tooltip: p.hasPin
+                                        ? t('Change / Clear PIN')
+                                        : t('Set PIN'),
                                     visualDensity: VisualDensity.compact,
                                     icon: Icon(
                                       p.hasPin
@@ -458,8 +756,8 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                                   ),
                                   IconButton(
                                     tooltip: isActive
-                                        ? 'Switch away before deleting'
-                                        : 'Delete profile',
+                                        ? t('Switch away before deleting')
+                                        : t('Delete profile'),
                                     visualDensity: VisualDensity.compact,
                                     icon: Icon(
                                       AppIcons.delete,
@@ -493,8 +791,11 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                           enabled: canCreate && !_busy,
                           decoration: InputDecoration(
                             hintText: canCreate
-                                ? 'New profile name'
-                                : 'Maximum of $maxProfiles profiles reached',
+                                ? t('New profile name')
+                                : t(
+                                    'Maximum of {n} profiles reached',
+                                    {'n': '$maxProfiles'},
+                                  ),
                           ),
                           onSubmitted: (_) {
                             if (canCreate && !_busy) {
@@ -512,7 +813,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                           foregroundColor: AppTheme.zinc950,
                         ),
                         icon: const Icon(AppIcons.personAdd, size: 16),
-                        label: const Text('Add'),
+                        label: Text(t('Add')),
                       ),
                     ],
                   ),
@@ -546,13 +847,13 @@ Future<String?> _promptForPin(
           FilteringTextInputFormatter.digitsOnly,
           LengthLimitingTextInputFormatter(8),
         ],
-        decoration: const InputDecoration(hintText: '4 to 8 digits'),
+        decoration: InputDecoration(hintText: t('4 to 8 digits')),
         onSubmitted: (v) => Navigator.of(context).pop(v),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(t('Cancel')),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(ctrl.text),
@@ -582,7 +883,11 @@ Future<_PinDialogResult?> _showPinManageDialog(
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
         backgroundColor: AppTheme.zinc900,
-        title: Text(profile.hasPin ? 'Manage PIN (${profile.name})' : 'Set PIN (${profile.name})'),
+        title: Text(
+          profile.hasPin
+              ? t('Manage PIN ({name})', {'name': profile.name})
+              : t('Set PIN ({name})', {'name': profile.name}),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -596,8 +901,8 @@ Future<_PinDialogResult?> _showPinManageDialog(
                 FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(8),
               ],
-              decoration: const InputDecoration(
-                hintText: 'Enter 4–8 digit PIN',
+              decoration: InputDecoration(
+                hintText: t('Enter 4–8 digit PIN'),
               ),
             ),
             if (validation != null) ...[
@@ -615,25 +920,25 @@ Future<_PinDialogResult?> _showPinManageDialog(
               onPressed: () => Navigator.of(context).pop(
                 const _PinDialogResult(clearPin: true),
               ),
-              child: const Text(
-                'Remove PIN',
-                style: TextStyle(color: AppTheme.danger),
+              child: Text(
+                t('Remove PIN'),
+                style: const TextStyle(color: AppTheme.danger),
               ),
             ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+            child: Text(t('Cancel')),
           ),
           FilledButton(
             onPressed: () {
               final pin = ctrl.text.trim();
               if (pin.length < 4 || pin.length > 8) {
-                setState(() => validation = 'PIN must be 4 to 8 digits.');
+                setState(() => validation = t('PIN must be 4 to 8 digits.'));
                 return;
               }
               Navigator.of(context).pop(_PinDialogResult(pin: pin));
             },
-            child: const Text('Save PIN'),
+            child: Text(t('Save PIN')),
           ),
         ],
       ),
@@ -666,7 +971,7 @@ class _ProfileLockOverlayState extends State<ProfileLockOverlay> {
   Future<void> _unlock() async {
     final pin = _pinCtrl.text.trim();
     if (pin.isEmpty) {
-      setState(() => _error = 'Enter your PIN.');
+      setState(() => _error = t('Enter your PIN.'));
       return;
     }
     setState(() {
@@ -689,8 +994,8 @@ class _ProfileLockOverlayState extends State<ProfileLockOverlay> {
     if (profile.hasPin) {
       pin = await _promptForPin(
         context,
-        title: 'Enter PIN for ${profile.name}',
-        confirmLabel: 'Switch',
+        title: t('Enter PIN for {name}', {'name': profile.name}),
+        confirmLabel: t('Switch'),
       );
       if (pin == null || !mounted) return;
     }
@@ -734,32 +1039,46 @@ class _ProfileLockOverlayState extends State<ProfileLockOverlay> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Center(
-                  child: Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: dotColor.withAlpha(36),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: dotColor),
-                    ),
-                    child: Icon(AppIcons.lock, color: dotColor, size: 22),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      ProfileAvatar(
+                        profileId: active?.id.toInt() ?? 0,
+                        name: active?.name ?? t('Locked Profile'),
+                        color: dotColor,
+                        size: 56,
+                      ),
+                      Positioned(
+                        right: -2,
+                        bottom: -2,
+                        child: Container(
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            color: AppTheme.zinc900,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: dotColor, width: 1.2),
+                          ),
+                          child: Icon(AppIcons.lock, color: dotColor, size: 12),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  active?.name ?? 'Locked Profile',
+                  active?.name ?? t('Locked Profile'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.zinc100,
+                  style: AppTheme.displayStyle(
+                    fontSize: 20,
+                    color: AppTheme.editorialPaper,
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Enter PIN to unlock this profile',
+                Text(
+                  t('Enter PIN to unlock this profile'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 12.5,
                     color: AppTheme.zinc400,
                   ),
@@ -775,7 +1094,7 @@ class _ProfileLockOverlayState extends State<ProfileLockOverlay> {
                     FilteringTextInputFormatter.digitsOnly,
                     LengthLimitingTextInputFormatter(8),
                   ],
-                  decoration: const InputDecoration(hintText: 'PIN (4–8 digits)'),
+                  decoration: InputDecoration(hintText: t('PIN (4–8 digits)')),
                   onSubmitted: (_) {
                     if (!_busy) _unlock();
                   },
@@ -798,19 +1117,22 @@ class _ProfileLockOverlayState extends State<ProfileLockOverlay> {
                     backgroundColor: AppTheme.accent500,
                     foregroundColor: AppTheme.zinc950,
                   ),
-                  child: const Text(
-                    'Unlock',
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                  child: Text(
+                    t('Unlock'),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
                 if (others.isNotEmpty) ...[
                   const SizedBox(height: 18),
                   const Divider(height: 1, color: AppTheme.zinc800),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Or switch profile',
+                  Text(
+                    t('Or switch profile'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 11.5, color: AppTheme.zinc500),
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppTheme.zinc500,
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Wrap(
@@ -825,13 +1147,11 @@ class _ProfileLockOverlayState extends State<ProfileLockOverlay> {
                             foregroundColor: AppTheme.zinc100,
                             side: const BorderSide(color: AppTheme.zinc800),
                           ),
-                          icon: Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: parseProfileColor(p.color),
-                              shape: BoxShape.circle,
-                            ),
+                          icon: ProfileAvatar(
+                            profileId: p.id.toInt(),
+                            name: p.name,
+                            color: parseProfileColor(p.color),
+                            size: 18,
                           ),
                           label: Text(p.name),
                         ),

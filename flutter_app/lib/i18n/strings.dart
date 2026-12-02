@@ -972,6 +972,28 @@ class AppStrings {
     'Start scan': 'Taramayı başlat',
     'Scan again': 'Tekrar tara',
     'Apply selected ({n})': 'Seçilenleri uygula ({n})',
+    'Keyboard Shortcuts & Tips': 'Klavye Kısayolları ve İpuçları',
+    'Keyboard Shortcuts': 'Klavye Kısayolları',
+    'Play / Pause': 'Oynat / Duraklat',
+    'Seek backward / forward 5s': '5 sn geri / ileri sar',
+    'Previous / Next track': 'Önceki / Sonraki parça',
+    'Volume up / down': 'Sesi artır / azalt',
+    'Mute / Unmute': 'Sesi kapat / aç',
+    'Toggle shuffle': 'Karıştırmayı aç / kapat',
+    'Cycle repeat mode': 'Tekrar modunu değiştir',
+    'Navigation & Library': 'Gezinme ve Kütüphane',
+    'Focus search': 'Aramaya odaklan',
+    'Open audio file or folder': 'Ses dosyası veya klasör aç',
+    'Select multiple tracks in Songs': 'Şarkılarda çoklu seçim yap',
+    'Right-click': 'Sağ tık',
+    'Track actions, tag editor & queue': 'Parça menüsü, etiket düzenleyici ve sıra',
+    'Show this shortcuts guide': 'Bu kısayol rehberini aç',
+    'Online search on desktop needs yt-dlp':
+        'Masaüstünde çevrimiçi arama için yt-dlp gerekir',
+    'Install yt-dlp once using the command below, then attach it in Settings → Modules.':
+        'Aşağıdaki komutla yt-dlp aracını bir kez kurup Ayarlar → Modüller bölümünden bağlayabilirsin.',
+    'Command copied': 'Komut kopyalandı',
+    'Open Settings': 'Ayarları Aç',
   };
 }
 

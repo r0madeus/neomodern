@@ -351,6 +351,8 @@ pub struct ArtistMeta {
     pub image: Option<String>,
     pub bio: Option<String>,
     pub fetched_at: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub online_albums_json: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -378,6 +380,8 @@ pub struct ArtistProfile {
     pub popular_tracks: Vec<ArtistTopTrack>,
     pub albums: Vec<AlbumRow>,
     pub tracks: Vec<TrackRow>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub online_albums_json: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -1307,6 +1311,12 @@ impl Library {
         let meta = db::save_artist_meta(&self.conn(), name, image, bio, unix_now())?;
         self.bump();
         Ok(meta)
+    }
+
+    pub fn save_artist_online_albums(&self, name: &str, albums_json: &str) -> Result<()> {
+        db::save_artist_online_albums(&self.conn(), name, albums_json, unix_now())?;
+        self.bump();
+        Ok(())
     }
 
     /// Library file paths (and their folder ids) for the given track ids, in

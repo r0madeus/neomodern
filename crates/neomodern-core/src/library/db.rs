@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 /// The newest schema this build knows; a newer database is refused.
-pub const SCHEMA_VERSION: i64 = 20;
+pub const SCHEMA_VERSION: i64 = 21;
 
 pub(super) const SCHEMA_V1: &str = "
 CREATE TABLE folders (
@@ -475,6 +475,18 @@ fn migrate_v20(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Schema v21: persist fetched online discography albums per artist in
+/// `artists_meta.online_albums_json` so they stay available across visits and offline.
+fn migrate_v21(conn: &Connection) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    if !has_column(&tx, "artists_meta", "online_albums_json")? {
+        tx.execute_batch("ALTER TABLE artists_meta ADD COLUMN online_albums_json TEXT;")?;
+    }
+    tx.pragma_update(None, "user_version", 21)?;
+    tx.commit()?;
+    Ok(())
+}
+
 /// Schema v16: an optional PIN per profile (K25), stored salted and hashed
 /// (see `library::profiles`). Repeating it is harmless.
 fn migrate_v16(conn: &Connection) -> Result<()> {
@@ -675,6 +687,9 @@ pub fn init_with_first_profile(conn: &Connection, first_profile_name: &str) -> R
     }
     if version < 20 {
         migrate_v20(conn)?;
+    }
+    if version < 21 {
+        migrate_v21(conn)?;
     }
     // Indexes of the profile-scoped queries lead with `profile_id`.
     conn.execute_batch(
@@ -3026,7 +3041,7 @@ pub fn all_artist_names(conn: &Connection) -> Result<Vec<String>> {
 
 pub fn artist_meta(conn: &Connection, name: &str) -> Result<Option<ArtistMeta>> {
     conn.query_row(
-        "SELECT display, image, bio, fetched_at
+        "SELECT display, image, bio, fetched_at, online_albums_json
          FROM artists_meta
          WHERE name_key = ?1 COLLATE NOCASE",
         [name],
@@ -3036,11 +3051,30 @@ pub fn artist_meta(conn: &Connection, name: &str) -> Result<Option<ArtistMeta>> 
                 image: r.get(1)?,
                 bio: r.get(2)?,
                 fetched_at: r.get(3)?,
+                online_albums_json: r.get(4)?,
             })
         },
     )
     .optional()
     .map_err(Into::into)
+}
+
+pub fn save_artist_online_albums(
+    conn: &Connection,
+    name: &str,
+    albums_json: &str,
+    fetched_at: i64,
+) -> Result<()> {
+    conn.execute(
+        "INSERT INTO artists_meta(name_key, display, online_albums_json, fetched_at)
+         VALUES (?1, ?1, ?2, ?3)
+         ON CONFLICT(name_key) DO UPDATE SET
+            display = excluded.display,
+            online_albums_json = excluded.online_albums_json,
+            fetched_at = excluded.fetched_at",
+        rusqlite::params![name, albums_json, fetched_at],
+    )?;
+    Ok(())
 }
 
 pub fn save_artist_meta(
@@ -3211,6 +3245,7 @@ pub fn artist_profile(conn: &Connection, profile: ProfileId, name: &str) -> Resu
         popular_tracks,
         albums,
         tracks,
+        online_albums_json: meta.and_then(|m| m.online_albums_json),
     })
 }
 

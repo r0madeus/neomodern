@@ -894,29 +894,53 @@ impl OnlineService {
             .and_then(|m| m.image.clone())
             .filter(|p| Path::new(p).exists());
         let cached_bio = existing.as_ref().and_then(|m| m.bio.clone());
+        let cached_albums = parse_cached_online_albums(
+            existing
+                .as_ref()
+                .and_then(|m| m.online_albums_json.as_deref()),
+        );
         if !self.net.allowed(Feature::ArtistInfo) {
             return Ok(ArtistOnlineInfo {
                 image: cached_image,
                 bio: cached_bio,
-                albums: Vec::new(),
+                albums: cached_albums,
             });
         }
         let need_image = !fresh || cached_image.is_none();
         let need_bio = !fresh || cached_bio.is_none();
+        let need_albums = !fresh || cached_albums.is_empty();
+
+        if !need_image && !need_bio && !need_albums {
+            return Ok(ArtistOnlineInfo {
+                image: cached_image,
+                bio: cached_bio,
+                albums: cached_albums,
+            });
+        }
 
         let fetched = self
-            .enrich_artist(name, prefer_tr, need_image, need_bio)
+            .enrich_artist(name, prefer_tr, need_image, need_bio, need_albums)
             .await;
 
         let final_image = fetched.image.or(cached_image);
         let final_bio = fetched.bio.or(cached_bio);
+        let final_albums = if !fetched.albums.is_empty() {
+            fetched.albums
+        } else {
+            cached_albums
+        };
         if final_image.is_some() || final_bio.is_some() {
             let _ = lib.save_artist_meta(name, final_image.as_deref(), final_bio.as_deref());
+        }
+        if !final_albums.is_empty()
+            && let Ok(json) = serde_json::to_string(&final_albums)
+        {
+            let _ = lib.save_artist_online_albums(name, &json);
         }
         Ok(ArtistOnlineInfo {
             image: final_image,
             bio: final_bio,
-            albums: fetched.albums,
+            albums: final_albums,
         })
     }
 
@@ -926,6 +950,7 @@ impl OnlineService {
         prefer_tr: bool,
         need_image: bool,
         need_bio: bool,
+        need_albums: bool,
     ) -> ArtistOnlineInfo {
         let q = artist.trim();
         if q.is_empty() {
@@ -938,6 +963,16 @@ impl OnlineService {
         let c_alb = client.clone();
         let q_alb = q.to_owned();
         let h_alb = tokio::task::spawn(async move {
+            if !need_albums {
+                return Vec::new();
+            }
+            let by_artist = fetch_itunes_artist_albums(&c_alb, &q_alb)
+                .await
+                .ok()
+                .unwrap_or_default();
+            if !by_artist.is_empty() {
+                return by_artist;
+            }
             fetch_itunes_albums(&c_alb, &q_alb)
                 .await
                 .ok()
@@ -949,13 +984,17 @@ impl OnlineService {
             .await;
         let raw_albums = h_alb.await.ok().unwrap_or_default();
 
-        let q_low = q.to_lowercase();
+        let q_key = fold_artist_key(q);
+        let mut seen_titles = std::collections::HashSet::new();
         let filtered: Vec<OnlineAlbum> = raw_albums
             .into_iter()
             .filter(|a| {
-                let al = a.artist.to_lowercase();
-                al == q_low || al.contains(&q_low)
+                let ak = fold_artist_key(&a.artist);
+                !ak.is_empty()
+                    && !q_key.is_empty()
+                    && (ak == q_key || ak.contains(&q_key) || q_key.contains(&ak))
             })
+            .filter(|a| seen_titles.insert(fold_artist_key(&a.title)))
             .collect();
         let mut results = SearchResults {
             albums: filtered,
@@ -2122,6 +2161,76 @@ fn normalize_cover_jpeg(bytes: &[u8]) -> Option<Vec<u8>> {
     img.write_to(&mut Cursor::new(&mut buf), ImageFormat::Jpeg)
         .ok()?;
     Some(buf)
+}
+
+/// Deserializes cached `OnlineAlbum` rows from `artists_meta.online_albums_json`,
+/// clearing stale local cover paths so the UI cleanly falls back to `cover_url`.
+pub fn parse_cached_online_albums(json: Option<&str>) -> Vec<OnlineAlbum> {
+    let Some(raw) = json.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Vec::new();
+    };
+    let mut albums: Vec<OnlineAlbum> = serde_json::from_str(raw).unwrap_or_default();
+    for a in &mut albums {
+        if let Some(ref p) = a.cover
+            && !Path::new(p).exists()
+        {
+            a.cover = None;
+        }
+    }
+    albums
+}
+
+/// Diacritic- and punctuation-insensitive normalization for artist/album matching
+/// (handles Turkish characters like `ş/ğ/ü/ö/ç/ı/İ` cleanly).
+fn fold_artist_key(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        let mapped = match ch {
+            'İ' | 'I' | 'ı' | 'í' | 'ì' | 'î' | 'ï' => 'i',
+            'Ş' | 'ş' => 's',
+            'Ğ' | 'ğ' => 'g',
+            'Ü' | 'ü' | 'ú' | 'ù' | 'û' => 'u',
+            'Ö' | 'ö' | 'ó' | 'ò' | 'ô' => 'o',
+            'Ç' | 'ç' => 'c',
+            'á' | 'à' | 'â' | 'ä' | 'ã' | 'Á' | 'À' | 'Â' | 'Ä' => 'a',
+            'é' | 'è' | 'ê' | 'ë' | 'É' | 'È' | 'Ê' | 'Ë' => 'e',
+            'ñ' | 'Ñ' => 'n',
+            c if c.is_alphanumeric() => {
+                for lc in c.to_lowercase() {
+                    out.push(lc);
+                }
+                continue;
+            }
+            _ => continue,
+        };
+        out.push(mapped);
+    }
+    out
+}
+
+async fn fetch_itunes_artist_albums(
+    client: &reqwest::Client,
+    artist: &str,
+) -> Result<Vec<OnlineAlbum>, OnlineError> {
+    let resp = client
+        .get("https://itunes.apple.com/search")
+        .query(&[
+            ("term", artist),
+            ("entity", "album"),
+            ("attribute", "artistTerm"),
+            ("media", "music"),
+            ("limit", "25"),
+        ])
+        .send()
+        .await?;
+    if !resp.status().is_success() {
+        return Err(OnlineError::Message(format!(
+            "artist album search returned status {}",
+            resp.status()
+        )));
+    }
+    let text = crate::net::read_text_limited(resp, MAX_SEARCH_JSON_BYTES).await?;
+    parse_itunes_albums(&text)
 }
 
 async fn fetch_itunes_albums(

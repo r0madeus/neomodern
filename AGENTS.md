@@ -1,6 +1,6 @@
 # NeoModern – rules for AI agents
 
-A free, cross-platform music player: foobar2000-level audio features with a
+A free, cross-platform music player: serious audio features with a
 modern UI. Decisions and their reasons live in the owner's notes
 (`projects/muzik-calar/Kararlar.md` in the 2ncibeyn vault); the rules below
 are the ones every coding session must follow.

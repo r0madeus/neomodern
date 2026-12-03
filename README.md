@@ -1,43 +1,50 @@
+<p align="center">
+  <img src="assets/icons/icon-256.png" alt="NeoModern" width="96">
+</p>
+
 # NeoModern
 
-A free, open-source, cross-platform music player combining **foobar2000-level audio fidelity** with a calm, modern **Editorial Catalog** interface. Built for people who own their music — whether your library is meticulously tagged FLAC or a messy folder of MP3s.
+**Serious audio features, a calm modern interface.**  
+A free, open-source music player for Windows, Linux and Android — gapless playback, ReplayGain, a 10-band EQ and no cloud account required. Built for people who own their music, whether it's meticulously tagged FLAC or a messy folder of MP3s.
 
+**Status:** Beta (0.21) — usable day to day; expect rough edges and changes between releases.  
 **Platforms:** Windows · Linux · Android  
-**License:** GPL-3.0-only  
-**Docs:** [Roadmap](docs/ROADMAP.md) · [LAN Sync & Remote](docs/SYNC.md) · [Local Jam](docs/JAM.md) · [External Source Providers](docs/SOURCE-PROVIDERS.md) · [Contributor & Agent Rules](AGENTS.md)
+**License:** GPL-3.0-only
 
 ---
 
 ## Highlights
 
-### Audio Engine & Playback
-- **Native playback everywhere:** `libmpv` (LGPL) on Windows & Linux; `ExoPlayer` / Media3 on Android — never web audio.
-- **Audiophile essentials:** True gapless playback, ReplayGain (track & album modes), 10-band graphic equalizer, configurable crossfade, and WASAPI exclusive mode on Windows.
-- **Every format FFmpeg decodes:** FLAC, ALAC, WAV, AIFF, Opus, Ogg Vorbis, MP3, AAC/M4A, WV, APE, and more.
-- **System integration:** Windows SMTC & Linux MPRIS media keys, close-to-tray, global keyboard shortcuts (`Ctrl+O` to open files directly), and Android Media3 5-button lockscreen/notification controls (Shuffle, Previous, Play/Pause, Next, Favorite).
+### Playback
+- **Native audio engines:** `libmpv` on Windows and Linux, ExoPlayer / Media3 on Android.
+- **Audiophile essentials:** gapless playback, ReplayGain (track / album), 10-band EQ, crossfade, WASAPI exclusive mode on Windows.
+- **Every format FFmpeg decodes:** FLAC, ALAC, WAV, AIFF, Opus, Vorbis, MP3, AAC/M4A, WavPack, APE and more.
+- **System integration:** media keys (Windows SMTC, Linux MPRIS), tray, global shortcuts, Android lockscreen and notification controls.
 
-### Library, Smart Tagging & Messy Archive Friendly
-- **Folder Browser:** Browse your actual filesystem hierarchy alongside Songs, Albums, and Artists — ideal for folder-organized or untagged collections.
-- **Smart filename fallback:** Untagged audio files automatically parse `Artist - Title` (stripping leading track numbers) without ever overriding embedded tags.
-- **Tag Editor, MusicBrainz Matcher & Audio Fingerprinting (AcoustID):** Edit metadata in-place with atomic copy-then-rename writes and full undo history, match tracks/albums against MusicBrainz + Cover Art Archive, or identify completely untagged files by sound using pure-Rust **Chromaprint + AcoustID** (Windows, Linux & Android).
-- **Spotify, YouTube Music & M3U Importer:** Import CSV (Exportify / Google Takeout) or M3U playlists directly into **Playlists or Favorites**. Tracks not yet on your device are preserved as cloud rows — tap any missing track to automatically search, stream, and download it into your permanent local library, or click **Download missing** to queue them all.
-- **Audio Quality & Duplicate Manager:** Scores lossless/hi-res vs lossy files, detects duplicates (keeping remasters separate from originals), and lets you hide or clean up lower-quality copies.
-- **Recoverable Trash:** Deleting a track moves it to NeoModern's cross-platform Trash with instant **Undo**, one-click **Restore**, and configurable **Auto-empty** (default 30 days). You can also **Hide from Library** without touching files on disk.
-- **Search, Daylist, Recap & Multi-Profile:** Spotify-style genre browse cards with persistent search history, automatic time-of-day Daylists, listening stats & Recap, full **English & Turkish** localization, and multi-profile support with profile photos, onboarding, and optional PIN lock.
+### Library
+- **Songs, albums, artists — and your real folders.** A folder browser works even for untagged collections.
+- **Smart filename fallback:** untagged files are read as `Artist - Title`; embedded tags always win.
+- **Tag editor** with safe atomic writes and undo, **MusicBrainz** matching with cover art, and **AcoustID** fingerprinting to identify untagged files by sound.
+- **Quality & duplicate manager:** spots lossless vs lossy copies and duplicates, keeps remasters separate.
+- **Recoverable trash:** deletes can be undone or restored; trash auto-empties after 30 days (configurable).
+- **Search, daylists, listening stats & recap**, multiple profiles with optional PIN, English and Turkish UI.
 
-### Private LAN Sync, Wi-Fi Transfer & Local Jam *(Optional, Off by Default)*
-- **Encrypted PC ↔ Phone Sync:** Pair over local Wi-Fi via QR code or 6-digit SPAKE2 code (Noise-encrypted, no cloud account, no internet). Syncs favorites, playlists, and listening history with a mass-delete guard — never deletes or modifies your audio files.
-- **LAN Remote Control:** Control desktop playback, queue, volume, shuffle, and repeat directly from your phone.
-- **Manual Wi-Fi Track Transfer (PC ↔ Phone):** Pull tracks from your paired computer or send tracks from your phone straight into your PC's library over encrypted Wi-Fi (manual copy only — never auto-deletes files).
-- **Local Jam / Listen Together (PC & Android Host):** Host a Jam over Wi-Fi or a phone hotspot so friends can listen in sync on their own headphones using a single device's data, search the host's library or online catalog, or upload tracks from their own phone to the host queue.
+### Playlists & import
+- Import **CSV** (Exportify, Google Takeout) or **M3U** playlists into playlists or favorites.
+- Tracks you don't have yet are kept as placeholders. If you have enabled an [external source](docs/SOURCE-PROVIDERS.md), they can be streamed or downloaded into your library.
 
-### Optional External Sources, Smart Downloads & Offline Cache
-- Plug in **Subsonic / Navidrome**, custom **HTTP JSON**, or desktop **CLI** providers in Settings → Sources (completely opt-in; pure local player by default).
-- **Auto-processed downloads:** Downloaded tracks automatically get cleaned titles, high-confidence (≥85%) MusicBrainz / AcoustID tag & cover completion, and pre-fetched LRCLIB synced lyrics.
-- Built-in **LRU offline stream cache** so streamed tracks remain playable offline.
+### PC ↔ phone *(optional, off by default)*
+- **Encrypted LAN sync** of favorites, playlists and history — pair by QR or 6-digit code, no account, no internet. Never touches your audio files. → [docs/SYNC.md](docs/SYNC.md)
+- **Remote control** of desktop playback from your phone.
+- **Wi-Fi track transfer** between paired devices (manual copy only).
+- **Local Jam:** friends listen in sync on their own headphones and add songs to the host's queue. → [docs/JAM.md](docs/JAM.md)
 
-### Fast Delta Updates
-- In-app updater with `SHA256SUMS.txt` verification and pure-Rust `NMD1` binary delta patches on Android, Linux, and Windows (automatic fallback to full download if needed).
+### External sources *(optional, off by default)*
+- Connect **Subsonic / Navidrome**, a custom **HTTP JSON** API or a desktop **CLI** tool in Settings → Sources. Without one, NeoModern is a purely local player.
+- Downloads get cleaned titles, tags, covers and synced lyrics (LRCLIB); an offline cache keeps streamed tracks playable.
+
+### Updates
+- In-app updater with checksum verification and small delta patches on every platform.
 
 ---
 
@@ -45,30 +52,52 @@ A free, open-source, cross-platform music player combining **foobar2000-level au
 
 Get the latest builds from [GitHub Releases](https://github.com/r0madeus/neomodern/releases/latest):
 
-- **Windows:** `NeoModern-x.y.z-windows-x64-setup.exe` (per-user installer) or portable `.zip`  
-  *(Note: Windows SmartScreen may show a warning because the installer is not code-signed.)*
-- **Linux:** `NeoModern-x.y.z-linux-x86_64.AppImage`
-  ```bash
-  chmod +x NeoModern-*.AppImage
-  ./NeoModern-*.AppImage
-  ```
-- **Android:** `NeoModern-x.y.z-android-arm64.apk`
+| Platform | File |
+|---|---|
+| Windows | `NeoModern-x.y.z-windows-x64-setup.exe` (per-user installer) or portable `.zip` |
+| Linux | `NeoModern-x.y.z-linux-x86_64.AppImage` |
+| Android | `NeoModern-x.y.z-android-arm64.apk` |
+
+> **Windows:** SmartScreen may warn on first launch because the installer is not code-signed.
+
+```bash
+# Linux
+chmod +x NeoModern-*.AppImage
+./NeoModern-*.AppImage
+```
 
 ---
 
-## Architecture & Stack
+## Documentation
 
-- **Core (`crates/neomodern-core`):** Rust (edition 2024) single source of truth — owns playback state, queue, SQLite library, tag editor, Trash, LAN sync/transfer, and delta updater.
-- **Bridge (`flutter_app/rust`):** `flutter_rust_bridge` FFI layer (paged queries, file-path covers, throttled playback ticks).
-- **UI (`flutter_app`):** Flutter with the Editorial Catalog visual language (`Lora`, `Plus Jakarta Sans`, `JetBrains Mono`, `lucide_icons_flutter`).
-- **Audio:** `libmpv2` (desktop) · `ExoPlayer` / Media3 (Android).
+| Topic | Doc |
+|---|---|
+| Roadmap and status | [ROADMAP.md](docs/ROADMAP.md) |
+| LAN sync and remote | [SYNC.md](docs/SYNC.md) |
+| Local Jam | [JAM.md](docs/JAM.md) |
+| External sources | [SOURCE-PROVIDERS.md](docs/SOURCE-PROVIDERS.md) |
+| Profiles | [PROFILES.md](docs/PROFILES.md) |
+| Backup and restore | [BACKUP.md](docs/BACKUP.md) |
+| Data layout | [DATA-LAYOUT.md](docs/DATA-LAYOUT.md) |
+| Performance | [PERFORMANCE.md](docs/PERFORMANCE.md) |
+
+---
+
+## Architecture
+
+- **Core — `crates/neomodern-core`:** Rust (edition 2024), the single source of truth for playback state, queue, SQLite library, tags, trash, sync and updates.
+- **Bridge — `flutter_app/rust`:** `flutter_rust_bridge` FFI (paged queries, covers passed as file paths, throttled playback ticks).
+- **UI — `flutter_app`:** Flutter.
+- **Audio:** `libmpv2` on desktop, ExoPlayer / Media3 on Android.
 
 ---
 
 ## Development
 
+Common prerequisites: Rust (stable) and the Flutter SDK.
+
 ### Windows
-Prerequisites: Rust (MSVC toolchain), Flutter SDK, Visual Studio C++ build tools.
+Also needed: Visual Studio C++ build tools (MSVC toolchain).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/fetch-libmpv.ps1   # once
@@ -87,7 +116,18 @@ flutter pub get
 flutter run -d linux
 ```
 
-### Verification Checks
+### Android
+Also needed: Android SDK and NDK (`ANDROID_NDK_HOME` set).
+
+```bash
+rustup target add aarch64-linux-android
+cd flutter_app
+flutter pub get
+flutter run -d <device>                                   # debug on a connected phone
+flutter build apk --release --target-platform android-arm64
+```
+
+### Checks
 ```bash
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
@@ -95,10 +135,18 @@ cargo test --workspace
 cd flutter_app && flutter pub get && flutter analyze && flutter test
 ```
 
-All audio engine tests run headless (`ao=null`) and require no sound card.
+Audio tests run headless (`ao=null`) and need no sound card.
 
 ---
 
-## Licensing Note
+## Contributing
+
+Bug reports and pull requests are welcome via [GitHub Issues](https://github.com/r0madeus/neomodern/issues). Please run the checks above before opening a PR. Architecture rules and conventions (for humans and AI agents) are in [AGENTS.md](AGENTS.md); new features are discussed before they land, see the [roadmap](docs/ROADMAP.md).
+
+---
+
+## License
+
+NeoModern is licensed under [GPL-3.0-only](LICENSE).
 
 `libmpv` is used in its LGPL configuration and linked dynamically (`libmpv-2.dll` on Windows, `libmpv.so.2` inside the Linux AppImage), so it can be replaced by the user.

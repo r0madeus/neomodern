@@ -1,6 +1,6 @@
 # NeoModern – status and roadmap
 
-Last updated: 2026-12-01. The owner's decision notes live in the 2ncibeyn
+Last updated: 2026-12-03. The owner's decision notes live in the 2ncibeyn
 vault (`projects/muzik-calar/`); this file is the in-repo summary for
 contributors and agents.
 
@@ -70,7 +70,7 @@ contributors and agents.
   track ids. Old values go to `tag_history` (schema v9); "Undo" restores
   them. Albums without a cover get the Cover Art Archive front cover.
 - MusicBrainz: ≤ 1 request per 1.1 s, one retry on HTTP 503, descriptive
-  User-Agent. No AcoustID fingerprinting yet (untagged files).
+  User-Agent. AcoustID fingerprinting for untagged files followed in v0.20.0.
 - Phone UI parity: favourites, artists, stats; swipe-back sheets;
   `prefers-reduced-motion` aware animations.
 
@@ -243,13 +243,16 @@ contributors and agents.
 - **v0.17.0**: **Offline LRU Stream Cache** (256 MB–5 GB, offline-first playback, save-to-library), native desktop **Close-to-Tray** (Windows Win32 `Shell_NotifyIconW`, Linux GTK), **LAN Listen Together (Jam v2)** (NTP clock sync + soft PLL drift control + encrypted audio chunk fallback).
 - **v0.17.1 (parity & delta update pack)**: **Party Queue / Listen Together Guest UI** (join via QR or IP:port + 6-digit code, view host now playing & queue, search host library & add tracks), **LAN Remote Control sheet**, **automatic LAN computer discovery**, **Sync mass-delete guard confirmation**, **Diagnostics / Problem Report** dialog (`Settings → System`), full **desktop keyboard shortcuts** (`Ctrl+Left/Right`, `Ctrl+Up/Down`, `M`, `S`, `R`, `Ctrl+O`), **direct audio file opening** (`Ctrl+O` on desktop / `Open files` in mobile queue), and **cross-platform NMD1 delta update fixes** (Android `applicationInfo.sourceDir` + `/proc/self/maps` fix, Windows per-file LZMA NSIS + Downloads base fallback, 3-release delta generation window, stale update pruning, and delta savings notice).
 - **v0.18.0 (messy-archive UX, Trash & Wi-Fi transfer)**: **Folder Browser** (`FoldersView` on desktop sidebar & mobile Library chip), **untagged filename `Artist - Title` fallback** (`scan.rs`), **recoverable cross-platform Trash** (schema v19, instant Undo, Restore / Delete Permanently / Empty Trash, configurable **Auto-empty** default 30 days, plus **Hidden tracks / Unhide** tab), **one-way Wi-Fi PC → Phone track transfer** over the existing Noise-encrypted LAN sync link (`WifiTransferSheet`), **Android Media3 5-button notification controls** (Shuffle & Favorite), Android SAF audio file staging, audio quality scoring refinements (ALAC channel guard, equalized 16/44.1 & 16/48 lossless, remaster separation), and rewritten `README.md`.
+- **v0.19.x (downloads, offline cache, polish)**: cross-platform Downloads tracker, Play next / Add to queue for online and external tracks, swipe gestures in the mobile queue, hardened Android streaming and offline cache, per-track lyrics timing offset, folder-hierarchy tag inference and batch missing-tag enricher, auto-cleaned downloads with tag/cover/lyrics completion, profile photos and first-run intro, keyboard shortcuts dialog, complete Turkish localization, Android Jam host with guest uploads.
+- **v0.20.x (fingerprinting & import)**: genre browse cards and search history, pure-Rust **Chromaprint / AcoustID** fingerprinting (v0.20.0), Spotify / YouTube Music import into Favorites and playlists with tap-to-play/download cloud rows (v0.20.1), Android AcoustID TLS fix (v0.20.2).
+- **v0.21.0 (Online Search 2.0)**: online artists, noise ranking, autocomplete, TTL cache, filters and "In Library" badge; artist online albums persisted in SQLite (schema v21).
 
 ## Next
 
 1. **Real-device verification**: delta updates (`NMD1`), Android audio/notification/icon selector, PC ↔ Phone Sync + Remote Control + Listen Together, and desktop Close-to-Tray.
 2. **WinGet manifest update**: update `r0madeus.NeoModern` package manifest to the latest release.
 3. **Large-library leftovers** (`docs/PERFORMANCE.md`): 90-day / all-time stats optimization and idle sync round overhead.
-4. **Later, not decided**: K29 `SourceProvider` optional auth headers & `/playlists` endpoints for external bridges (e.g. `ytmusicapi`); AcoustID fingerprinting for untagged files.
+4. **Later, not decided**: K29 `SourceProvider` optional auth headers & `/playlists` endpoints for external bridges (e.g. `ytmusicapi`).
 
 ## Known limitations
 - Metadata matching has only been tested against recorded MusicBrainz responses, not the live service.

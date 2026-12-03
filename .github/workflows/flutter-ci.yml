@@ -2,18 +2,20 @@ name: Flutter CI
 
 on:
   push:
-    branches: [feat/flutter-core, main]
+    branches: [main]
     paths:
       - 'crates/**'
       - 'flutter_app/**'
       - 'Cargo.toml'
+      - 'Cargo.lock'
       - '.github/workflows/flutter-ci.yml'
   pull_request:
-    branches: [feat/flutter-core, main]
+    branches: [main]
     paths:
       - 'crates/**'
       - 'flutter_app/**'
       - 'Cargo.toml'
+      - 'Cargo.lock'
       - '.github/workflows/flutter-ci.yml'
   workflow_dispatch:
 
@@ -44,8 +46,35 @@ jobs:
       - name: cargo test
         run: cargo test --workspace
 
+  flutter-checks:
+    name: Flutter Checks (analyze + test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: 'stable'
+          cache: true
+
+      - name: flutter pub get
+        working-directory: flutter_app
+        run: flutter pub get
+
+      - name: flutter analyze
+        working-directory: flutter_app
+        run: flutter analyze
+
+      - name: flutter test
+        working-directory: flutter_app
+        run: flutter test
+
+  # Heavy release builds run on PRs and manual dispatch only; tag releases
+  # already compile Windows, Linux, and Android in release.yml.
   flutter-windows:
-    name: Flutter Windows (analyze + test + build)
+    name: Flutter Windows (release build)
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -68,20 +97,13 @@ jobs:
         working-directory: flutter_app
         run: flutter pub get
 
-      - name: flutter analyze
-        working-directory: flutter_app
-        run: flutter analyze
-
-      - name: flutter test
-        working-directory: flutter_app
-        run: flutter test
-
       - name: flutter build windows
         working-directory: flutter_app
         run: flutter build windows --release
 
   flutter-android:
     name: Flutter Android (APK arm64)
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

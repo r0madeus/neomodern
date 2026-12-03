@@ -87,6 +87,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: release-windows
+          save-if: 'true'
 
       - name: Fetch LGPL libmpv
         shell: pwsh
@@ -211,6 +214,9 @@ jobs:
             patchelf file
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: release-linux
+          save-if: 'true'
 
       - uses: subosito/flutter-action@v2
         with:
@@ -429,6 +435,11 @@ jobs:
         run: rustup target add aarch64-linux-android
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: release-android
+          save-if: 'true'
+
+      - uses: gradle/actions/setup-gradle@v4
 
       - name: Point Gradle/Cargokit at Android NDK
         run: |

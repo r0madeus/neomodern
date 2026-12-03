@@ -211,6 +211,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiOnlineAlbum> dco_decode_list_ui_online_album(dynamic raw);
 
   @protected
+  List<UiOnlineArtist> dco_decode_list_ui_online_artist(dynamic raw);
+
+  @protected
   List<UiOnlineTrack> dco_decode_list_ui_online_track(dynamic raw);
 
   @protected
@@ -495,6 +498,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiOnlineAlbumDetail dco_decode_ui_online_album_detail(dynamic raw);
+
+  @protected
+  UiOnlineArtist dco_decode_ui_online_artist(dynamic raw);
 
   @protected
   UiOnlineSearchResult dco_decode_ui_online_search_result(dynamic raw);
@@ -908,6 +914,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<UiOnlineArtist> sse_decode_list_ui_online_artist(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<UiOnlineTrack> sse_decode_list_ui_online_track(
     SseDeserializer deserializer,
   );
@@ -1284,6 +1295,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiOnlineAlbumDetail sse_decode_ui_online_album_detail(
     SseDeserializer deserializer,
   );
+
+  @protected
+  UiOnlineArtist sse_decode_ui_online_artist(SseDeserializer deserializer);
 
   @protected
   UiOnlineSearchResult sse_decode_ui_online_search_result(
@@ -1802,6 +1816,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_ui_online_artist(
+    List<UiOnlineArtist> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_ui_online_track(
     List<UiOnlineTrack> self,
     SseSerializer serializer,
@@ -2269,6 +2289,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_ui_online_album_detail(
     UiOnlineAlbumDetail self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_online_artist(
+    UiOnlineArtist self,
     SseSerializer serializer,
   );
 

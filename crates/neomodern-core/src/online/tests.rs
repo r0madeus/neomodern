@@ -709,6 +709,47 @@ fn yt_search_query_rejects_non_http_source_url() {
     );
 }
 
+#[test]
+fn rank_and_clean_online_tracks_boosts_official_and_demotes_noise() {
+    let mk = |id: &str, title: &str, artist: &str, dur: f64| OnlineTrack {
+        id: id.into(),
+        title: title.into(),
+        artist: artist.into(),
+        album: String::new(),
+        album_artist: String::new(),
+        track_no: None,
+        disc_no: None,
+        year: None,
+        duration_seconds: Some(dur),
+        source_url: None,
+        cover: None,
+        cover_url: None,
+    };
+
+    let raw = vec![
+        mk("1", "Aman Aman (slowed + reverb)", "Random Edit", 240.0),
+        mk("2", "Aman Aman (Official Video)", "Duman - Topic", 215.0),
+        mk("3", "Aman Aman", "Duman", 215.0), // duplicate of #2 after Topic strip + title clean
+        mk(
+            "4",
+            "Aman Aman karaoke instrumental",
+            "Karaoke Channel",
+            215.0,
+        ),
+    ];
+    let ranked = rank_and_clean_online_tracks("Duman Aman Aman", raw);
+    assert_eq!(ranked.len(), 3);
+    assert_eq!(ranked[0].id, "2");
+    assert_eq!(ranked[0].artist, "Duman");
+    assert_eq!(ranked[0].title, "Aman Aman");
+    // Explicit "slowed" query keeps slowed track unpenalized.
+    let explicit = rank_and_clean_online_tracks(
+        "Aman Aman slowed",
+        vec![mk("1", "Aman Aman (slowed + reverb)", "Edit", 240.0)],
+    );
+    assert_eq!(explicit.len(), 1);
+}
+
 #[cfg(not(target_os = "android"))]
 #[test]
 fn resolve_cover_bytes_rejects_paths_outside_covers_dir() {

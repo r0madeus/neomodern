@@ -3080,10 +3080,18 @@ class PlayerController extends ChangeNotifier {
   Future<UiOnlineSearchResult> searchOnline(String query) {
     if (!_initialized) {
       return Future.value(
-        const UiOnlineSearchResult(albums: [], tracks: []),
+        const UiOnlineSearchResult(artists: [], albums: [], tracks: []),
       );
     }
     return onlineSearch(query: query);
+  }
+
+  Future<List<String>> fetchOnlineSuggestions(String query) {
+    if (!_initialized || query.trim().length < 2) {
+      return Future.value(const []);
+    }
+    return onlineSearchSuggestions(query: query)
+        .catchError((_) => const <String>[]);
   }
 
   Future<UiOnlineAlbumDetail> fetchOnlineAlbumDetail(UiOnlineAlbum album) {

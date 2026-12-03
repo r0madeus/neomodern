@@ -26,6 +26,7 @@ import 'package:neomodern/ui/widgets/genre_cover_art.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/online_queue_menu.dart';
+import 'package:neomodern/ui/widgets/online_search_helpers.dart';
 import 'package:neomodern/ui/widgets/profile_avatar.dart';
 import 'package:neomodern/ui/widgets/swipe_track_action.dart';
 import 'package:neomodern/ui/widgets/update_banner.dart';
@@ -1634,7 +1635,12 @@ class _SearchTabState extends State<_SearchTab> {
     text: widget.initialQuery,
   );
   Timer? _debounce;
+  Timer? _suggestDebounce;
+  Timer? _autoOnlineDebounce;
   List<UiGenreInfo> _genres = const [];
+  SearchFilter _filter = SearchFilter.all;
+  List<String> _suggestions = const [];
+  int _suggestEpoch = 0;
   String _loadedQuery = '';
   List<UiArtistRow> _artists = const [];
   List<UiAlbumRow> _albums = const [];
@@ -1644,6 +1650,7 @@ class _SearchTabState extends State<_SearchTab> {
   int _searchEpoch = 0;
 
   String _onlineQuery = '';
+  List<UiOnlineArtist> _onlineArtists = const [];
   List<UiOnlineAlbum> _onlineAlbums = const [];
   List<UiOnlineTrack> _onlineTracks = const [];
   bool _searchingOnline = false;
@@ -1694,6 +1701,8 @@ class _SearchTabState extends State<_SearchTab> {
   void dispose() {
     widget.controller.removeListener(_onControllerChanged);
     _debounce?.cancel();
+    _suggestDebounce?.cancel();
+    _autoOnlineDebounce?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -1711,17 +1720,23 @@ class _SearchTabState extends State<_SearchTab> {
     final trimmed = value.trim();
     setState(() {});
     _debounce?.cancel();
+    _suggestDebounce?.cancel();
+    _autoOnlineDebounce?.cancel();
     if (trimmed.isEmpty) {
       _searchEpoch++;
       _onlineSearchEpoch++;
+      _suggestEpoch++;
       setState(() {
         _loadedQuery = '';
+        _suggestions = const [];
+        _filter = SearchFilter.all;
         _artists = const [];
         _albums = const [];
         _tracks = const [];
         _externalTracks = const [];
         _searchingExternal = false;
         _onlineQuery = '';
+        _onlineArtists = const [];
         _onlineAlbums = const [];
         _onlineTracks = const [];
         _searchingOnline = false;
@@ -1733,6 +1748,25 @@ class _SearchTabState extends State<_SearchTab> {
       if (!mounted) return;
       unawaited(_runSearch(trimmed));
     });
+    if (trimmed.length >= 2 && widget.controller.initialized) {
+      _suggestDebounce = Timer(const Duration(milliseconds: 240), () {
+        if (!mounted) return;
+        unawaited(_loadSuggestions(trimmed));
+      });
+      _autoOnlineDebounce = Timer(const Duration(milliseconds: 520), () {
+        if (!mounted) return;
+        if (_onlineQuery != trimmed) {
+          unawaited(_runOnlineSearch(trimmed));
+        }
+      });
+    }
+  }
+
+  Future<void> _loadSuggestions(String query) async {
+    final epoch = ++_suggestEpoch;
+    final items = await widget.controller.fetchOnlineSuggestions(query);
+    if (!mounted || epoch != _suggestEpoch) return;
+    setState(() => _suggestions = items);
   }
 
   Future<void> _runSearch(String query) async {
@@ -1798,6 +1832,8 @@ class _SearchTabState extends State<_SearchTab> {
 
   void _clear() {
     _debounce?.cancel();
+    _suggestDebounce?.cancel();
+    _autoOnlineDebounce?.cancel();
     _searchCtrl.clear();
     _onChanged('');
   }
@@ -1805,6 +1841,7 @@ class _SearchTabState extends State<_SearchTab> {
   Future<void> _runOnlineSearch([String? explicitQuery]) async {
     final query = (explicitQuery ?? _searchCtrl.text).trim();
     if (query.isEmpty) return;
+    _autoOnlineDebounce?.cancel();
     unawaited(SearchHistoryStore.add(query));
     final epoch = ++_onlineSearchEpoch;
     setState(() {
@@ -1816,6 +1853,7 @@ class _SearchTabState extends State<_SearchTab> {
       final result = await widget.controller.searchOnline(query);
       if (!mounted || epoch != _onlineSearchEpoch) return;
       setState(() {
+        _onlineArtists = result.artists;
         _onlineAlbums = result.albums;
         _onlineTracks = result.tracks;
         _searchingOnline = false;
@@ -1823,6 +1861,7 @@ class _SearchTabState extends State<_SearchTab> {
     } catch (e) {
       if (!mounted || epoch != _onlineSearchEpoch) return;
       setState(() {
+        _onlineArtists = const [];
         _onlineAlbums = const [];
         _onlineTracks = const [];
         _onlineError = e.toString();
@@ -2054,6 +2093,23 @@ class _SearchTabState extends State<_SearchTab> {
               ),
             ),
           ),
+        if (query.isNotEmpty) ...[
+          SearchSuggestionsBar(
+            suggestions: _suggestions,
+            onSelect: (q) {
+              _searchCtrl.value = TextEditingValue(
+                text: q,
+                selection: TextSelection.collapsed(offset: q.length),
+              );
+              _onChanged(q);
+              unawaited(_runOnlineSearch(q));
+            },
+          ),
+          SearchFilterBar(
+            selected: _filter,
+            onChanged: (f) => setState(() => _filter = f),
+          ),
+        ],
         Expanded(
           child: query.isEmpty
               ? _buildBrowseAll(context, ctrl)
@@ -2551,7 +2607,9 @@ class _SearchTabState extends State<_SearchTab> {
                     : null,
               ),
             )
-          else if (_onlineAlbums.isEmpty && _onlineTracks.isEmpty)
+          else if (_onlineArtists.isEmpty &&
+              _onlineAlbums.isEmpty &&
+              _onlineTracks.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Text(
@@ -2563,7 +2621,16 @@ class _SearchTabState extends State<_SearchTab> {
               ),
             )
           else ...[
-            if (_onlineAlbums.isNotEmpty) ...[
+            if (_onlineArtists.isNotEmpty &&
+                (_filter == SearchFilter.all ||
+                    _filter == SearchFilter.artists))
+              OnlineArtistsShelf(
+                artists: _onlineArtists,
+                onOpenArtist: widget.onOpenArtist,
+              ),
+            if (_onlineAlbums.isNotEmpty &&
+                (_filter == SearchFilter.all ||
+                    _filter == SearchFilter.albums)) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: Text(
@@ -2635,7 +2702,9 @@ class _SearchTabState extends State<_SearchTab> {
               ),
               const SizedBox(height: 14),
             ],
-            if (_onlineTracks.isNotEmpty) ...[
+            if (_onlineTracks.isNotEmpty &&
+                (_filter == SearchFilter.all ||
+                    _filter == SearchFilter.songs)) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                 child: Text(
@@ -2673,15 +2742,25 @@ class _SearchTabState extends State<_SearchTab> {
                         iconSize: 20,
                         fallbackIcon: AppIcons.songs,
                       ),
-                      title: Text(
-                        track.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: AppTheme.zinc100,
-                        ),
+                      title: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              track.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: AppTheme.zinc100,
+                              ),
+                            ),
+                          ),
+                          if (track.inLibrary) ...[
+                            const SizedBox(width: 6),
+                            const InLibraryBadge(),
+                          ],
+                        ],
                       ),
                       subtitle: Text(
                         '$artist$duration',

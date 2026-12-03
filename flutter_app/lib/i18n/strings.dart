@@ -1292,6 +1292,8 @@ class AppStrings {
     'Queued download for "{title}"': '"{title}" indirme sırasına eklendi',
     'Queued {n} missing tracks for download':
         '{n} eksik parça indirme sırasına eklendi',
+    'Online Artists': 'Çevrimiçi Sanatçılar',
+    'In Library': 'Kütüphanede',
   };
 }
 

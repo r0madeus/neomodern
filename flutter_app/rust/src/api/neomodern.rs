@@ -26,7 +26,7 @@ use neomodern_core::net::Feature;
 use neomodern_core::online::tools::Tool;
 use neomodern_core::online::{
     ArtistScanProgress, DownloadJob, DownloadKind, DownloadRequest, DownloadState, OnlineAlbum,
-    OnlineAlbumDetail, OnlineService, OnlineStatus, OnlineTrack, SearchResults,
+    OnlineAlbumDetail, OnlineArtist, OnlineService, OnlineStatus, OnlineTrack, SearchResults,
 };
 use neomodern_core::player::{Player, PlayerEvent, PlayerSnapshot, Status, TrackInfo};
 use neomodern_core::queue::{RepeatMode, Track};
@@ -1467,6 +1467,27 @@ impl From<UiOnlineAlbum> for OnlineAlbum {
 }
 
 #[derive(Debug, Clone)]
+pub struct UiOnlineArtist {
+    pub id: String,
+    pub name: String,
+    pub image: Option<String>,
+    pub image_url: Option<String>,
+    pub nb_albums: u32,
+}
+
+impl From<OnlineArtist> for UiOnlineArtist {
+    fn from(a: OnlineArtist) -> Self {
+        Self {
+            id: a.id,
+            name: a.name,
+            image: a.image,
+            image_url: a.image_url,
+            nb_albums: a.nb_albums,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct UiOnlineTrack {
     pub id: String,
     pub title: String,
@@ -1480,6 +1501,7 @@ pub struct UiOnlineTrack {
     pub source_url: Option<String>,
     pub cover: Option<String>,
     pub cover_url: Option<String>,
+    pub in_library: bool,
 }
 
 impl From<OnlineTrack> for UiOnlineTrack {
@@ -1497,6 +1519,7 @@ impl From<OnlineTrack> for UiOnlineTrack {
             source_url: t.source_url,
             cover: t.cover,
             cover_url: t.cover_url,
+            in_library: false,
         }
     }
 }
@@ -1522,6 +1545,7 @@ impl From<UiOnlineTrack> for OnlineTrack {
 
 #[derive(Debug, Clone)]
 pub struct UiOnlineSearchResult {
+    pub artists: Vec<UiOnlineArtist>,
     pub albums: Vec<UiOnlineAlbum>,
     pub tracks: Vec<UiOnlineTrack>,
 }
@@ -1529,6 +1553,7 @@ pub struct UiOnlineSearchResult {
 impl From<SearchResults> for UiOnlineSearchResult {
     fn from(r: SearchResults) -> Self {
         Self {
+            artists: r.artists.into_iter().map(Into::into).collect(),
             albums: r.albums.into_iter().map(Into::into).collect(),
             tracks: r.tracks.into_iter().map(Into::into).collect(),
         }
@@ -5981,15 +6006,56 @@ pub async fn online_install_tool(tool: String) -> Result<UiOnlineStatus, String>
     }
 }
 
+fn norm_lib_match_key(s: &str) -> String {
+    s.chars()
+        .filter(|c| c.is_alphanumeric() || c.is_whitespace())
+        .flat_map(char::to_lowercase)
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 pub async fn online_search(query: String) -> Result<UiOnlineSearchResult, String> {
     let state = core()?;
     let bin = state.online.resolve_ytdlp_bin(&state.session);
-    state
+    let mut ui: UiOnlineSearchResult = state
         .online
         .search(&query, &bin)
         .await
         .map(Into::into)
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    if !ui.tracks.is_empty()
+        && let Ok(cands) = state.library.import_candidates_for_sync()
+    {
+        let mut by_title_artist = std::collections::HashSet::with_capacity(cands.len());
+        for c in cands {
+            let nt = norm_lib_match_key(&c.title);
+            let na = norm_lib_match_key(&c.artist);
+            if !nt.is_empty() {
+                by_title_artist.insert((nt, na));
+            }
+        }
+        for tr in &mut ui.tracks {
+            let nt = norm_lib_match_key(&tr.title);
+            let na = norm_lib_match_key(&tr.artist);
+            if !nt.is_empty()
+                && (by_title_artist.contains(&(nt.clone(), na.clone()))
+                    || (!na.is_empty()
+                        && by_title_artist.iter().any(|(lt, la)| {
+                            lt == &nt && !la.is_empty() && (la.contains(&na) || na.contains(la))
+                        })))
+            {
+                tr.in_library = true;
+            }
+        }
+    }
+    Ok(ui)
+}
+
+pub async fn online_search_suggestions(query: String) -> Result<Vec<String>, String> {
+    let state = core()?;
+    Ok(state.online.search_suggestions(&query).await)
 }
 
 pub async fn online_album_detail(album: UiOnlineAlbum) -> Result<UiOnlineAlbumDetail, String> {

@@ -130,9 +130,22 @@ pub struct OnlineTrack {
     pub cover_url: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineArtist {
+    pub id: String,
+    pub name: String,
+    /// Local cached portrait if downloaded.
+    pub image: Option<String>,
+    pub image_url: Option<String>,
+    pub nb_albums: u32,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchResults {
+    #[serde(default)]
+    pub artists: Vec<OnlineArtist>,
     pub albums: Vec<OnlineAlbum>,
     pub tracks: Vec<OnlineTrack>,
 }
@@ -240,6 +253,8 @@ pub struct OnlineService {
     worker_tx: mpsc::Sender<DownloadWork>,
     artist_scan_cancel: Arc<AtomicBool>,
     artist_scan_status: Arc<Mutex<ArtistScanProgress>>,
+    search_cache: Mutex<HashMap<String, (std::time::Instant, SearchResults)>>,
+    suggest_cache: Mutex<HashMap<String, (std::time::Instant, Vec<String>)>>,
     /// Folder for downloaded copies of yt-dlp and ffmpeg.
     #[cfg(not(target_os = "android"))]
     tools: Option<tools::ToolsDir>,
@@ -316,6 +331,8 @@ impl OnlineService {
             worker_tx,
             artist_scan_cancel: Arc::new(AtomicBool::new(false)),
             artist_scan_status: Arc::new(Mutex::new(ArtistScanProgress::default())),
+            search_cache: Mutex::new(HashMap::new()),
+            suggest_cache: Mutex::new(HashMap::new()),
             #[cfg(not(target_os = "android"))]
             tools: None,
         }
@@ -555,6 +572,70 @@ impl OnlineService {
         }
     }
 
+    fn cache_get_search(&self, key: &str) -> Option<SearchResults> {
+        let now = std::time::Instant::now();
+        let mut cache = self.search_cache.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((ts, res)) = cache.get(key) {
+            if now.duration_since(*ts) < Duration::from_secs(15 * 60) {
+                return Some(res.clone());
+            }
+            cache.remove(key);
+        }
+        None
+    }
+
+    fn cache_put_search(&self, key: String, results: &SearchResults) {
+        let mut cache = self.search_cache.lock().unwrap_or_else(|e| e.into_inner());
+        if cache.len() >= 30
+            && let Some(oldest) = cache
+                .iter()
+                .min_by_key(|(_, (ts, _))| *ts)
+                .map(|(k, _)| k.clone())
+        {
+            cache.remove(&oldest);
+        }
+        cache.insert(key, (std::time::Instant::now(), results.clone()));
+    }
+
+    /// Lightweight autocomplete suggestions (up to 6) for the search bar.
+    /// Gated by `Feature::Online` and cached in memory for 15 minutes.
+    pub async fn search_suggestions(&self, query: &str) -> Vec<String> {
+        let q = query.trim();
+        if q.len() < 2 {
+            return Vec::new();
+        }
+        let Ok(client) = self.http(Feature::Online).cloned() else {
+            return Vec::new();
+        };
+        let key = q.to_lowercase();
+        {
+            let now = std::time::Instant::now();
+            let mut cache = self.suggest_cache.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some((ts, items)) = cache.get(&key) {
+                if now.duration_since(*ts) < Duration::from_secs(15 * 60) {
+                    return items.clone();
+                }
+                cache.remove(&key);
+            }
+        }
+        let items = fetch_youtube_suggestions(&client, q)
+            .await
+            .unwrap_or_default();
+        if !items.is_empty() {
+            let mut cache = self.suggest_cache.lock().unwrap_or_else(|e| e.into_inner());
+            if cache.len() >= 48
+                && let Some(oldest) = cache
+                    .iter()
+                    .min_by_key(|(_, (ts, _))| *ts)
+                    .map(|(k, _)| k.clone())
+            {
+                cache.remove(&oldest);
+            }
+            cache.insert(key, (std::time::Instant::now(), items.clone()));
+        }
+        items
+    }
+
     #[cfg(target_os = "android")]
     pub async fn search(
         &self,
@@ -564,11 +645,19 @@ impl OnlineService {
         let client = self.http(Feature::Online)?.clone();
         let q = query.trim();
         if q.is_empty() {
-            return Ok(SearchResults {
-                albums: Vec::new(),
-                tracks: Vec::new(),
-            });
+            return Ok(SearchResults::default());
         }
+        let cache_key = q.to_lowercase();
+        if let Some(hit) = self.cache_get_search(&cache_key) {
+            return Ok(hit);
+        }
+        let client_artists = client.clone();
+        let q_artists = q.to_owned();
+        let artists_handle = tokio::task::spawn(async move {
+            fetch_deezer_artists(&client_artists, &q_artists)
+                .await
+                .unwrap_or_default()
+        });
         let client_albums = client.clone();
         let q_albums = q.to_owned();
         let albums_handle =
@@ -585,6 +674,7 @@ impl OnlineService {
         let albums_res = albums_handle
             .await
             .map_err(|e| OnlineError::Message(e.to_string()))?;
+        let artists = artists_handle.await.ok().unwrap_or_default();
         let (albums, tracks) = match (albums_res, tracks_res) {
             (Ok(a), Ok(t)) => (a, t),
             (Ok(a), Err(e)) => {
@@ -595,10 +685,17 @@ impl OnlineService {
                 log::warn!("iTunes album search failed, returning track results only: {e}");
                 (Vec::new(), t)
             }
-            (Err(_), Err(e)) => return Err(e),
+            (Err(_), Err(e)) if artists.is_empty() => return Err(e),
+            (Err(_), Err(_)) => (Vec::new(), Vec::new()),
         };
-        let mut results = SearchResults { albums, tracks };
+        let tracks = rank_and_clean_online_tracks(q, tracks);
+        let mut results = SearchResults {
+            artists,
+            albums,
+            tracks,
+        };
         self.cache_search_covers(&mut results).await;
+        self.cache_put_search(cache_key, &results);
         Ok(results)
     }
 
@@ -607,10 +704,7 @@ impl OnlineService {
         let client = self.http(Feature::Online)?.clone();
         let q = query.trim();
         if q.is_empty() {
-            return Ok(SearchResults {
-                albums: Vec::new(),
-                tracks: Vec::new(),
-            });
+            return Ok(SearchResults::default());
         }
         if is_http_url(q) {
             let url = q.to_owned();
@@ -625,6 +719,19 @@ impl OnlineService {
             self.cache_search_covers(&mut results).await;
             return Ok(results);
         }
+
+        let cache_key = q.to_lowercase();
+        if let Some(hit) = self.cache_get_search(&cache_key) {
+            return Ok(hit);
+        }
+
+        let client_artists = client.clone();
+        let q_artists = q.to_owned();
+        let artists_handle = tokio::task::spawn(async move {
+            fetch_deezer_artists(&client_artists, &q_artists)
+                .await
+                .unwrap_or_default()
+        });
 
         let q_albums = q.to_owned();
         let albums_handle =
@@ -653,6 +760,7 @@ impl OnlineService {
         let albums_res = albums_handle
             .await
             .map_err(|e| OnlineError::Message(e.to_string()))?;
+        let artists = artists_handle.await.ok().unwrap_or_default();
 
         let (albums, tracks) = match (albums_res, tracks_res) {
             (Ok(a), Ok(t)) => (a, t.tracks),
@@ -664,11 +772,18 @@ impl OnlineService {
                 log::warn!("iTunes album search failed, returning track results only: {e}");
                 (Vec::new(), t.tracks)
             }
-            (Err(_), Err(e)) => return Err(e),
+            (Err(_), Err(e)) if artists.is_empty() => return Err(e),
+            (Err(_), Err(_)) => (Vec::new(), Vec::new()),
         };
 
-        let mut results = SearchResults { albums, tracks };
+        let tracks = rank_and_clean_online_tracks(q, tracks);
+        let mut results = SearchResults {
+            artists,
+            albums,
+            tracks,
+        };
         self.cache_search_covers(&mut results).await;
+        self.cache_put_search(cache_key, &results);
         Ok(results)
     }
 
@@ -997,6 +1112,7 @@ impl OnlineService {
             .filter(|a| seen_titles.insert(fold_artist_key(&a.title)))
             .collect();
         let mut results = SearchResults {
+            artists: Vec::new(),
             albums: filtered,
             tracks: Vec::new(),
         };
@@ -2233,6 +2349,217 @@ async fn fetch_itunes_artist_albums(
     parse_itunes_albums(&text)
 }
 
+#[derive(Deserialize)]
+struct DeezerArtistSearchResp {
+    #[serde(default)]
+    data: Vec<DeezerArtistSearchItem>,
+}
+
+#[derive(Deserialize)]
+struct DeezerArtistSearchItem {
+    id: u64,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    picture_medium: Option<String>,
+    #[serde(default)]
+    picture_big: Option<String>,
+    #[serde(default)]
+    nb_album: u32,
+}
+
+async fn fetch_deezer_artists(
+    client: &reqwest::Client,
+    query: &str,
+) -> Result<Vec<OnlineArtist>, OnlineError> {
+    let resp = client
+        .get("https://api.deezer.com/search/artist")
+        .query(&[("q", query), ("limit", "8")])
+        .send()
+        .await?;
+    if !resp.status().is_success() {
+        return Ok(Vec::new());
+    }
+    let text = crate::net::read_text_limited(resp, MAX_SEARCH_JSON_BYTES).await?;
+    let parsed: DeezerArtistSearchResp = match serde_json::from_str(&text) {
+        Ok(p) => p,
+        Err(_) => return Ok(Vec::new()),
+    };
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for item in parsed.data {
+        let name = item.name.trim();
+        if name.is_empty() {
+            continue;
+        }
+        if !seen.insert(fold_artist_key(name)) {
+            continue;
+        }
+        let image_url = item
+            .picture_big
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| item.picture_medium.filter(|s| !s.trim().is_empty()));
+        out.push(OnlineArtist {
+            id: format!("deezer:{}", item.id),
+            name: name.to_owned(),
+            image: None,
+            image_url,
+            nb_albums: item.nb_album,
+        });
+    }
+    Ok(out)
+}
+
+async fn fetch_youtube_suggestions(
+    client: &reqwest::Client,
+    query: &str,
+) -> Result<Vec<String>, OnlineError> {
+    let resp = client
+        .get("https://suggestqueries.google.com/complete/search")
+        .timeout(Duration::from_millis(2500))
+        .query(&[("client", "firefox"), ("ds", "yt"), ("q", query)])
+        .send()
+        .await?;
+    if !resp.status().is_success() {
+        return Ok(Vec::new());
+    }
+    let text = crate::net::read_text_limited(resp, 64 * 1024).await?;
+    let val: serde_json::Value = match serde_json::from_str(&text) {
+        Ok(v) => v,
+        Err(_) => return Ok(Vec::new()),
+    };
+    let Some(arr) = val.get(1).and_then(|v| v.as_array()) else {
+        return Ok(Vec::new());
+    };
+    let q_low = query.trim().to_lowercase();
+    let mut out = Vec::new();
+    for entry in arr {
+        if let Some(s) = entry.as_str() {
+            let trimmed = s.trim();
+            if !trimmed.is_empty() && trimmed.to_lowercase() != q_low {
+                out.push(trimmed.to_owned());
+                if out.len() >= 6 {
+                    break;
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Scores, cleans titles, demotes noisy uploads (slowed/reverb/1-hour/karaoke/
+/// reaction/cover/live unless requested in `query`), boosts Topic/VEVO/Official
+/// Audio tracks, and deduplicates by normalized `(artist, title)`.
+pub(crate) fn rank_and_clean_online_tracks(
+    query: &str,
+    tracks: Vec<OnlineTrack>,
+) -> Vec<OnlineTrack> {
+    if tracks.is_empty() {
+        return tracks;
+    }
+    let q_low = query.to_lowercase();
+    let q_key = fold_artist_key(query);
+
+    const HEAVY_NOISE: &[&str] = &[
+        "slowed",
+        "reverb",
+        "sped up",
+        "nightcore",
+        "8d audio",
+        "1 hour",
+        "10 hours",
+        "loop",
+        "reaction",
+        "karaoke",
+        "instrumental",
+        "tutorial",
+        "piano cover",
+        "guitar cover",
+        "#shorts",
+    ];
+    const SOFT_NOISE: &[&str] = &["live", "concert", "remix", "cover", "acoustic"];
+
+    let mut scored: Vec<(i32, usize, OnlineTrack)> = tracks
+        .into_iter()
+        .enumerate()
+        .map(|(idx, mut tr)| {
+            let raw_title_low = tr.title.to_lowercase();
+            let raw_artist_low = tr.artist.to_lowercase();
+            let mut score: i32 = 0;
+
+            // Official / Topic / VEVO boost.
+            if raw_artist_low.ends_with(" - topic") || raw_artist_low.ends_with(" topic") {
+                score += 26;
+            }
+            if raw_artist_low.contains("vevo") || raw_title_low.contains("official audio") {
+                score += 18;
+            } else if raw_title_low.contains("official video")
+                || raw_title_low.contains("official music video")
+            {
+                score += 10;
+            }
+
+            // Heavy noise penalty unless explicitly requested.
+            for marker in HEAVY_NOISE {
+                if raw_title_low.contains(marker) && !q_low.contains(marker) {
+                    score -= 45;
+                }
+            }
+            // Soft noise penalty unless explicitly requested.
+            for marker in SOFT_NOISE {
+                if raw_title_low.contains(marker) && !q_low.contains(marker) {
+                    score -= 18;
+                }
+            }
+
+            // Clean artist "- Topic" suffix and clean display title.
+            if let Some(stripped) = tr
+                .artist
+                .strip_suffix(" - Topic")
+                .or_else(|| tr.artist.strip_suffix(" - topic"))
+            {
+                tr.artist = stripped.trim().to_owned();
+            }
+            let cleaned = crate::library::tags::clean_online_title(&tr.title);
+            if !cleaned.is_empty() {
+                tr.title = cleaned;
+            }
+
+            let t_key = fold_artist_key(&tr.title);
+            let a_key = fold_artist_key(&tr.artist);
+            if !q_key.is_empty() && (t_key == q_key || q_key.contains(&t_key)) {
+                score += 20;
+            }
+            if !a_key.is_empty() && !q_key.is_empty() && q_key.contains(&a_key) {
+                score += 10;
+            }
+            // Prefer reasonable song durations (60s..600s) over 15s shorts or 2h mixes.
+            if let Some(secs) = tr.duration_seconds {
+                if (60.0..=600.0).contains(&secs) {
+                    score += 8;
+                } else if secs < 35.0 || secs > 1200.0 {
+                    score -= 25;
+                }
+            }
+
+            (score, idx, tr)
+        })
+        .collect();
+
+    scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+
+    let mut seen = HashSet::new();
+    let mut out = Vec::with_capacity(scored.len());
+    for (_, _, tr) in scored {
+        let key = (fold_artist_key(&tr.artist), fold_artist_key(&tr.title));
+        if !key.1.is_empty() && !seen.insert(key) {
+            continue;
+        }
+        out.push(tr);
+    }
+    out
+}
+
 async fn fetch_itunes_albums(
     client: &reqwest::Client,
     query: &str,
@@ -2880,7 +3207,11 @@ pub fn parse_ytdlp_flat_json(
             _ => Vec::new(),
         };
 
-        return Ok(SearchResults { albums, tracks });
+        return Ok(SearchResults {
+            artists: Vec::new(),
+            albums,
+            tracks,
+        });
     }
 
     let source_url = resolve_yt_url(&root)
@@ -2900,6 +3231,7 @@ pub fn parse_ytdlp_flat_json(
     );
     let thumb = pick_yt_thumb(&root);
     Ok(SearchResults {
+        artists: Vec::new(),
         albums: Vec::new(),
         tracks: vec![OnlineTrack {
             id: root.id.unwrap_or_else(|| source_url.clone()),

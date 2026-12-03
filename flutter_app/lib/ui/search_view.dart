@@ -16,6 +16,7 @@ import 'package:neomodern/ui/online_album_dialog.dart';
 import 'package:neomodern/ui/widgets/genre_cover_art.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/online_queue_menu.dart';
+import 'package:neomodern/ui/widgets/online_search_helpers.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 import 'package:neomodern/ui/widgets/track_row.dart';
 
@@ -56,10 +57,15 @@ class _SearchViewState extends State<SearchView> {
   final TextEditingController _queryCtrl = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   Timer? _debounce;
+  Timer? _suggestDebounce;
+  Timer? _autoOnlineDebounce;
 
   List<UiGenreInfo> _genres = const [];
   bool _genresLoaded = false;
   String? _selectedGenre;
+  SearchFilter _filter = SearchFilter.all;
+  List<String> _suggestions = const [];
+  int _suggestEpoch = 0;
 
   String _debouncedQuery = '';
   String _loadedQuery = '';
@@ -71,6 +77,7 @@ class _SearchViewState extends State<SearchView> {
   int _searchEpoch = 0;
 
   String _onlineQuery = '';
+  List<UiOnlineArtist> _onlineArtists = const [];
   List<UiOnlineAlbum> _onlineAlbums = const [];
   List<UiOnlineTrack> _onlineTracks = const [];
   bool _searchingOnline = false;
@@ -123,6 +130,8 @@ class _SearchViewState extends State<SearchView> {
   void dispose() {
     widget.controller.removeListener(_onControllerChanged);
     _debounce?.cancel();
+    _suggestDebounce?.cancel();
+    _autoOnlineDebounce?.cancel();
     _queryCtrl.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -154,18 +163,24 @@ class _SearchViewState extends State<SearchView> {
     }
     setState(() {});
     _debounce?.cancel();
+    _suggestDebounce?.cancel();
+    _autoOnlineDebounce?.cancel();
     if (trimmed.isEmpty) {
       _searchEpoch++;
       _onlineSearchEpoch++;
+      _suggestEpoch++;
       setState(() {
         _debouncedQuery = '';
         _loadedQuery = '';
+        _suggestions = const [];
+        _filter = SearchFilter.all;
         _artists = const [];
         _albums = const [];
         _tracks = const [];
         _externalTracks = const [];
         _searchingExternal = false;
         _onlineQuery = '';
+        _onlineArtists = const [];
         _onlineAlbums = const [];
         _onlineTracks = const [];
         _searchingOnline = false;
@@ -178,6 +193,25 @@ class _SearchViewState extends State<SearchView> {
       setState(() => _debouncedQuery = trimmed);
       unawaited(_runSearch(trimmed));
     });
+    if (trimmed.length >= 2 && widget.controller.initialized) {
+      _suggestDebounce = Timer(const Duration(milliseconds: 240), () {
+        if (!mounted) return;
+        unawaited(_loadSuggestions(trimmed));
+      });
+      _autoOnlineDebounce = Timer(const Duration(milliseconds: 520), () {
+        if (!mounted) return;
+        if (_onlineQuery != trimmed) {
+          unawaited(_runOnlineSearch(trimmed));
+        }
+      });
+    }
+  }
+
+  Future<void> _loadSuggestions(String query) async {
+    final epoch = ++_suggestEpoch;
+    final items = await widget.controller.fetchOnlineSuggestions(query);
+    if (!mounted || epoch != _suggestEpoch) return;
+    setState(() => _suggestions = items);
   }
 
   void _clearSearch() {
@@ -189,6 +223,7 @@ class _SearchViewState extends State<SearchView> {
   Future<void> _runOnlineSearch([String? explicitQuery]) async {
     final query = (explicitQuery ?? _queryCtrl.text).trim();
     if (query.isEmpty) return;
+    _autoOnlineDebounce?.cancel();
     unawaited(SearchHistoryStore.add(query));
     final epoch = ++_onlineSearchEpoch;
     setState(() {
@@ -200,6 +235,7 @@ class _SearchViewState extends State<SearchView> {
       final result = await widget.controller.searchOnline(query);
       if (!mounted || epoch != _onlineSearchEpoch) return;
       setState(() {
+        _onlineArtists = result.artists;
         _onlineAlbums = result.albums;
         _onlineTracks = result.tracks;
         _searchingOnline = false;
@@ -207,6 +243,7 @@ class _SearchViewState extends State<SearchView> {
     } catch (e) {
       if (!mounted || epoch != _onlineSearchEpoch) return;
       setState(() {
+        _onlineArtists = const [];
         _onlineAlbums = const [];
         _onlineTracks = const [];
         _onlineError = e.toString();
@@ -330,6 +367,21 @@ class _SearchViewState extends State<SearchView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildSearchHeader(),
+        if (trimmed.isNotEmpty) ...[
+          SearchSuggestionsBar(
+            suggestions: _suggestions,
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            onSelect: (q) {
+              _applyHistoryQuery(q);
+              unawaited(_runOnlineSearch(q));
+            },
+          ),
+          SearchFilterBar(
+            selected: _filter,
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
+            onChanged: (f) => setState(() => _filter = f),
+          ),
+        ],
         Expanded(
           child: trimmed.isEmpty
               ? _buildBrowseView()
@@ -1014,13 +1066,25 @@ class _SearchViewState extends State<SearchView> {
                   ? () => unawaited(_runOnlineSearch(_onlineQuery))
                   : null,
             )
-        else if (_onlineAlbums.isEmpty && _onlineTracks.isEmpty)
+        else if (_onlineArtists.isEmpty &&
+            _onlineAlbums.isEmpty &&
+            _onlineTracks.isEmpty)
           Text(
             t('No matching tracks found.'),
             style: const TextStyle(fontSize: 13.5, color: AppTheme.zinc400),
           )
         else ...[
-          if (_onlineAlbums.isNotEmpty) ...[
+          if (_onlineArtists.isNotEmpty &&
+              (_filter == SearchFilter.all ||
+                  _filter == SearchFilter.artists))
+            OnlineArtistsShelf(
+              artists: _onlineArtists,
+              horizontalPadding: 0,
+              onOpenArtist: widget.onOpenArtist,
+            ),
+          if (_onlineAlbums.isNotEmpty &&
+              (_filter == SearchFilter.all ||
+                  _filter == SearchFilter.albums)) ...[
             Text(
               t('Online Albums'),
               style: const TextStyle(
@@ -1053,7 +1117,9 @@ class _SearchViewState extends State<SearchView> {
             ),
             const SizedBox(height: 22),
           ],
-          if (_onlineTracks.isNotEmpty) ...[
+          if (_onlineTracks.isNotEmpty &&
+              (_filter == SearchFilter.all ||
+                  _filter == SearchFilter.songs)) ...[
             Text(
               t('Online Songs'),
               style: const TextStyle(
@@ -1397,15 +1463,25 @@ class _OnlineTrackRowState extends State<_OnlineTrackRow> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        tr.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w500,
-                          color: AppTheme.zinc100,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              tr.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w500,
+                                color: AppTheme.zinc100,
+                              ),
+                            ),
+                          ),
+                          if (tr.inLibrary) ...[
+                            const SizedBox(width: 8),
+                            const InLibraryBadge(),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Text(

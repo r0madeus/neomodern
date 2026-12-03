@@ -642,9 +642,16 @@ jobs:
               release create "$TAG"
               "$assets_dir"/*
               --title "NeoModern $TAG"
-              --target "$GITHUB_SHA"
               --generate-notes
             )
+            if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+              # Omit --target when the tag already exists: passing target_commitish
+              # triggers GitHub's workflows:write check if main modified .github/workflows/
+              # after the tag was created, causing HTTP 403 with GITHUB_TOKEN.
+              args+=(--verify-tag)
+            else
+              args+=(--target "$GITHUB_SHA")
+            fi
             if [ "${PRERELEASE:-false}" = "true" ] || [[ "$TAG" == *-* ]]; then
               args+=(--prerelease)
             fi

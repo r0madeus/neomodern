@@ -1,17 +1,15 @@
-# neomodern
+# NeoModern – Flutter app
 
-A new Flutter project.
+The Flutter UI for [NeoModern](../README.md). It renders state and sends
+commands; queue, playback and library live in the Rust core
+(`crates/neomodern-core`), bridged through `flutter_rust_bridge` (`rust/`).
 
-## Getting Started
+```bash
+flutter pub get
+flutter run -d linux      # or: windows, <android device>
+flutter analyze && flutter test
+```
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Platform prerequisites, architecture rules and release notes are in the
+[root README](../README.md), [AGENTS.md](../AGENTS.md) and
+[docs/ROADMAP.md](../docs/ROADMAP.md).

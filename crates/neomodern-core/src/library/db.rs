@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 /// The newest schema this build knows; a newer database is refused.
-pub const SCHEMA_VERSION: i64 = 19;
+pub const SCHEMA_VERSION: i64 = 20;
 
 pub(super) const SCHEMA_V1: &str = "
 CREATE TABLE folders (
@@ -451,6 +451,30 @@ fn migrate_v19(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Schema v20: pending (cloud/missing) tracks imported from Spotify/YT Music/M3U
+/// into playlists (`playlist_id IS NOT NULL`) or Favorites (`playlist_id IS NULL`).
+fn migrate_v20(conn: &Connection) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS pending_tracks (
+             id          INTEGER PRIMARY KEY,
+             profile_id  INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+             playlist_id INTEGER REFERENCES playlists(id) ON DELETE CASCADE,
+             position    INTEGER NOT NULL DEFAULT 0,
+             title       TEXT NOT NULL,
+             artist      TEXT NOT NULL DEFAULT '',
+             album       TEXT NOT NULL DEFAULT '',
+             duration_ms INTEGER,
+             created_at  INTEGER NOT NULL
+         );
+         CREATE INDEX IF NOT EXISTS pending_tracks_scope
+             ON pending_tracks(profile_id, playlist_id, position, id);",
+    )?;
+    tx.pragma_update(None, "user_version", 20)?;
+    tx.commit()?;
+    Ok(())
+}
+
 /// Schema v16: an optional PIN per profile (K25), stored salted and hashed
 /// (see `library::profiles`). Repeating it is harmless.
 fn migrate_v16(conn: &Connection) -> Result<()> {
@@ -648,6 +672,9 @@ pub fn init_with_first_profile(conn: &Connection, first_profile_name: &str) -> R
     }
     if version < 19 {
         migrate_v19(conn)?;
+    }
+    if version < 20 {
+        migrate_v20(conn)?;
     }
     // Indexes of the profile-scoped queries lead with `profile_id`.
     conn.execute_batch(
@@ -4815,6 +4842,304 @@ pub fn list_hidden_tracks(conn: &Connection) -> Result<Vec<TrackRow>> {
     Ok(rows)
 }
 
+// ---------------------------------------------------------------------
+// Pending (cloud / missing) tracks imported from Spotify / YT Music / M3U
+// ---------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingTrackRow {
+    pub id: i64,
+    pub playlist_id: Option<i64>,
+    pub position: i64,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration_ms: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PendingTrackInput {
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration_ms: Option<i64>,
+}
+
+fn norm_pending_key(s: &str) -> String {
+    s.chars()
+        .filter(|c| c.is_alphanumeric() || c.is_whitespace())
+        .flat_map(char::to_lowercase)
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Appends pending (not-yet-local) tracks to either a playlist (`Some(pid)`)
+/// or Favorites (`None`) for `profile_id`, skipping case-insensitive duplicates
+/// already pending in the same target.
+pub fn add_pending_tracks(
+    conn: &Connection,
+    profile_id: i64,
+    playlist_id: Option<i64>,
+    items: &[PendingTrackInput],
+) -> Result<usize> {
+    if items.is_empty() {
+        return Ok(0);
+    }
+    let existing = list_pending_tracks(conn, profile_id, playlist_id)?;
+    let mut seen: HashSet<(String, String)> = existing
+        .iter()
+        .map(|r| (norm_pending_key(&r.title), norm_pending_key(&r.artist)))
+        .collect();
+    let mut next_pos = existing
+        .iter()
+        .map(|r| r.position)
+        .max()
+        .map(|m| m + 1)
+        .unwrap_or(0);
+    let now = now_secs();
+    let mut inserted = 0usize;
+
+    let tx = conn.unchecked_transaction()?;
+    {
+        let mut st = tx.prepare(
+            "INSERT INTO pending_tracks
+             (profile_id, playlist_id, position, title, artist, album, duration_ms, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        )?;
+        for item in items {
+            let title = item.title.trim();
+            if title.is_empty() {
+                continue;
+            }
+            let artist = item.artist.trim();
+            let key = (norm_pending_key(title), norm_pending_key(artist));
+            if !seen.insert(key) {
+                continue;
+            }
+            st.execute(rusqlite::params![
+                profile_id,
+                playlist_id,
+                next_pos,
+                title,
+                artist,
+                item.album.trim(),
+                item.duration_ms,
+                now,
+            ])?;
+            next_pos += 1;
+            inserted += 1;
+        }
+    }
+    tx.commit()?;
+    Ok(inserted)
+}
+
+/// Lists pending tracks for `profile_id` in either a playlist (`Some(pid)`) or
+/// Favorites (`None`), ordered by position.
+pub fn list_pending_tracks(
+    conn: &Connection,
+    profile_id: i64,
+    playlist_id: Option<i64>,
+) -> Result<Vec<PendingTrackRow>> {
+    let mut out = Vec::new();
+    match playlist_id {
+        Some(pid) => {
+            let mut st = conn.prepare(
+                "SELECT id, playlist_id, position, title, artist, album, duration_ms
+                 FROM pending_tracks
+                 WHERE profile_id = ?1 AND playlist_id = ?2
+                 ORDER BY position ASC, id ASC",
+            )?;
+            let rows = st.query_map(rusqlite::params![profile_id, pid], |r| {
+                Ok(PendingTrackRow {
+                    id: r.get(0)?,
+                    playlist_id: r.get(1)?,
+                    position: r.get(2)?,
+                    title: r.get(3)?,
+                    artist: r.get(4)?,
+                    album: r.get(5)?,
+                    duration_ms: r.get(6)?,
+                })
+            })?;
+            for row in rows {
+                out.push(row?);
+            }
+        }
+        None => {
+            let mut st = conn.prepare(
+                "SELECT id, playlist_id, position, title, artist, album, duration_ms
+                 FROM pending_tracks
+                 WHERE profile_id = ?1 AND playlist_id IS NULL
+                 ORDER BY position ASC, id ASC",
+            )?;
+            let rows = st.query_map(rusqlite::params![profile_id], |r| {
+                Ok(PendingTrackRow {
+                    id: r.get(0)?,
+                    playlist_id: r.get(1)?,
+                    position: r.get(2)?,
+                    title: r.get(3)?,
+                    artist: r.get(4)?,
+                    album: r.get(5)?,
+                    duration_ms: r.get(6)?,
+                })
+            })?;
+            for row in rows {
+                out.push(row?);
+            }
+        }
+    }
+    Ok(out)
+}
+
+pub fn remove_pending_track(conn: &Connection, profile_id: i64, pending_id: i64) -> Result<bool> {
+    let changed = conn.execute(
+        "DELETE FROM pending_tracks WHERE id = ?1 AND profile_id = ?2",
+        rusqlite::params![pending_id, profile_id],
+    )?;
+    Ok(changed > 0)
+}
+
+/// Promotes a single pending track into a real local playlist track or Favorite
+/// and removes the pending row.
+pub fn resolve_pending_track(
+    conn: &Connection,
+    profile_id: i64,
+    pending_id: i64,
+    track_id: i64,
+) -> Result<bool> {
+    let playlist_id: Option<Option<i64>> = conn
+        .query_row(
+            "SELECT playlist_id FROM pending_tracks WHERE id = ?1 AND profile_id = ?2",
+            rusqlite::params![pending_id, profile_id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let Some(playlist_id) = playlist_id else {
+        return Ok(false);
+    };
+    let now = now_secs();
+    let tx = conn.unchecked_transaction()?;
+    match playlist_id {
+        Some(pid) => {
+            let exists: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM playlist_tracks WHERE playlist_id = ?1 AND track_id = ?2)",
+                rusqlite::params![pid, track_id],
+                |r| r.get(0),
+            )?;
+            if !exists {
+                let next_pos: i64 = tx.query_row(
+                    "SELECT COALESCE(MAX(position) + 1, 0) FROM playlist_tracks WHERE playlist_id = ?1",
+                    rusqlite::params![pid],
+                    |r| r.get(0),
+                )?;
+                tx.execute(
+                    "INSERT INTO playlist_tracks(playlist_id, position, track_id, added_at)
+                     VALUES (?1, ?2, ?3, ?4)",
+                    rusqlite::params![pid, next_pos, track_id, now],
+                )?;
+            }
+        }
+        None => {
+            tx.execute(
+                "INSERT OR IGNORE INTO favorites(profile_id, track_id, added_at)
+                 VALUES (?1, ?2, ?3)",
+                rusqlite::params![profile_id, track_id, now],
+            )?;
+        }
+    }
+    tx.execute(
+        "DELETE FROM pending_tracks WHERE id = ?1 AND profile_id = ?2",
+        rusqlite::params![pending_id, profile_id],
+    )?;
+    tx.commit()?;
+    Ok(true)
+}
+
+/// Scans all pending tracks for `profile_id` and automatically promotes any
+/// that now have a matching local track in the library.
+pub fn auto_resolve_pending_tracks(conn: &Connection, profile_id: i64) -> Result<usize> {
+    let mut pending_st = conn.prepare(
+        "SELECT id, playlist_id, position, title, artist, album, duration_ms
+         FROM pending_tracks
+         WHERE profile_id = ?1
+         ORDER BY id ASC",
+    )?;
+    let pending: Vec<PendingTrackRow> = pending_st
+        .query_map(rusqlite::params![profile_id], |r| {
+            Ok(PendingTrackRow {
+                id: r.get(0)?,
+                playlist_id: r.get(1)?,
+                position: r.get(2)?,
+                title: r.get(3)?,
+                artist: r.get(4)?,
+                album: r.get(5)?,
+                duration_ms: r.get(6)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    if pending.is_empty() {
+        return Ok(0);
+    }
+
+    // Build lookup map of local tracks by normalized (title, artist) and by title alone.
+    let mut local_st = conn.prepare("SELECT id, title, artist FROM tracks ORDER BY id ASC")?;
+    let mut by_title_artist: HashMap<(String, String), i64> = HashMap::new();
+    let mut by_title: HashMap<String, Vec<(String, i64)>> = HashMap::new();
+    for row in local_st.query_map([], |r| {
+        Ok((
+            r.get::<_, i64>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?,
+        ))
+    })? {
+        let (id, title, artist) = row?;
+        let nt = norm_pending_key(&title);
+        let na = norm_pending_key(&artist);
+        if nt.is_empty() {
+            continue;
+        }
+        by_title_artist
+            .entry((nt.clone(), na.clone()))
+            .or_insert(id);
+        by_title.entry(nt).or_default().push((na, id));
+    }
+
+    let mut resolved = 0usize;
+    for p in pending {
+        let nt = norm_pending_key(&p.title);
+        let na = norm_pending_key(&p.artist);
+        if nt.is_empty() {
+            continue;
+        }
+        let matched_id = by_title_artist
+            .get(&(nt.clone(), na.clone()))
+            .copied()
+            .or_else(|| {
+                by_title.get(&nt).and_then(|cands| {
+                    if na.is_empty() {
+                        cands.first().map(|(_, id)| *id)
+                    } else {
+                        cands
+                            .iter()
+                            .find(|(cand_a, _)| {
+                                !cand_a.is_empty()
+                                    && (cand_a.contains(&na) || na.contains(cand_a.as_str()))
+                            })
+                            .map(|(_, id)| *id)
+                    }
+                })
+            });
+        if let Some(track_id) = matched_id
+            && resolve_pending_track(conn, profile_id, p.id, track_id)?
+        {
+            resolved += 1;
+        }
+    }
+    Ok(resolved)
+}
+
 #[cfg(test)]
 mod browse_folder_tests {
     use super::*;
@@ -4871,5 +5196,83 @@ mod browse_folder_tests {
         assert_eq!(rock_page.folders[0].name, "Live");
         assert_eq!(rock_page.tracks.len(), 1);
         assert_eq!(rock_page.tracks[0].title, "Alpha");
+    }
+
+    #[test]
+    fn pending_tracks_resolve_into_playlists_and_favorites() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        init(&conn).unwrap();
+        let pl = create_playlist(
+            &mut conn,
+            crate::library::profiles::ProfileId(1),
+            "Imported",
+            &[],
+            100,
+        )
+        .unwrap();
+
+        let pending = vec![
+            PendingTrackInput {
+                title: "Starboy".into(),
+                artist: "The Weeknd".into(),
+                album: "Starboy".into(),
+                duration_ms: Some(230_000),
+            },
+            PendingTrackInput {
+                title: "Starboy".into(),
+                artist: "The Weeknd".into(),
+                album: "Starboy".into(),
+                duration_ms: Some(230_000),
+            },
+            PendingTrackInput {
+                title: "Not Downloaded Yet".into(),
+                artist: "Unknown".into(),
+                album: String::new(),
+                duration_ms: None,
+            },
+        ];
+
+        // Deduplicates within same target.
+        assert_eq!(
+            add_pending_tracks(&conn, 1, Some(pl.id), &pending).unwrap(),
+            2
+        );
+        assert_eq!(
+            add_pending_tracks(&conn, 1, None, &pending[..1]).unwrap(),
+            1
+        );
+        assert_eq!(list_pending_tracks(&conn, 1, Some(pl.id)).unwrap().len(), 2);
+        assert_eq!(list_pending_tracks(&conn, 1, None).unwrap().len(), 1);
+
+        // Insert a matching local track and auto-resolve.
+        let folder_id = add_folder(&conn, "/music").unwrap();
+        conn.execute(
+            "INSERT INTO tracks (folder_id, path, mtime, size, title, artist, duration_ms, added_at)
+             VALUES (?1, '/music/starboy.flac', 0, 1000, 'Starboy', 'The Weeknd', 230000, 100)",
+            rusqlite::params![folder_id],
+        )
+        .unwrap();
+
+        let resolved = auto_resolve_pending_tracks(&conn, 1).unwrap();
+        assert_eq!(resolved, 2);
+        assert_eq!(list_pending_tracks(&conn, 1, Some(pl.id)).unwrap().len(), 1);
+        assert_eq!(list_pending_tracks(&conn, 1, None).unwrap().len(), 0);
+
+        let pl_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ?1",
+                rusqlite::params![pl.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let fav_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM favorites WHERE profile_id = 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(pl_count, 1);
+        assert_eq!(fav_count, 1);
     }
 }

@@ -12,7 +12,7 @@ part 'neomodern.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `auto_backup_to_ui`, `build_net_settings`, `build_profiles_state`, `build_tracks`, `cache_album_proposals`, `cache_track_proposals`, `cached_cover_color_only`, `cadence_to_string`, `compute_and_cache_cover_color`, `core`, `current_online_status`, `find_track_id_for_path`, `generate_provider_id`, `genre_row_to_ui`, `load_ui_prefs`, `lyrics_for_track_inner`, `map_apply_outcome`, `map_field_diff`, `map_lyrics_result`, `map_share_status`, `map_source_configs`, `map_track_candidates`, `normalize_language`, `online_queue_entry`, `parse_cadence`, `parse_pinned_kind`, `playlist_cover_mode_and_value`, `prefer_turkish_bio`, `qr_parts`, `refresh_player_meta`, `resolve_stream_save_folder`, `rgb_to_argb`, `sanitize_width`, `save_ui_prefs`, `share_block_label`, `source_label`, `spawn_post_download_pipeline`, `stats_to_ui`, `track_candidate_id`, `validate_and_normalize_ui_prefs`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CoreEventSink`, `CoreJamOnlineBridge`, `CoreState`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `cached_path_for_url`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `emit`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `resolve_and_cache`, `search_online`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `cached_path_for_url`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `emit`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `resolve_and_cache`, `search_online`
 
 Future<UiPlayerSnapshot> initCore({
   required String dataDir,
@@ -360,6 +360,37 @@ Future<UiPlaylistInfo> playlistsCommitImport({
   name: name,
   trackIds: trackIds,
 );
+
+Future<UiPlaylistInfo> playlistsCommitImportWithPending({
+  required String name,
+  required Int64List trackIds,
+  required List<UiPendingTrackInput> pending,
+}) => RustLib.instance.api.crateApiNeomodernPlaylistsCommitImportWithPending(
+  name: name,
+  trackIds: trackIds,
+  pending: pending,
+);
+
+Future<UiFavoritesImportResult> favoritesCommitImportWithPending({
+  required Int64List trackIds,
+  required List<UiPendingTrackInput> pending,
+}) => RustLib.instance.api.crateApiNeomodernFavoritesCommitImportWithPending(
+  trackIds: trackIds,
+  pending: pending,
+);
+
+Future<List<UiPendingTrack>> pendingTracksList({PlatformInt64? playlistId}) =>
+    RustLib.instance.api.crateApiNeomodernPendingTracksList(
+      playlistId: playlistId,
+    );
+
+Future<bool> pendingTrackRemove({required PlatformInt64 pendingId}) => RustLib
+    .instance
+    .api
+    .crateApiNeomodernPendingTrackRemove(pendingId: pendingId);
+
+Future<int> pendingTracksAutoResolve() =>
+    RustLib.instance.api.crateApiNeomodernPendingTracksAutoResolve();
 
 Future<int> libraryAnalyzeQuality({required int batchLimit}) => RustLib
     .instance
@@ -2000,6 +2031,27 @@ class UiExternalTrack {
           coverUrl == other.coverUrl;
 }
 
+class UiFavoritesImportResult {
+  final int matchedAdded;
+  final int pendingAdded;
+
+  const UiFavoritesImportResult({
+    required this.matchedAdded,
+    required this.pendingAdded,
+  });
+
+  @override
+  int get hashCode => matchedAdded.hashCode ^ pendingAdded.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiFavoritesImportResult &&
+          runtimeType == other.runtimeType &&
+          matchedAdded == other.matchedAdded &&
+          pendingAdded == other.pendingAdded;
+}
+
 class UiFolderBrowseEntry {
   final String path;
   final String name;
@@ -3180,6 +3232,77 @@ class UiPeerStatus {
           rounds == other.rounds;
 }
 
+class UiPendingTrack {
+  final PlatformInt64 id;
+  final PlatformInt64? playlistId;
+  final PlatformInt64 position;
+  final String title;
+  final String artist;
+  final String album;
+  final PlatformInt64? durationMs;
+
+  const UiPendingTrack({
+    required this.id,
+    this.playlistId,
+    required this.position,
+    required this.title,
+    required this.artist,
+    required this.album,
+    this.durationMs,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      playlistId.hashCode ^
+      position.hashCode ^
+      title.hashCode ^
+      artist.hashCode ^
+      album.hashCode ^
+      durationMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPendingTrack &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          playlistId == other.playlistId &&
+          position == other.position &&
+          title == other.title &&
+          artist == other.artist &&
+          album == other.album &&
+          durationMs == other.durationMs;
+}
+
+class UiPendingTrackInput {
+  final String title;
+  final String artist;
+  final String album;
+  final PlatformInt64? durationMs;
+
+  const UiPendingTrackInput({
+    required this.title,
+    required this.artist,
+    required this.album,
+    this.durationMs,
+  });
+
+  @override
+  int get hashCode =>
+      title.hashCode ^ artist.hashCode ^ album.hashCode ^ durationMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPendingTrackInput &&
+          runtimeType == other.runtimeType &&
+          title == other.title &&
+          artist == other.artist &&
+          album == other.album &&
+          durationMs == other.durationMs;
+}
+
 class UiPinnedItem {
   final String kind;
   final PlatformInt64 targetId;
@@ -3335,6 +3458,7 @@ class UiPlaylistImportPreview {
   final Int64List matchedTrackIds;
   final List<UiImportMatchRow> matchedPreview;
   final List<String> unmatchedSamples;
+  final List<UiPendingTrackInput> unmatchedEntries;
 
   const UiPlaylistImportPreview({
     required this.suggestedName,
@@ -3345,6 +3469,7 @@ class UiPlaylistImportPreview {
     required this.matchedTrackIds,
     required this.matchedPreview,
     required this.unmatchedSamples,
+    required this.unmatchedEntries,
   });
 
   @override
@@ -3356,7 +3481,8 @@ class UiPlaylistImportPreview {
       unmatchedCount.hashCode ^
       matchedTrackIds.hashCode ^
       matchedPreview.hashCode ^
-      unmatchedSamples.hashCode;
+      unmatchedSamples.hashCode ^
+      unmatchedEntries.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3370,7 +3496,8 @@ class UiPlaylistImportPreview {
           unmatchedCount == other.unmatchedCount &&
           matchedTrackIds == other.matchedTrackIds &&
           matchedPreview == other.matchedPreview &&
-          unmatchedSamples == other.unmatchedSamples;
+          unmatchedSamples == other.unmatchedSamples &&
+          unmatchedEntries == other.unmatchedEntries;
 }
 
 class UiPlaylistInfo {

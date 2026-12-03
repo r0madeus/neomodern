@@ -49,6 +49,7 @@ pub struct PlaylistImportPreview {
     pub matched_track_ids: Vec<i64>,
     pub matched_preview: Vec<ImportMatchRow>,
     pub unmatched_samples: Vec<String>,
+    pub unmatched_entries: Vec<super::db::PendingTrackInput>,
 }
 
 #[derive(Debug, Clone)]
@@ -145,6 +146,7 @@ pub fn preview_import(
     let mut seen_ids = HashSet::new();
     let mut matched_preview = Vec::new();
     let mut unmatched_samples = Vec::new();
+    let mut unmatched_entries = Vec::new();
     let mut matched_count: u32 = 0;
     let mut unmatched_count: u32 = 0;
 
@@ -224,6 +226,19 @@ pub fn preview_import(
             if unmatched_samples.len() < 50 {
                 unmatched_samples.push(entry.label.clone());
             }
+            let title = if entry.title.trim().is_empty() {
+                entry.label.trim().to_owned()
+            } else {
+                entry.title.trim().to_owned()
+            };
+            if !title.is_empty() {
+                unmatched_entries.push(super::db::PendingTrackInput {
+                    title,
+                    artist: entry.artist.trim().to_owned(),
+                    album: String::new(),
+                    duration_ms: entry.duration_ms.map(|d| d as i64),
+                });
+            }
         }
     }
 
@@ -236,6 +251,7 @@ pub fn preview_import(
         matched_track_ids,
         matched_preview,
         unmatched_samples,
+        unmatched_entries,
     }
 }
 

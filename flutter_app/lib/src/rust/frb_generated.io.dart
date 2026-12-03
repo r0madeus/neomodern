@@ -232,6 +232,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiPeerStatus> dco_decode_list_ui_peer_status(dynamic raw);
 
   @protected
+  List<UiPendingTrack> dco_decode_list_ui_pending_track(dynamic raw);
+
+  @protected
+  List<UiPendingTrackInput> dco_decode_list_ui_pending_track_input(dynamic raw);
+
+  @protected
   List<UiPinnedItem> dco_decode_list_ui_pinned_item(dynamic raw);
 
   @protected
@@ -428,6 +434,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiExternalTrack dco_decode_ui_external_track(dynamic raw);
 
   @protected
+  UiFavoritesImportResult dco_decode_ui_favorites_import_result(dynamic raw);
+
+  @protected
   UiFolderBrowseEntry dco_decode_ui_folder_browse_entry(dynamic raw);
 
   @protected
@@ -531,6 +540,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiPeerStatus dco_decode_ui_peer_status(dynamic raw);
+
+  @protected
+  UiPendingTrack dco_decode_ui_pending_track(dynamic raw);
+
+  @protected
+  UiPendingTrackInput dco_decode_ui_pending_track_input(dynamic raw);
 
   @protected
   UiPinnedItem dco_decode_ui_pinned_item(dynamic raw);
@@ -928,6 +943,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<UiPendingTrack> sse_decode_list_ui_pending_track(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiPendingTrackInput> sse_decode_list_ui_pending_track_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<UiPinnedItem> sse_decode_list_ui_pinned_item(
     SseDeserializer deserializer,
   );
@@ -1182,6 +1207,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiExternalTrack sse_decode_ui_external_track(SseDeserializer deserializer);
 
   @protected
+  UiFavoritesImportResult sse_decode_ui_favorites_import_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UiFolderBrowseEntry sse_decode_ui_folder_browse_entry(
     SseDeserializer deserializer,
   );
@@ -1313,6 +1343,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiPeerStatus sse_decode_ui_peer_status(SseDeserializer deserializer);
+
+  @protected
+  UiPendingTrack sse_decode_ui_pending_track(SseDeserializer deserializer);
+
+  @protected
+  UiPendingTrackInput sse_decode_ui_pending_track_input(
+    SseDeserializer deserializer,
+  );
 
   @protected
   UiPinnedItem sse_decode_ui_pinned_item(SseDeserializer deserializer);
@@ -1806,6 +1844,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_ui_pending_track(
+    List<UiPendingTrack> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_pending_track_input(
+    List<UiPendingTrackInput> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_ui_pinned_item(
     List<UiPinnedItem> self,
     SseSerializer serializer,
@@ -2124,6 +2174,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_ui_favorites_import_result(
+    UiFavoritesImportResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ui_folder_browse_entry(
     UiFolderBrowseEntry self,
     SseSerializer serializer,
@@ -2290,6 +2346,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ui_peer_status(UiPeerStatus self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_pending_track(
+    UiPendingTrack self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_pending_track_input(
+    UiPendingTrackInput self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_ui_pinned_item(UiPinnedItem self, SseSerializer serializer);

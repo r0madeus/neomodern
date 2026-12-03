@@ -1348,6 +1348,13 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> refreshPlaylists() async {
     await _refreshPlaylists();
+    _libraryRevision++;
+    notifyListeners();
+  }
+
+  Future<void> refreshFavorites() async {
+    await _refreshFavorites();
+    _libraryRevision++;
     notifyListeners();
   }
 

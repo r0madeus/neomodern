@@ -1280,6 +1280,18 @@ class AppStrings {
         'Sesten tanındı (%{pct}) — kontrol edip Kaydet\'e bas.',
     'No audio fingerprint match found on AcoustID.':
         'AcoustID üzerinde ses parmak izi eşleşmesi bulunamadı.',
+    'New playlist': 'Yeni çalma listesi',
+    'Keep missing tracks to stream & download on tap':
+        'Yüklü olmayan parçaları tıkla-çal / indir olarak sakla',
+    'Imported {matched} local + {pending} cloud tracks to Favorites':
+        'Beğenilenler\'e {matched} yerel + {pending} bulut parça aktarıldı',
+    'Not downloaded yet ({n})': 'Henüz indirilmemiş ({n})',
+    'Download missing ({n})': 'Eksikleri indir ({n})',
+    'No online match found for "{title}"': '"{title}" için çevrimiçi eşleşme bulunamadı',
+    'Playing & downloading "{title}"...': '"{title}" çalınıyor ve indiriliyor...',
+    'Queued download for "{title}"': '"{title}" indirme sırasına eklendi',
+    'Queued {n} missing tracks for download':
+        '{n} eksik parça indirme sırasına eklendi',
   };
 }
 

@@ -24,6 +24,7 @@ import 'package:neomodern/ui/widgets/custom_cover_picker.dart';
 import 'package:neomodern/ui/widgets/format_badge.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/online_queue_menu.dart';
+import 'package:neomodern/ui/widgets/pending_tracks_section.dart';
 import 'package:neomodern/ui/widgets/swipe_track_action.dart';
 
 double mobileBottomClearance(BuildContext context, PlayerController ctrl) {
@@ -1766,6 +1767,12 @@ class _MobilePlaylistPageState extends State<MobilePlaylistPage> {
                     ),
                   ),
                 SliverToBoxAdapter(
+                  child: PendingTracksSection(
+                    controller: ctrl,
+                    playlistId: pl.id,
+                  ),
+                ),
+                SliverToBoxAdapter(
                   child: SizedBox(height: mobileBottomClearance(context, ctrl)),
                 ),
               ],
@@ -2155,6 +2162,9 @@ class _MobileFavoritesPageState extends State<MobileFavoritesPage> {
                       onOpenAlbum: widget.onOpenAlbum,
                     ),
                   ),
+                SliverToBoxAdapter(
+                  child: PendingTracksSection(controller: ctrl),
+                ),
                 SliverToBoxAdapter(
                   child: SizedBox(height: mobileBottomClearance(context, ctrl)),
                 ),

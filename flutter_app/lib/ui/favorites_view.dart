@@ -11,6 +11,7 @@ import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/selection_bar.dart';
 import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/widgets/collection_header.dart';
+import 'package:neomodern/ui/widgets/pending_tracks_section.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 import 'package:neomodern/ui/widgets/track_row.dart';
 
@@ -188,34 +189,47 @@ class _FavoritesViewState extends State<FavoritesView> {
             ),
             Expanded(
               child: tracks.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            AppIcons.star,
-                            size: 44,
-                            color: AppTheme.zinc500,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            t('No favorite songs yet.'),
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500,
-                              color: AppTheme.zinc100,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            t('Click the star icon on any track to add it here.'),
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppTheme.zinc400,
-                            ),
-                          ),
-                        ],
+                  ? ListView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 12,
                       ),
+                      children: [
+                        PendingTracksSection(
+                          controller: controller,
+                          padding: const EdgeInsets.only(bottom: 16),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 32),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                AppIcons.star,
+                                size: 44,
+                                color: AppTheme.zinc500,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                t('No favorite songs yet.'),
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppTheme.zinc100,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                t('Click the star icon on any track to add it here.'),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppTheme.zinc400,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     )
                   : SmoothScrollWrapper(
                       builder: (context, scrollController) => ListView.builder(
@@ -223,24 +237,33 @@ class _FavoritesViewState extends State<FavoritesView> {
                         padding: EdgeInsets.only(
                           bottom: selectedTracks.isNotEmpty ? 76 : 12,
                         ),
-                        itemCount: tracks.length,
-                        itemExtent: 56,
+                        itemCount: tracks.length + 1,
                         itemBuilder: (context, index) {
+                          if (index == tracks.length) {
+                            return PendingTracksSection(
+                              controller: controller,
+                              padding:
+                                  const EdgeInsets.fromLTRB(24, 16, 24, 12),
+                            );
+                          }
                           final track = tracks[index];
                           final isActive = activePath == track.path;
                           final isSelected = _selectedIndices.contains(index);
                           void playHere() => controller.playFavorites(index);
 
-                          return DesktopTrackRow(
-                            indexLabel: '${index + 1}',
-                            track: track,
-                            controller: controller,
-                            isActive: isActive,
-                            isSelected: isSelected,
-                            onTap: () => _handleRowTap(index),
-                            onPlay: playHere,
-                            onOpenArtist: widget.onOpenArtist,
-                            onOpenAlbum: widget.onOpenAlbum,
+                          return SizedBox(
+                            height: 56,
+                            child: DesktopTrackRow(
+                              indexLabel: '${index + 1}',
+                              track: track,
+                              controller: controller,
+                              isActive: isActive,
+                              isSelected: isSelected,
+                              onTap: () => _handleRowTap(index),
+                              onPlay: playHere,
+                              onOpenArtist: widget.onOpenArtist,
+                              onOpenAlbum: widget.onOpenAlbum,
+                            ),
                           );
                         },
                       ),

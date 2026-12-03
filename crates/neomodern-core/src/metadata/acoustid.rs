@@ -338,7 +338,7 @@ impl AcoustIdClient {
     }
 
     pub fn with_config(cfg: AcoustIdConfig, net: Arc<NetPolicy>) -> Result<Self, MetadataError> {
-        let http = Client::builder()
+        let http = crate::net::client_builder()
             .user_agent(USER_AGENT)
             .timeout(Duration::from_secs(15))
             .build()?;

@@ -714,7 +714,7 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
           _loading = false;
         });
         if (d != null &&
-            d.fetchedAt == null &&
+            (d.fetchedAt == null || d.onlineAlbums.isEmpty) &&
             _autoEnrichedArtist != d.name) {
           _autoEnrichedArtist = d.name;
           unawaited(_enrichArtist());

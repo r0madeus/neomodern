@@ -495,6 +495,11 @@ pub struct UiArtistDetail {
 impl From<ArtistProfile> for UiArtistDetail {
     fn from(a: ArtistProfile) -> Self {
         let cover = a.image.clone().or_else(|| a.fallback_cover.clone());
+        let online_albums =
+            neomodern_core::online::parse_cached_online_albums(a.online_albums_json.as_deref())
+                .into_iter()
+                .map(Into::into)
+                .collect();
         Self {
             name: a.name,
             track_count: a.track_count,
@@ -511,7 +516,7 @@ impl From<ArtistProfile> for UiArtistDetail {
             popular_tracks: a.popular_tracks.into_iter().map(Into::into).collect(),
             albums: a.albums.into_iter().map(Into::into).collect(),
             tracks: a.tracks.into_iter().map(Into::into).collect(),
-            online_albums: Vec::new(),
+            online_albums,
         }
     }
 }

@@ -689,7 +689,7 @@ fn artist_info_returns_the_cache_only_when_off_and_keeps_it_untouched() {
 
     // The low-level fetch also returns nothing without asking anyone.
     policy.set_feature(Feature::ArtistInfo, false);
-    let fetched = net_block_on(svc.enrich_artist("Nadia Okafor", false, true, true));
+    let fetched = net_block_on(svc.enrich_artist("Nadia Okafor", false, true, true, true));
     assert_eq!(fetched, ArtistOnlineInfo::default());
 }
 

@@ -413,7 +413,7 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
   }
 
   void _maybeAutoEnrich() {
-    if (_detail.fetchedAt != null) return;
+    if (_detail.fetchedAt != null && _detail.onlineAlbums.isNotEmpty) return;
     if (_autoEnrichedArtist == _detail.name) return;
     _autoEnrichedArtist = _detail.name;
     unawaited(_enrichArtist());

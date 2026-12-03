@@ -16,22 +16,24 @@ A free, open-source, cross-platform music player combining **foobar2000-level au
 - **Every format FFmpeg decodes:** FLAC, ALAC, WAV, AIFF, Opus, Ogg Vorbis, MP3, AAC/M4A, WV, APE, and more.
 - **System integration:** Windows SMTC & Linux MPRIS media keys, close-to-tray, global keyboard shortcuts (`Ctrl+O` to open files directly), and Android Media3 5-button lockscreen/notification controls (Shuffle, Previous, Play/Pause, Next, Favorite).
 
-### Library & Messy Archive Friendly
+### Library, Smart Tagging & Messy Archive Friendly
 - **Folder Browser:** Browse your actual filesystem hierarchy alongside Songs, Albums, and Artists — ideal for folder-organized or untagged collections.
 - **Smart filename fallback:** Untagged audio files automatically parse `Artist - Title` (stripping leading track numbers) without ever overriding embedded tags.
-- **Tag Editor & MusicBrainz Matcher:** Edit metadata in-place with full undo history, or match tracks/albums against MusicBrainz with cover art lookup.
+- **Tag Editor, MusicBrainz Matcher & Audio Fingerprinting (AcoustID):** Edit metadata in-place with atomic copy-then-rename writes and full undo history, match tracks/albums against MusicBrainz + Cover Art Archive, or identify completely untagged files by sound using pure-Rust **Chromaprint + AcoustID** (Windows, Linux & Android).
+- **Spotify, YouTube Music & M3U Importer:** Import CSV (Exportify / Google Takeout) or M3U playlists directly into **Playlists or Favorites**. Tracks not yet on your device are preserved as cloud rows — tap any missing track to automatically search, stream, and download it into your permanent local library, or click **Download missing** to queue them all.
 - **Audio Quality & Duplicate Manager:** Scores lossless/hi-res vs lossy files, detects duplicates (keeping remasters separate from originals), and lets you hide or clean up lower-quality copies.
 - **Recoverable Trash:** Deleting a track moves it to NeoModern's cross-platform Trash with instant **Undo**, one-click **Restore**, and configurable **Auto-empty** (default 30 days). You can also **Hide from Library** without touching files on disk.
-- **Playlists, Daylist & Recap:** M3U/CSV playlist importer, automatic time-of-day Daylists, listening stats & Recap, and multi-profile support with optional PIN lock.
+- **Search, Daylist, Recap & Multi-Profile:** Spotify-style genre browse cards with persistent search history, automatic time-of-day Daylists, listening stats & Recap, full **English & Turkish** localization, and multi-profile support with profile photos, onboarding, and optional PIN lock.
 
 ### Private LAN Sync, Wi-Fi Transfer & Local Jam *(Optional, Off by Default)*
 - **Encrypted PC ↔ Phone Sync:** Pair over local Wi-Fi via QR code or 6-digit SPAKE2 code (Noise-encrypted, no cloud account, no internet). Syncs favorites, playlists, and listening history with a mass-delete guard — never deletes or modifies your audio files.
 - **LAN Remote Control:** Control desktop playback, queue, volume, shuffle, and repeat directly from your phone.
 - **Manual Wi-Fi Track Transfer (PC ↔ Phone):** Pull tracks from your paired computer or send tracks from your phone straight into your PC's library over encrypted Wi-Fi (manual copy only — never auto-deletes files).
-- **Local Jam / Party Queue:** Friends on the same Wi-Fi scan a temporary code to search the host's library and queue songs on the host computer.
+- **Local Jam / Listen Together (PC & Android Host):** Host a Jam over Wi-Fi or a phone hotspot so friends can listen in sync on their own headphones using a single device's data, search the host's library or online catalog, or upload tracks from their own phone to the host queue.
 
-### Optional External Sources & Offline Cache
+### Optional External Sources, Smart Downloads & Offline Cache
 - Plug in **Subsonic / Navidrome**, custom **HTTP JSON**, or desktop **CLI** providers in Settings → Sources (completely opt-in; pure local player by default).
+- **Auto-processed downloads:** Downloaded tracks automatically get cleaned titles, high-confidence (≥85%) MusicBrainz / AcoustID tag & cover completion, and pre-fetched LRCLIB synced lyrics.
 - Built-in **LRU offline stream cache** so streamed tracks remain playable offline.
 
 ### Fast Delta Updates

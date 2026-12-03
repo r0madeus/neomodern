@@ -14,6 +14,7 @@ import 'package:neomodern/ui/playlist_cover_dialog.dart';
 import 'package:neomodern/ui/selection_bar.dart';
 import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/widgets/collection_header.dart';
+import 'package:neomodern/ui/widgets/pending_tracks_section.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 import 'package:neomodern/ui/widgets/track_row.dart';
 
@@ -513,17 +514,37 @@ class _PlaylistsViewState extends State<PlaylistsView> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _tracks.isEmpty
-                      ? Center(
-                          child: Text(
-                            t('This playlist is empty. Right-click any song or use ... to add tracks.'),
-                            style: const TextStyle(color: AppTheme.zinc400),
+                      ? ListView(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
                           ),
+                          children: [
+                            PendingTracksSection(
+                              controller: ctrl,
+                              playlistId: pl.id,
+                              padding: const EdgeInsets.only(bottom: 16),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 24),
+                              child: Text(
+                                t('This playlist is empty. Right-click any song or use ... to add tracks.'),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: AppTheme.zinc400),
+                              ),
+                            ),
+                          ],
                         )
                       : SmoothScrollWrapper(
                           builder: (context, scrollController) =>
                               ReorderableListView.builder(
                             scrollController: scrollController,
                             buildDefaultDragHandles: false,
+                            footer: PendingTracksSection(
+                              controller: ctrl,
+                              playlistId: pl.id,
+                              padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
+                            ),
                             padding: EdgeInsets.fromLTRB(
                               16,
                               4,

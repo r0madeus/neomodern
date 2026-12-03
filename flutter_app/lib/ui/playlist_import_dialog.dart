@@ -70,6 +70,8 @@ class _PlaylistImportPreviewDialog extends StatefulWidget {
 class _PlaylistImportPreviewDialogState
     extends State<_PlaylistImportPreviewDialog> {
   late final TextEditingController _nameCtrl;
+  bool _importToFavorites = false;
+  bool _keepMissing = true;
   bool _showUnmatched = false;
   bool _importing = false;
   String? _error;
@@ -78,6 +80,12 @@ class _PlaylistImportPreviewDialogState
   void initState() {
     super.initState();
     _nameCtrl = TextEditingController(text: widget.preview.suggestedName);
+    final lowerName = widget.preview.suggestedName.toLowerCase();
+    if (lowerName.contains('liked') ||
+        lowerName.contains('favorite') ||
+        lowerName.contains('beğeni')) {
+      _importToFavorites = true;
+    }
     if (widget.preview.matchedCount == 0 && widget.preview.unmatchedCount > 0) {
       _showUnmatched = true;
     }
@@ -89,21 +97,54 @@ class _PlaylistImportPreviewDialogState
     super.dispose();
   }
 
+  int get _effectiveImportCount {
+    final matched = widget.preview.matchedTrackIds.length;
+    final pending = _keepMissing ? widget.preview.unmatchedEntries.length : 0;
+    return matched + pending;
+  }
+
   Future<void> _commit() async {
-    final name = _nameCtrl.text.trim();
-    if (name.isEmpty || widget.preview.matchedTrackIds.isEmpty) return;
+    final pending = _keepMissing
+        ? widget.preview.unmatchedEntries
+        : const <UiPendingTrackInput>[];
+    if (widget.preview.matchedTrackIds.isEmpty && pending.isEmpty) return;
+
     setState(() {
       _importing = true;
       _error = null;
     });
     try {
-      final created = await playlistsCommitImport(
-        name: name,
-        trackIds: widget.preview.matchedTrackIds,
-      );
-      await widget.controller.refreshPlaylists();
-      if (!mounted) return;
-      Navigator.of(context).pop(created);
+      if (_importToFavorites) {
+        final res = await favoritesCommitImportWithPending(
+          trackIds: widget.preview.matchedTrackIds,
+          pending: pending,
+        );
+        await widget.controller.refreshFavorites();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              t('Imported {matched} local + {pending} cloud tracks to Favorites', {
+                'matched': '${res.matchedAdded}',
+                'pending': '${res.pendingAdded}',
+              }),
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        Navigator.of(context).pop(null);
+      } else {
+        final name = _nameCtrl.text.trim();
+        if (name.isEmpty) return;
+        final created = await playlistsCommitImportWithPending(
+          name: name,
+          trackIds: widget.preview.matchedTrackIds,
+          pending: pending,
+        );
+        await widget.controller.refreshPlaylists();
+        if (!mounted) return;
+        Navigator.of(context).pop(created);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -116,9 +157,10 @@ class _PlaylistImportPreviewDialogState
   @override
   Widget build(BuildContext context) {
     final p = widget.preview;
+    final hasAnyToImport = _effectiveImportCount > 0;
     final canImport = !_importing &&
-        p.matchedTrackIds.isNotEmpty &&
-        _nameCtrl.text.trim().isNotEmpty;
+        hasAnyToImport &&
+        (_importToFavorites || _nameCtrl.text.trim().isNotEmpty);
 
     return AlertDialog(
       backgroundColor: AppTheme.zinc900,
@@ -163,14 +205,33 @@ class _PlaylistImportPreviewDialogState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              controller: _nameCtrl,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: t('Playlist name'),
-                isDense: true,
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ChoiceChip(
+                  label: Text(t('New playlist')),
+                  selected: !_importToFavorites,
+                  onSelected: (_) => setState(() => _importToFavorites = false),
+                ),
+                ChoiceChip(
+                  label: Text(t('Favorites')),
+                  selected: _importToFavorites,
+                  onSelected: (_) => setState(() => _importToFavorites = true),
+                ),
+              ],
             ),
+            if (!_importToFavorites) ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: _nameCtrl,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: t('Playlist name'),
+                  isDense: true,
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -208,7 +269,24 @@ class _PlaylistImportPreviewDialogState
                 ],
               ),
             ),
-            const SizedBox(height: 10),
+            if (p.unmatchedCount > 0) ...[
+              const SizedBox(height: 6),
+              CheckboxListTile(
+                value: _keepMissing,
+                onChanged: (v) => setState(() => _keepMissing = v ?? true),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(
+                  t('Keep missing tracks to stream & download on tap'),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppTheme.zinc200,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 6),
             Row(
               children: [
                 ChoiceChip(
@@ -226,7 +304,7 @@ class _PlaylistImportPreviewDialogState
             ),
             const SizedBox(height: 8),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 240),
+              constraints: const BoxConstraints(maxHeight: 200),
               child: Container(
                 decoration: BoxDecoration(
                   color: AppTheme.zinc950,
@@ -346,7 +424,7 @@ class _PlaylistImportPreviewDialogState
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : Text(
-                  t('Import {n} tracks', {'n': '${p.matchedTrackIds.length}'}),
+                  t('Import {n} tracks', {'n': '$_effectiveImportCount'}),
                 ),
         ),
       ],

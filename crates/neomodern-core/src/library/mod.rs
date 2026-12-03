@@ -34,6 +34,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 pub use db::{FolderBrowseEntry, FolderBrowsePage, SortDir, SortOrder, SortSpec, TrashedTrackRow};
+pub use db::{PendingTrackInput, PendingTrackRow};
 pub use playlist_import::{ImportMatchRow, PlaylistImportPreview};
 pub use profiles::{
     DEFAULT_FIRST_PROFILE_NAME, MAX_PROFILES, PROFILE_COLORS, Profile, ProfileId, ProfileSummary,
@@ -1851,6 +1852,89 @@ impl Library {
         drop(conn);
         self.bump();
         Ok(info)
+    }
+
+    pub fn commit_playlist_import_with_pending(
+        &self,
+        name: &str,
+        track_ids: &[i64],
+        pending: &[PendingTrackInput],
+    ) -> Result<PlaylistInfo> {
+        let profile = self.active_profile();
+        let mut conn = self.conn();
+        let info = db::create_playlist(&mut conn, profile, name, track_ids, unix_now())?;
+        if !pending.is_empty() {
+            db::add_pending_tracks(&conn, profile.0, Some(info.id), pending)?;
+        }
+        drop(conn);
+        self.bump();
+        Ok(info)
+    }
+
+    /// Imports matched local tracks into Favorites and stores unmatched entries
+    /// as pending Favorites so they can be streamed/downloaded on tap.
+    /// Returns `(matched_added, pending_added)`.
+    pub fn commit_favorites_import_with_pending(
+        &self,
+        track_ids: &[i64],
+        pending: &[PendingTrackInput],
+    ) -> Result<(usize, usize)> {
+        let profile = self.active_profile();
+        let conn = self.conn();
+        let now = unix_now();
+        let mut matched_added = 0usize;
+        if !track_ids.is_empty() {
+            let tx = conn.unchecked_transaction()?;
+            {
+                let mut st = tx.prepare(
+                    "INSERT OR IGNORE INTO favorites(profile_id, track_id, added_at)
+                     VALUES (?1, ?2, ?3)",
+                )?;
+                for &tid in track_ids {
+                    if st.execute(rusqlite::params![profile.0, tid, now])? > 0 {
+                        matched_added += 1;
+                    }
+                }
+            }
+            tx.commit()?;
+        }
+        let pending_added = if pending.is_empty() {
+            0
+        } else {
+            db::add_pending_tracks(&conn, profile.0, None, pending)?
+        };
+        drop(conn);
+        self.bump();
+        Ok((matched_added, pending_added))
+    }
+
+    pub fn list_pending_tracks(&self, playlist_id: Option<i64>) -> Result<Vec<PendingTrackRow>> {
+        db::list_pending_tracks(&self.conn(), self.active_profile().0, playlist_id)
+    }
+
+    pub fn remove_pending_track(&self, pending_id: i64) -> Result<bool> {
+        let removed = db::remove_pending_track(&self.conn(), self.active_profile().0, pending_id)?;
+        if removed {
+            self.bump();
+        }
+        Ok(removed)
+    }
+
+    pub fn resolve_pending_track(&self, pending_id: i64, track_id: i64) -> Result<bool> {
+        let resolved =
+            db::resolve_pending_track(&self.conn(), self.active_profile().0, pending_id, track_id)?;
+        if resolved {
+            self.bump();
+        }
+        Ok(resolved)
+    }
+
+    pub fn auto_resolve_pending_tracks(&self) -> Result<usize> {
+        let resolved = db::auto_resolve_pending_tracks(&self.conn(), self.active_profile().0)?;
+        if resolved > 0 {
+            self.bump();
+        }
+        Ok(resolved)
     }
 
     /// Lightweight track index used by LAN Listen Together guests to match the

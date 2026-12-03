@@ -3167,6 +3167,7 @@ pub struct UiPlaylistImportPreview {
     pub matched_track_ids: Vec<i64>,
     pub matched_preview: Vec<UiImportMatchRow>,
     pub unmatched_samples: Vec<String>,
+    pub unmatched_entries: Vec<UiPendingTrackInput>,
 }
 
 impl From<neomodern_core::library::PlaylistImportPreview> for UiPlaylistImportPreview {
@@ -3189,6 +3190,16 @@ impl From<neomodern_core::library::PlaylistImportPreview> for UiPlaylistImportPr
                 })
                 .collect(),
             unmatched_samples: p.unmatched_samples,
+            unmatched_entries: p
+                .unmatched_entries
+                .into_iter()
+                .map(|u| UiPendingTrackInput {
+                    title: u.title,
+                    artist: u.artist,
+                    album: u.album,
+                    duration_ms: u.duration_ms,
+                })
+                .collect(),
         }
     }
 }
@@ -3238,6 +3249,119 @@ pub fn playlists_commit_import(
         .library
         .commit_playlist_import(clean_name, &track_ids)
         .map(Into::into)
+        .map_err(|e| e.to_string())
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPendingTrack {
+    pub id: i64,
+    pub playlist_id: Option<i64>,
+    pub position: i64,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration_ms: Option<i64>,
+}
+
+impl From<neomodern_core::library::PendingTrackRow> for UiPendingTrack {
+    fn from(r: neomodern_core::library::PendingTrackRow) -> Self {
+        Self {
+            id: r.id,
+            playlist_id: r.playlist_id,
+            position: r.position,
+            title: r.title,
+            artist: r.artist,
+            album: r.album,
+            duration_ms: r.duration_ms,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPendingTrackInput {
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration_ms: Option<i64>,
+}
+
+impl From<UiPendingTrackInput> for neomodern_core::library::PendingTrackInput {
+    fn from(r: UiPendingTrackInput) -> Self {
+        Self {
+            title: r.title,
+            artist: r.artist,
+            album: r.album,
+            duration_ms: r.duration_ms,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct UiFavoritesImportResult {
+    pub matched_added: u32,
+    pub pending_added: u32,
+}
+
+pub fn playlists_commit_import_with_pending(
+    name: String,
+    track_ids: Vec<i64>,
+    pending: Vec<UiPendingTrackInput>,
+) -> Result<UiPlaylistInfo, String> {
+    let clean_name = name.trim();
+    if clean_name.is_empty() {
+        return Err("playlist name must not be empty".to_string());
+    }
+    if track_ids.is_empty() && pending.is_empty() {
+        return Err("no tracks to import".to_string());
+    }
+    let pending_core: Vec<neomodern_core::library::PendingTrackInput> =
+        pending.into_iter().map(Into::into).collect();
+    core()?
+        .library
+        .commit_playlist_import_with_pending(clean_name, &track_ids, &pending_core)
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+}
+
+pub fn favorites_commit_import_with_pending(
+    track_ids: Vec<i64>,
+    pending: Vec<UiPendingTrackInput>,
+) -> Result<UiFavoritesImportResult, String> {
+    if track_ids.is_empty() && pending.is_empty() {
+        return Err("no tracks to import".to_string());
+    }
+    let pending_core: Vec<neomodern_core::library::PendingTrackInput> =
+        pending.into_iter().map(Into::into).collect();
+    let (matched_added, pending_added) = core()?
+        .library
+        .commit_favorites_import_with_pending(&track_ids, &pending_core)
+        .map_err(|e| e.to_string())?;
+    Ok(UiFavoritesImportResult {
+        matched_added: matched_added as u32,
+        pending_added: pending_added as u32,
+    })
+}
+
+pub fn pending_tracks_list(playlist_id: Option<i64>) -> Result<Vec<UiPendingTrack>, String> {
+    core()?
+        .library
+        .list_pending_tracks(playlist_id)
+        .map(|rows| rows.into_iter().map(Into::into).collect())
+        .map_err(|e| e.to_string())
+}
+
+pub fn pending_track_remove(pending_id: i64) -> Result<bool, String> {
+    core()?
+        .library
+        .remove_pending_track(pending_id)
+        .map_err(|e| e.to_string())
+}
+
+pub fn pending_tracks_auto_resolve() -> Result<u32, String> {
+    core()?
+        .library
+        .auto_resolve_pending_tracks()
+        .map(|n| n as u32)
         .map_err(|e| e.to_string())
 }
 
@@ -5216,6 +5340,9 @@ fn spawn_post_download_pipeline(
                     }
                 }
 
+                if lib.auto_resolve_pending_tracks().unwrap_or(0) > 0 {
+                    any_updated = true;
+                }
                 if any_updated {
                     let _ = event_tx.send(UiEvent::DownloadsChanged);
                 }

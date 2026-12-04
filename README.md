@@ -54,7 +54,7 @@ Get the latest builds from [GitHub Releases](https://github.com/r0madeus/neomode
 
 | Platform | File |
 |---|---|
-| Windows | `NeoModern-x.y.z-windows-x64-setup.exe` (per-user installer) or portable `.zip` |
+| Windows | `NeoModern_x.y.z_x64-setup.exe` (per-user installer) or `NeoModern_x.y.z_windows-x64-portable.zip` |
 | Linux | `NeoModern-x.y.z-linux-x86_64.AppImage` |
 | Android | `NeoModern-x.y.z-android-arm64.apk` |
 

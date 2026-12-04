@@ -657,3 +657,45 @@ jobs:
             fi
             gh "${args[@]}"
           fi
+
+  # Opens a version-update PR at microsoft/winget-pkgs for stable releases.
+  # Needs the WINGET_TOKEN secret (classic PAT, `public_repo` scope) and a
+  # winget-pkgs fork under the repo owner. Skips with a notice (never fails
+  # the release) when the token is missing or the package is not yet in
+  # winget-pkgs (the first, "New package" PR is submitted by hand).
+  winget:
+    name: Submit to WinGet
+    needs: [prepare, publish]
+    if: needs.prepare.outputs.prerelease != 'true' && !contains(needs.prepare.outputs.tag, '-')
+    runs-on: windows-latest
+    steps:
+      - name: Check token and package
+        id: check
+        shell: bash
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ -z "${WINGET_TOKEN:-}" ]; then
+            echo "::notice::WINGET_TOKEN secret is not set; skipping WinGet submission."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if gh api repos/microsoft/winget-pkgs/contents/manifests/r/r0madeus/NeoModern >/dev/null 2>&1; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::r0madeus.NeoModern is not in winget-pkgs yet (new-package PR pending); skipping update."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open WinGet update PR
+        if: steps.check.outputs.run == 'true'
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
+        with:
+          identifier: r0madeus.NeoModern
+          version: ${{ needs.prepare.outputs.version }}
+          release-tag: ${{ needs.prepare.outputs.tag }}
+          installers-regex: '_x64-setup\.exe$'
+          max-versions-to-keep: 3
+          token: ${{ secrets.WINGET_TOKEN }}

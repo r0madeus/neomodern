@@ -1,11 +1,10 @@
 //! Synced and plain lyrics. Lookup order: `.lrc` sidecar, embedded lyrics
-//! tag, app cache, LRCLIB, NetEase (when enabled). Lyrics found online can
-//! be saved permanently next to the song or inside its tag.
+//! tag, app cache, LRCLIB. Lyrics found online can be saved permanently next
+//! to the song or inside its tag.
 
 pub mod cache;
 pub mod lrc;
 pub mod lrclib;
-pub mod netease;
 pub mod publish;
 pub mod save;
 
@@ -14,7 +13,6 @@ use crate::library::{Library, db, scan};
 use crate::net::{Feature, NetPolicy};
 use cache::{LyricsCache, cache_key, now_unix_secs};
 use lrclib::{DEFAULT_BASE_URL, LrclibClient, PublishBody};
-use netease::NeteaseClient;
 pub use save::SaveMode;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -52,7 +50,6 @@ pub enum LyricsSource {
     Lrclib,
     /// The lyrics tag inside the audio file.
     Embedded,
-    Netease,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -365,12 +362,10 @@ enum LocalOrQuery {
 }
 
 /// Per-call settings; the app builds them from the saved settings. The
-/// default (no saving, no NetEase) never writes next to the user's files.
+/// default (no saving) never writes next to the user's files.
 #[derive(Debug, Clone)]
 pub struct LyricsOptions {
     pub save: SaveMode,
-    /// Ask NetEase when LRCLIB has nothing.
-    pub netease: bool,
     /// The file the player has loaded: never rewritten while it is current.
     pub current: Option<String>,
     /// Queue metadata fallback `(title, artist)` for streams or unscanned files.
@@ -379,15 +374,14 @@ pub struct LyricsOptions {
 
 impl Default for LyricsOptions {
     fn default() -> Self {
-        Self::new(SaveMode::Off, false, None)
+        Self::new(SaveMode::Off, None)
     }
 }
 
 impl LyricsOptions {
-    pub fn new(save: SaveMode, netease: bool, current: Option<String>) -> Self {
+    pub fn new(save: SaveMode, current: Option<String>) -> Self {
         Self {
             save,
-            netease,
             current,
             queue_meta: None,
         }
@@ -451,7 +445,6 @@ pub enum ShareOutcome {
 pub struct LyricsService {
     cache: LyricsCache,
     client: LrclibClient,
-    netease: NeteaseClient,
     /// Embed writes waiting for their track to stop being the current one.
     pending_embeds: Arc<Mutex<HashMap<String, String>>>,
     share_cancel: Arc<AtomicBool>,
@@ -466,24 +459,13 @@ fn blocking_err(e: tokio::task::JoinError) -> LyricsError {
 
 impl LyricsService {
     pub fn new(cache_dir: &Path) -> Result<Self, LyricsError> {
-        Self::with_base_urls(cache_dir, DEFAULT_BASE_URL, netease::DEFAULT_BASE_URL)
+        Self::with_base_url(cache_dir, DEFAULT_BASE_URL)
     }
 
-    /// Tests: LRCLIB on `base_url`; NetEase stays at its default address and
-    /// is only used when [`LyricsOptions::netease`] is set.
     pub fn with_base_url(cache_dir: &Path, base_url: &str) -> Result<Self, LyricsError> {
-        Self::with_base_urls(cache_dir, base_url, netease::DEFAULT_BASE_URL)
-    }
-
-    pub fn with_base_urls(
-        cache_dir: &Path,
-        lrclib_url: &str,
-        netease_url: &str,
-    ) -> Result<Self, LyricsError> {
         Ok(Self {
             cache: LyricsCache::new(cache_dir),
-            client: LrclibClient::new(lrclib_url)?,
-            netease: NeteaseClient::new(netease_url)?,
+            client: LrclibClient::new(base_url)?,
             pending_embeds: Arc::new(Mutex::new(HashMap::new())),
             share_cancel: Arc::new(AtomicBool::new(false)),
             sharing: Arc::new(AtomicBool::new(false)),
@@ -496,7 +478,6 @@ impl LyricsService {
     /// feature off (or offline mode on) nothing is requested.
     pub fn with_net_policy(mut self, policy: Arc<NetPolicy>) -> Self {
         self.client = self.client.with_policy(Arc::clone(&policy));
-        self.netease = self.netease.with_policy(Arc::clone(&policy));
         self.net = policy;
         self
     }
@@ -507,7 +488,7 @@ impl LyricsService {
         self
     }
 
-    /// Lookup without saving and without NetEase (see [`LyricsOptions`]).
+    /// Lookup without saving (see [`LyricsOptions`]).
     pub async fn for_track(
         &self,
         lib: Arc<Library>,
@@ -604,23 +585,6 @@ impl LyricsService {
                 result = record.into_result();
                 if !matches!(result, LyricsResult::NotFound) {
                     break;
-                }
-            }
-        }
-        if matches!(result, LyricsResult::NotFound) && opts.netease {
-            for candidate in std::iter::once(&query).chain(alts.iter()) {
-                match self.netease.fetch(candidate).await {
-                    Ok(Some(found)) => {
-                        result = found;
-                        break;
-                    }
-                    Ok(None) => {}
-                    Err(e) => {
-                        // An unreachable unofficial service must not turn into a
-                        // cached "not found" or an error for the user.
-                        log::warn!("netease lookup failed: {e}");
-                        return Ok(LyricsResult::NotFound);
-                    }
                 }
             }
         }
@@ -851,16 +815,13 @@ impl LyricsService {
         if self.sharing.load(Ordering::SeqCst) {
             return Ok(blocked(ShareBlock::Busy));
         }
-        let (_, query, key) = match self
+        let (_, query, _key) = match self
             .prepare_share_async(lib, path, duration_hint_secs)
             .await?
         {
             Ok(ready) => ready,
             Err(reason) => return Ok(blocked(reason)),
         };
-        if self.came_from_other_service(&key).await? {
-            return Ok(blocked(ShareBlock::OtherSource));
-        }
         Ok(match self.client.fetch(&query).await {
             Ok(Some(_)) => blocked(ShareBlock::OnLrclib),
             Ok(None) => ShareStatus {
@@ -869,25 +830,6 @@ impl LyricsService {
             },
             Err(_) => blocked(ShareBlock::Offline),
         })
-    }
-
-    /// Cached NetEase lyrics are not the user's to publish; a sidecar saved
-    /// from them would otherwise look like own lyrics.
-    async fn came_from_other_service(&self, key: &str) -> Result<bool, LyricsError> {
-        let (cache, key) = (self.cache.clone(), key.to_string());
-        let hit = tokio::task::spawn_blocking(move || cache.get(&key, now_unix_secs()))
-            .await
-            .map_err(blocking_err)?;
-        Ok(matches!(
-            hit,
-            Some(LyricsResult::Synced {
-                source: LyricsSource::Netease,
-                ..
-            }) | Some(LyricsResult::Plain {
-                source: LyricsSource::Netease,
-                ..
-            })
-        ))
     }
 
     /// Publishes the track's own lyrics on LRCLIB. Can take minutes (the
@@ -926,11 +868,6 @@ impl LyricsService {
             .prepare_share_async(lib, path, hint)
             .await?
             .map_err(|reason| LyricsError::Share(format!("cannot share: {reason:?}")))?;
-        if self.came_from_other_service(&key).await? {
-            return Err(LyricsError::Share(
-                "These lyrics came from another service.".into(),
-            ));
-        }
         if self.client.fetch(&query).await?.is_some() {
             return Err(LyricsError::Share(
                 "LRCLIB already has lyrics for this track.".into(),
@@ -954,10 +891,10 @@ fn is_online_hit(result: &LyricsResult) -> bool {
     matches!(
         result,
         LyricsResult::Synced {
-            source: LyricsSource::Lrclib | LyricsSource::Netease,
+            source: LyricsSource::Lrclib,
             ..
         } | LyricsResult::Plain {
-            source: LyricsSource::Lrclib | LyricsSource::Netease,
+            source: LyricsSource::Lrclib,
             ..
         }
     )

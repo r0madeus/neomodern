@@ -1773,7 +1773,6 @@ fn source_label(source: LyricsSource) -> String {
         LyricsSource::LocalLrc => "Local .lrc".to_string(),
         LyricsSource::Embedded => "Embedded Tag".to_string(),
         LyricsSource::Lrclib => "LRCLIB".to_string(),
-        LyricsSource::Netease => "NetEase".to_string(),
     }
 }
 
@@ -3927,12 +3926,8 @@ async fn lyrics_for_track_inner(
     let state = core()?;
     let lib = Arc::clone(&state.library);
     let lyrics = Arc::clone(&state.lyrics);
-    let opts = LyricsOptions::new(
-        state.session.lyrics_save(),
-        state.session.lyrics_netease() && state.session.net_allowed(Feature::Lyrics),
-        state.player.current_path(),
-    )
-    .with_queue_meta(Some((title, artist)));
+    let opts = LyricsOptions::new(state.session.lyrics_save(), state.player.current_path())
+        .with_queue_meta(Some((title, artist)));
 
     let result = lyrics
         .for_track_with(lib, path, duration_secs, force, &opts)
@@ -5354,12 +5349,8 @@ fn spawn_post_download_pipeline(
 
                     // Step 2: Pre-fetch synced/plain lyrics so offline playback has lyrics ready.
                     if session.net_allowed(Feature::Lyrics) {
-                        let opts = LyricsOptions::new(
-                            session.lyrics_save(),
-                            session.lyrics_netease() && session.net_allowed(Feature::Lyrics),
-                            player.current_path(),
-                        )
-                        .with_queue_meta(Some((row.title.clone(), row.artist.clone())));
+                        let opts = LyricsOptions::new(session.lyrics_save(), player.current_path())
+                            .with_queue_meta(Some((row.title.clone(), row.artist.clone())));
                         let duration_secs = row
                             .duration_ms
                             .filter(|&d| d > 0)
@@ -6388,7 +6379,7 @@ fn build_net_settings(session: &SessionStore) -> UiNetSettings {
         allow_metadata: session.net_allowed(Feature::Metadata),
         allow_updates: session.net_allowed(Feature::Updates),
         lyrics_save,
-        lyrics_netease: session.lyrics_netease(),
+        lyrics_netease: false,
     }
 }
 
@@ -6431,10 +6422,8 @@ pub fn app_set_lyrics_save(mode: String) -> Result<UiNetSettings, String> {
     Ok(build_net_settings(&state.session))
 }
 
-pub fn app_set_lyrics_netease(enabled: bool) -> Result<UiNetSettings, String> {
+pub fn app_set_lyrics_netease(_enabled: bool) -> Result<UiNetSettings, String> {
     let state = core()?;
-    state.session.set_lyrics_netease(enabled);
-    state.session.save_now(&state.player.export_session());
     Ok(build_net_settings(&state.session))
 }
 

@@ -3266,8 +3266,6 @@ class PlayerController extends ChangeNotifier {
   Future<void> setLyricsSaveMode(String mode) =>
       _runNetSettingsCmd(() => appSetLyricsSave(mode: mode));
 
-  Future<void> setLyricsNetease(bool enabled) =>
-      _runNetSettingsCmd(() => appSetLyricsNetease(enabled: enabled));
 
   // Updates
   Future<void> _checkForUpdateQuietly() async {

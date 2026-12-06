@@ -565,7 +565,6 @@ class AppStrings {
     'Sidecar (.lrc)': 'Yan dosya (.lrc)',
     'Embed in audio file': 'Ses dosyasına göm',
     'Do not save': 'Kaydetme',
-    'NetEase lyrics fallback': 'NetEase şarkı sözü yedeği',
 
     // Lyrics coverage & sharing
     'Lyrics Coverage': 'Şarkı Sözü Kapsamı',
@@ -1140,7 +1139,6 @@ class AppStrings {
         'MusicBrainz albüm etiketleri, parça listeleri ve sanatçı bilgisi',
     'My Computer': 'Bilgisayarım',
     'Name': 'Ad',
-    'NetEase Lyrics Fallback': 'NetEase Yedek Şarkı Sözü',
     'Network access for lyrics is currently disabled.':
         'Şarkı sözleri için ağ erişimi şu anda kapalı.',
     'New Code': 'Yeni Kod',

@@ -2104,6 +2104,16 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
                             total: 0,
                             done: p.done,
                         });
+                        if p.done
+                            && let Some(state) = CORE.get()
+                        {
+                            spawn_missing_album_covers(
+                                Arc::clone(&state.library),
+                                Arc::clone(&state.metadata),
+                                state.session.clone(),
+                                state.event_tx.clone(),
+                            );
+                        }
                     }),
                     on_changed: Box::new(move |_version| {
                         if let Some(state) = CORE.get() {
@@ -5403,6 +5413,20 @@ fn spawn_post_download_pipeline(
                                     }
                                 }
                             }
+                            // If album cover is still missing (e.g. MusicBrainz below 85% or CAA 404),
+                            // try iTunes (1000×1000) -> Deezer (1000×1000) directly.
+                            if let Ok(Some(album)) = lib.track_album(row.id)
+                                && !album
+                                    .cover
+                                    .as_deref()
+                                    .is_some_and(|c| Path::new(c).is_file())
+                                && metadata
+                                    .fetch_missing_album_cover(&lib, &album)
+                                    .await
+                                    .is_some()
+                            {
+                                any_updated = true;
+                            }
                         }
                     }
 
@@ -5427,6 +5451,98 @@ fn spawn_post_download_pipeline(
                     let _ = event_tx.send(UiEvent::DownloadsChanged);
                 }
             });
+        });
+}
+
+static ALBUM_COVER_FETCH_RUNNING: AtomicBool = AtomicBool::new(false);
+static ALBUM_COVER_TRIED: OnceLock<std::sync::Mutex<std::collections::HashSet<i64>>> =
+    OnceLock::new();
+
+/// Silently fetches missing album covers (iTunes 1000×1000 → Deezer 1000×1000)
+/// for local library albums in the background after scans finish. Single-flight,
+/// remembers tried album IDs per session, and strictly obeys `Feature::Metadata`.
+fn spawn_missing_album_covers(
+    lib: Arc<Library>,
+    metadata: Arc<MetadataService>,
+    session: Arc<SessionStore>,
+    event_tx: broadcast::Sender<UiEvent>,
+) {
+    if !session.net_allowed(Feature::Metadata) {
+        return;
+    }
+    if ALBUM_COVER_FETCH_RUNNING
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return;
+    }
+    let _ = std::thread::Builder::new()
+        .name("missing-album-covers".into())
+        .spawn(move || {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                else {
+                    return;
+                };
+                rt.block_on(async move {
+                    let tried = ALBUM_COVER_TRIED
+                        .get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()));
+                    let mut missing = Vec::new();
+                    let mut offset = 0u64;
+                    while let Ok(page) = lib.albums_page(offset, 500) {
+                        if page.is_empty() {
+                            break;
+                        }
+                        let count = page.len() as u64;
+                        for a in page {
+                            let has_file =
+                                a.cover.as_deref().is_some_and(|c| Path::new(c).is_file());
+                            if has_file {
+                                continue;
+                            }
+                            let title = a.title.trim();
+                            if title.is_empty() || title.eq_ignore_ascii_case("unknown album") {
+                                continue;
+                            }
+                            let already_tried = tried
+                                .lock()
+                                .unwrap_or_else(|e| e.into_inner())
+                                .contains(&a.id);
+                            if !already_tried {
+                                missing.push(a);
+                            }
+                        }
+                        if count < 500 {
+                            break;
+                        }
+                        offset += count;
+                    }
+
+                    for album in missing {
+                        if !session.net_allowed(Feature::Metadata) {
+                            break;
+                        }
+                        tried
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .insert(album.id);
+                        if metadata
+                            .fetch_missing_album_cover(&lib, &album)
+                            .await
+                            .is_some()
+                        {
+                            let _ = event_tx.send(UiEvent::LibraryChanged);
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                    }
+                });
+            }));
+            if result.is_err() {
+                log::warn!("missing-album-covers worker panicked");
+            }
+            ALBUM_COVER_FETCH_RUNNING.store(false, Ordering::SeqCst);
         });
 }
 

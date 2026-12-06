@@ -26,6 +26,7 @@ class SearchView extends StatefulWidget {
     required this.controller,
     required this.onOpenAlbum,
     required this.onOpenArtist,
+    this.onOpenPlaylist,
     this.onOpenOnlineSettings,
     this.focusNonce = 0,
     this.onFetchGenres,
@@ -38,6 +39,7 @@ class SearchView extends StatefulWidget {
   final PlayerController controller;
   final ValueChanged<PlatformInt64> onOpenAlbum;
   final ValueChanged<String> onOpenArtist;
+  final ValueChanged<PlatformInt64>? onOpenPlaylist;
   final VoidCallback? onOpenOnlineSettings;
   final int focusNonce;
   final Future<List<UiGenreInfo>> Function()? onFetchGenres;
@@ -777,8 +779,20 @@ class _SearchViewState extends State<SearchView> {
   }
 
   Widget _buildResultsView(PlayerController ctrl, String trimmed) {
-    final hasAnyLocal =
-        _artists.isNotEmpty || _albums.isNotEmpty || _tracks.isNotEmpty;
+    final matchingPlaylists = filterLocalPlaylists(ctrl.playlists, trimmed);
+    final showArtists =
+        _filter == SearchFilter.all || _filter == SearchFilter.artists;
+    final showAlbums =
+        _filter == SearchFilter.all || _filter == SearchFilter.albums;
+    final showPlaylists =
+        _filter == SearchFilter.all || _filter == SearchFilter.playlists;
+    final showSongs =
+        _filter == SearchFilter.all || _filter == SearchFilter.songs;
+
+    final hasVisibleLocal = (showArtists && _artists.isNotEmpty) ||
+        (showAlbums && _albums.isNotEmpty) ||
+        (showPlaylists && matchingPlaylists.isNotEmpty) ||
+        (showSongs && _tracks.isNotEmpty);
     final doneLocal =
         _loadedQuery == _debouncedQuery && _debouncedQuery == trimmed;
     final activePath = ctrl.snapshot.current?.path;
@@ -798,12 +812,12 @@ class _SearchViewState extends State<SearchView> {
             ),
           ),
           const SizedBox(height: 12),
-          if (!hasAnyLocal && doneLocal)
+          if (!hasVisibleLocal && doneLocal)
             Text(
               t('No matches in your library.'),
               style: const TextStyle(fontSize: 13.5, color: AppTheme.zinc400),
             ),
-          if (_artists.isNotEmpty) ...[
+          if (showArtists && _artists.isNotEmpty) ...[
             Text(
               t('Artists'),
               style: const TextStyle(
@@ -831,7 +845,7 @@ class _SearchViewState extends State<SearchView> {
             ),
             const SizedBox(height: 22),
           ],
-          if (_albums.isNotEmpty) ...[
+          if (showAlbums && _albums.isNotEmpty) ...[
             Text(
               t('Albums'),
               style: const TextStyle(
@@ -876,7 +890,35 @@ class _SearchViewState extends State<SearchView> {
             ),
             const SizedBox(height: 22),
           ],
-          if (_tracks.isNotEmpty) ...[
+          if (showPlaylists && matchingPlaylists.isNotEmpty) ...[
+            Text(
+              t('Playlists'),
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.zinc300,
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 196,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: matchingPlaylists.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                itemBuilder: (context, index) {
+                  final pl = matchingPlaylists[index];
+                  return _SearchPlaylistCard(
+                    playlist: pl,
+                    onTap: () => widget.onOpenPlaylist?.call(pl.id),
+                    onPlay: () => ctrl.playPlaylist(pl.id, 0),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 22),
+          ],
+          if (showSongs && _tracks.isNotEmpty) ...[
             Text(
               t('Songs'),
               style: const TextStyle(
@@ -909,9 +951,10 @@ class _SearchViewState extends State<SearchView> {
                 ),
               ),
           ],
-          if (ctrl.hasEnabledSourceProviders ||
-              _externalTracks.isNotEmpty ||
-              _searchingExternal) ...[
+          if (showSongs &&
+              (ctrl.hasEnabledSourceProviders ||
+                  _externalTracks.isNotEmpty ||
+                  _searchingExternal)) ...[
             const SizedBox(height: 28),
             Text(
               t('External Sources').toUpperCase(),
@@ -1015,6 +1058,22 @@ class _SearchViewState extends State<SearchView> {
   }
 
   Widget _buildOnlineSection(PlayerController ctrl) {
+    final onlineAlbumsOnly =
+        _onlineAlbums.where((a) => !isOnlinePlaylist(a)).toList();
+    final onlinePlaylistsOnly = _onlineAlbums.where(isOnlinePlaylist).toList();
+    final showArtists =
+        _filter == SearchFilter.all || _filter == SearchFilter.artists;
+    final showAlbums =
+        _filter == SearchFilter.all || _filter == SearchFilter.albums;
+    final showPlaylists =
+        _filter == SearchFilter.all || _filter == SearchFilter.playlists;
+    final showSongs =
+        _filter == SearchFilter.all || _filter == SearchFilter.songs;
+    final hasAnyVisibleOnline = (showArtists && _onlineArtists.isNotEmpty) ||
+        (showAlbums && onlineAlbumsOnly.isNotEmpty) ||
+        (showPlaylists && onlinePlaylistsOnly.isNotEmpty) ||
+        (showSongs && _onlineTracks.isNotEmpty);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1066,25 +1125,19 @@ class _SearchViewState extends State<SearchView> {
                   ? () => unawaited(_runOnlineSearch(_onlineQuery))
                   : null,
             )
-        else if (_onlineArtists.isEmpty &&
-            _onlineAlbums.isEmpty &&
-            _onlineTracks.isEmpty)
+        else if (!hasAnyVisibleOnline)
           Text(
             t('No matching tracks found.'),
             style: const TextStyle(fontSize: 13.5, color: AppTheme.zinc400),
           )
         else ...[
-          if (_onlineArtists.isNotEmpty &&
-              (_filter == SearchFilter.all ||
-                  _filter == SearchFilter.artists))
+          if (showArtists && _onlineArtists.isNotEmpty)
             OnlineArtistsShelf(
               artists: _onlineArtists,
               horizontalPadding: 0,
               onOpenArtist: widget.onOpenArtist,
             ),
-          if (_onlineAlbums.isNotEmpty &&
-              (_filter == SearchFilter.all ||
-                  _filter == SearchFilter.albums)) ...[
+          if (showAlbums && onlineAlbumsOnly.isNotEmpty) ...[
             Text(
               t('Online Albums'),
               style: const TextStyle(
@@ -1098,10 +1151,10 @@ class _SearchViewState extends State<SearchView> {
               height: 212,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                itemCount: _onlineAlbums.length,
+                itemCount: onlineAlbumsOnly.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 12),
                 itemBuilder: (context, index) {
-                  final album = _onlineAlbums[index];
+                  final album = onlineAlbumsOnly[index];
                   return _OnlineAlbumCard(
                     album: album,
                     onTap: () => unawaited(
@@ -1117,9 +1170,40 @@ class _SearchViewState extends State<SearchView> {
             ),
             const SizedBox(height: 22),
           ],
-          if (_onlineTracks.isNotEmpty &&
-              (_filter == SearchFilter.all ||
-                  _filter == SearchFilter.songs)) ...[
+          if (showPlaylists && onlinePlaylistsOnly.isNotEmpty) ...[
+            Text(
+              t('Online Playlists'),
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.zinc300,
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 212,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: onlinePlaylistsOnly.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                itemBuilder: (context, index) {
+                  final pl = onlinePlaylistsOnly[index];
+                  return _OnlineAlbumCard(
+                    album: pl,
+                    onTap: () => unawaited(
+                      showOnlineAlbumModal(
+                        context,
+                        controller: ctrl,
+                        album: pl,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 22),
+          ],
+          if (showSongs && _onlineTracks.isNotEmpty) ...[
             Text(
               t('Online Songs'),
               style: const TextStyle(
@@ -1144,6 +1228,114 @@ class _SearchViewState extends State<SearchView> {
           ],
         ],
       ],
+    );
+  }
+}
+
+class _SearchPlaylistCard extends StatefulWidget {
+  const _SearchPlaylistCard({
+    required this.playlist,
+    required this.onTap,
+    required this.onPlay,
+  });
+
+  final UiPlaylistInfo playlist;
+  final VoidCallback onTap;
+  final VoidCallback onPlay;
+
+  @override
+  State<_SearchPlaylistCard> createState() => _SearchPlaylistCardState();
+}
+
+class _SearchPlaylistCardState extends State<_SearchPlaylistCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final pl = widget.playlist;
+    final subtitle = pl.trackCount == 1
+        ? t('{n} track', {'n': pl.trackCount})
+        : t('{n} tracks', {'n': pl.trackCount});
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Material(
+        color: _hovered
+            ? AppTheme.zinc800.withValues(alpha: 0.70)
+            : AppTheme.zinc900.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: widget.onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            width: 152,
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: CoverArt(
+                          path: pl.cover,
+                          borderRadius: 8,
+                          iconSize: 32,
+                          fallbackIcon: AppIcons.queue,
+                        ),
+                      ),
+                      if (_hovered)
+                        Positioned(
+                          right: 6,
+                          bottom: 6,
+                          child: Material(
+                            color: AppTheme.accent500,
+                            shape: const CircleBorder(),
+                            elevation: 3,
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: widget.onPlay,
+                              child: const Padding(
+                                padding: EdgeInsets.all(8),
+                                child: Icon(
+                                  AppIcons.play,
+                                  size: 16,
+                                  color: AppTheme.zinc950,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  pl.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.zinc100,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppTheme.zinc400,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -385,6 +385,7 @@ class _AppShellState extends State<AppShell> {
                 controller: ctrl,
                 onOpenAlbum: _openAlbum,
                 onOpenArtist: _openArtist,
+                onOpenPlaylist: _openPlaylist,
                 onOpenOnlineSettings: _openModulesSettings,
                 focusNonce: _searchFocusNonce,
               )

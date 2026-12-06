@@ -505,6 +505,7 @@ class AppStrings {
     // Online search, tools & downloads
     'Online Search': 'Çevrimiçi Ara',
     'Online Albums': 'Çevrimiçi Albümler',
+    'Online Playlists': 'Çevrimiçi Çalma Listeleri',
     'Online Songs': 'Çevrimiçi Şarkılar',
     'Online Search & Downloads': 'Çevrimiçi Arama ve İndirmeler',
     'Manage yt-dlp, ffmpeg, download folder, and active transfers':

@@ -1020,3 +1020,134 @@ fn resolve_stream_args_includes_ipv4_and_shared_stream_user_agent() {
         ]
     );
 }
+
+#[test]
+fn parses_deezer_albums_playlists_and_details() {
+    let albums_json = r#"{
+        "data": [
+            {
+                "id": 302127,
+                "title": "Discovery",
+                "link": "https://www.deezer.com/album/302127",
+                "cover_big": "https://cdn.deezer.com/discovery.jpg",
+                "nb_tracks": 14,
+                "artist": { "name": "Daft Punk" }
+            }
+        ]
+    }"#;
+    let albums = parse_deezer_albums(albums_json).unwrap();
+    assert_eq!(albums.len(), 1);
+    assert_eq!(albums[0].id, "deezer-album:302127");
+    assert_eq!(albums[0].title, "Discovery");
+    assert_eq!(albums[0].artist, "Daft Punk");
+    assert_eq!(albums[0].track_count, 14);
+
+    let playlists_json = r#"{
+        "data": [
+            {
+                "id": 908622995,
+                "title": "Turkish Rock Classics",
+                "link": "https://www.deezer.com/playlist/908622995",
+                "picture_big": "https://cdn.deezer.com/pl.jpg",
+                "nb_tracks": 40,
+                "user": { "name": "Deezer Rock Editor" }
+            },
+            {
+                "id": 111,
+                "title": "Empty Playlist",
+                "nb_tracks": 0
+            }
+        ]
+    }"#;
+    let playlists = parse_deezer_playlists(playlists_json).unwrap();
+    assert_eq!(playlists.len(), 1);
+    assert_eq!(playlists[0].id, "deezer-playlist:908622995");
+    assert_eq!(playlists[0].artist, "Deezer Rock Editor");
+    assert_eq!(playlists[0].track_count, 40);
+
+    let pl_detail_json = r#"{
+        "title": "Turkish Rock Classics",
+        "nb_tracks": 2,
+        "creator": { "name": "Deezer Rock Editor" },
+        "picture_big": "https://cdn.deezer.com/pl.jpg",
+        "tracks": {
+            "data": [
+                {
+                    "id": 1001,
+                    "title": "Cambaz",
+                    "duration": 230,
+                    "artist": { "name": "Mor ve Ötesi" },
+                    "album": { "title": "Dünya Yalan Söylüyor", "cover_big": "https://cdn.deezer.com/d.jpg" }
+                }
+            ]
+        }
+    }"#;
+    let detail = parse_deezer_playlist_detail(pl_detail_json, &playlists[0]).unwrap();
+    assert_eq!(detail.tracks.len(), 1);
+    assert_eq!(detail.tracks[0].title, "Cambaz");
+    assert_eq!(detail.tracks[0].artist, "Mor ve Ötesi");
+    assert_eq!(detail.tracks[0].album, "Dünya Yalan Söylüyor");
+    assert_eq!(detail.tracks[0].duration_seconds, Some(230.0));
+}
+
+#[test]
+fn extracts_deezer_url_targets() {
+    assert_eq!(
+        extract_deezer_url_target("https://www.deezer.com/tr/playlist/908622995?utm=1"),
+        Some(("playlist", "908622995".into()))
+    );
+    assert_eq!(
+        extract_deezer_url_target("https://www.deezer.com/album/302127"),
+        Some(("album", "302127".into()))
+    );
+    assert_eq!(
+        extract_deezer_url_target("https://open.spotify.com/playlist/123"),
+        None
+    );
+}
+
+#[test]
+fn ranks_and_deduplicates_online_albums_demoting_singles_and_noise() {
+    let mk = |id: &str, title: &str, artist: &str, tracks: u32, year: Option<i32>| OnlineAlbum {
+        id: id.into(),
+        title: title.into(),
+        artist: artist.into(),
+        year,
+        track_count: tracks,
+        cover: None,
+        cover_url: Some("https://img/c.jpg".into()),
+        source_url: None,
+    };
+
+    let itunes = vec![
+        mk("itunes:1", "Discovery - Single", "Daft Punk", 1, Some(2001)),
+        mk(
+            "itunes:2",
+            "Discovery (Karaoke Tribute)",
+            "Various Artists",
+            12,
+            Some(2015),
+        ),
+        mk(
+            "itunes:3",
+            "Discovery (Deluxe Edition)",
+            "Daft Punk",
+            14,
+            Some(2001),
+        ),
+    ];
+    let deezer = vec![mk(
+        "deezer-album:302127",
+        "Discovery",
+        "Daft Punk",
+        14,
+        None,
+    )];
+
+    let ranked = rank_and_clean_online_albums("Daft Punk Discovery", itunes, deezer);
+    // Exact studio album comes first and deduplicates with Deluxe Edition while keeping year.
+    assert_eq!(ranked[0].title, "Discovery");
+    assert_eq!(ranked[0].year, Some(2001));
+    assert_eq!(ranked.len(), 2);
+    assert_eq!(ranked[1].title, "Discovery (Karaoke Tribute)");
+}

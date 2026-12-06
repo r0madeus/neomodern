@@ -647,6 +647,16 @@ impl OnlineService {
         if q.is_empty() {
             return Ok(SearchResults::default());
         }
+        if is_http_url(q) {
+            if let Some(mut results) = resolve_deezer_url(&client, q).await? {
+                self.cache_search_covers(&mut results).await;
+                return Ok(results);
+            }
+            return Err(OnlineError::Message(
+                "Unsupported URL on Android; paste a Deezer album/playlist link or search by name."
+                    .into(),
+            ));
+        }
         let cache_key = q.to_lowercase();
         if let Some(hit) = self.cache_get_search(&cache_key) {
             return Ok(hit);
@@ -658,10 +668,24 @@ impl OnlineService {
                 .await
                 .unwrap_or_default()
         });
-        let client_albums = client.clone();
-        let q_albums = q.to_owned();
-        let albums_handle =
-            tokio::task::spawn(async move { fetch_itunes_albums(&client_albums, &q_albums).await });
+        let client_itunes = client.clone();
+        let q_itunes = q.to_owned();
+        let itunes_handle =
+            tokio::task::spawn(async move { fetch_itunes_albums(&client_itunes, &q_itunes).await });
+        let client_dz_alb = client.clone();
+        let q_dz_alb = q.to_owned();
+        let dz_albums_handle = tokio::task::spawn(async move {
+            fetch_deezer_albums(&client_dz_alb, &q_dz_alb)
+                .await
+                .unwrap_or_default()
+        });
+        let client_dz_pl = client.clone();
+        let q_dz_pl = q.to_owned();
+        let dz_playlists_handle = tokio::task::spawn(async move {
+            fetch_deezer_playlists(&client_dz_pl, &q_dz_pl)
+                .await
+                .unwrap_or_default()
+        });
         let client_tracks = client.clone();
         let covers_dir = self.covers_dir.clone();
         let q_tracks = q.to_owned();
@@ -671,11 +695,13 @@ impl OnlineService {
         let tracks_res = tracks_handle
             .await
             .map_err(|e| OnlineError::Message(e.to_string()))?;
-        let albums_res = albums_handle
+        let itunes_res = itunes_handle
             .await
             .map_err(|e| OnlineError::Message(e.to_string()))?;
         let artists = artists_handle.await.ok().unwrap_or_default();
-        let (albums, tracks) = match (albums_res, tracks_res) {
+        let dz_albums = dz_albums_handle.await.ok().unwrap_or_default();
+        let dz_playlists = dz_playlists_handle.await.ok().unwrap_or_default();
+        let (itunes_albums, tracks) = match (itunes_res, tracks_res) {
             (Ok(a), Ok(t)) => (a, t),
             (Ok(a), Err(e)) => {
                 log::warn!("innertube search failed, returning album results only: {e}");
@@ -685,9 +711,15 @@ impl OnlineService {
                 log::warn!("iTunes album search failed, returning track results only: {e}");
                 (Vec::new(), t)
             }
-            (Err(_), Err(e)) if artists.is_empty() => return Err(e),
+            (Err(_), Err(e))
+                if artists.is_empty() && dz_albums.is_empty() && dz_playlists.is_empty() =>
+            {
+                return Err(e);
+            }
             (Err(_), Err(_)) => (Vec::new(), Vec::new()),
         };
+        let mut albums = rank_and_clean_online_albums(q, itunes_albums, dz_albums);
+        albums.extend(rank_online_playlists(q, dz_playlists));
         let tracks = rank_and_clean_online_tracks(q, tracks);
         let mut results = SearchResults {
             artists,
@@ -707,6 +739,10 @@ impl OnlineService {
             return Ok(SearchResults::default());
         }
         if is_http_url(q) {
+            if let Some(mut results) = resolve_deezer_url(&client, q).await? {
+                self.cache_search_covers(&mut results).await;
+                return Ok(results);
+            }
             let url = q.to_owned();
             let bin = ytdlp_bin.to_owned();
             let mut results = tokio::task::spawn_blocking(move || {
@@ -733,9 +769,26 @@ impl OnlineService {
                 .unwrap_or_default()
         });
 
-        let q_albums = q.to_owned();
-        let albums_handle =
-            tokio::task::spawn(async move { fetch_itunes_albums(&client, &q_albums).await });
+        let client_itunes = client.clone();
+        let q_itunes = q.to_owned();
+        let itunes_handle =
+            tokio::task::spawn(async move { fetch_itunes_albums(&client_itunes, &q_itunes).await });
+
+        let client_dz_alb = client.clone();
+        let q_dz_alb = q.to_owned();
+        let dz_albums_handle = tokio::task::spawn(async move {
+            fetch_deezer_albums(&client_dz_alb, &q_dz_alb)
+                .await
+                .unwrap_or_default()
+        });
+
+        let client_dz_pl = client.clone();
+        let q_dz_pl = q.to_owned();
+        let dz_playlists_handle = tokio::task::spawn(async move {
+            fetch_deezer_playlists(&client_dz_pl, &q_dz_pl)
+                .await
+                .unwrap_or_default()
+        });
 
         let bin = ytdlp_bin.to_owned();
         let q_tracks = q.to_owned();
@@ -757,12 +810,14 @@ impl OnlineService {
         let tracks_res = tracks_handle
             .await
             .map_err(|e| OnlineError::Message(e.to_string()))?;
-        let albums_res = albums_handle
+        let itunes_res = itunes_handle
             .await
             .map_err(|e| OnlineError::Message(e.to_string()))?;
         let artists = artists_handle.await.ok().unwrap_or_default();
+        let dz_albums = dz_albums_handle.await.ok().unwrap_or_default();
+        let dz_playlists = dz_playlists_handle.await.ok().unwrap_or_default();
 
-        let (albums, tracks) = match (albums_res, tracks_res) {
+        let (itunes_albums, tracks) = match (itunes_res, tracks_res) {
             (Ok(a), Ok(t)) => (a, t.tracks),
             (Ok(a), Err(e)) => {
                 log::warn!("yt-dlp search failed, returning album results only: {e}");
@@ -772,10 +827,16 @@ impl OnlineService {
                 log::warn!("iTunes album search failed, returning track results only: {e}");
                 (Vec::new(), t.tracks)
             }
-            (Err(_), Err(e)) if artists.is_empty() => return Err(e),
+            (Err(_), Err(e))
+                if artists.is_empty() && dz_albums.is_empty() && dz_playlists.is_empty() =>
+            {
+                return Err(e);
+            }
             (Err(_), Err(_)) => (Vec::new(), Vec::new()),
         };
 
+        let mut albums = rank_and_clean_online_albums(q, itunes_albums, dz_albums);
+        albums.extend(rank_online_playlists(q, dz_playlists));
         let tracks = rank_and_clean_online_tracks(q, tracks);
         let mut results = SearchResults {
             artists,
@@ -795,6 +856,10 @@ impl OnlineService {
         let client = self.http(Feature::Online)?;
         let mut detail = if let Some(cid) = album.id.strip_prefix("itunes:") {
             fetch_itunes_album_detail(client, cid, album).await?
+        } else if let Some(did) = album.id.strip_prefix("deezer-album:") {
+            fetch_deezer_album_detail(client, did, album).await?
+        } else if let Some(pid) = album.id.strip_prefix("deezer-playlist:") {
+            fetch_deezer_playlist_detail(client, pid, album).await?
         } else {
             #[cfg(target_os = "android")]
             {
@@ -960,7 +1025,7 @@ impl OnlineService {
             return;
         };
         let mut handles = Vec::new();
-        for a in results.albums.iter().take(12) {
+        for a in results.albums.iter().take(26) {
             if a.cover.is_none()
                 && let Some(url) = a.cover_url.clone()
             {
@@ -2570,7 +2635,7 @@ async fn fetch_itunes_albums(
             ("term", query),
             ("entity", "album"),
             ("media", "music"),
-            ("limit", "12"),
+            ("limit", "20"),
         ])
         .send()
         .await?;
@@ -2582,6 +2647,717 @@ async fn fetch_itunes_albums(
     }
     let text = crate::net::read_text_limited(resp, MAX_SEARCH_JSON_BYTES).await?;
     parse_itunes_albums(&text)
+}
+
+#[derive(Deserialize)]
+struct DeezerNamedRef {
+    #[serde(default)]
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct DeezerAlbumSearchResp {
+    #[serde(default)]
+    data: Vec<DeezerAlbumSearchItem>,
+}
+
+#[derive(Deserialize)]
+struct DeezerAlbumSearchItem {
+    id: u64,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    link: Option<String>,
+    #[serde(default)]
+    cover_medium: Option<String>,
+    #[serde(default)]
+    cover_big: Option<String>,
+    #[serde(default)]
+    cover_xl: Option<String>,
+    #[serde(default)]
+    nb_tracks: u32,
+    #[serde(default)]
+    artist: Option<DeezerNamedRef>,
+}
+
+#[derive(Deserialize)]
+struct DeezerPlaylistSearchResp {
+    #[serde(default)]
+    data: Vec<DeezerPlaylistSearchItem>,
+}
+
+#[derive(Deserialize)]
+struct DeezerPlaylistSearchItem {
+    id: u64,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    link: Option<String>,
+    #[serde(default)]
+    picture_medium: Option<String>,
+    #[serde(default)]
+    picture_big: Option<String>,
+    #[serde(default)]
+    picture_xl: Option<String>,
+    #[serde(default)]
+    nb_tracks: u32,
+    #[serde(default)]
+    user: Option<DeezerNamedRef>,
+}
+
+#[derive(Deserialize)]
+struct DeezerTrackList {
+    #[serde(default)]
+    data: Vec<DeezerTrackItem>,
+}
+
+#[derive(Deserialize)]
+struct DeezerTrackAlbumRef {
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    cover_big: Option<String>,
+    #[serde(default)]
+    cover_medium: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct DeezerTrackItem {
+    id: u64,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    duration: Option<u32>,
+    #[serde(default)]
+    track_position: Option<u32>,
+    #[serde(default)]
+    disk_number: Option<u32>,
+    #[serde(default)]
+    artist: Option<DeezerNamedRef>,
+    #[serde(default)]
+    album: Option<DeezerTrackAlbumRef>,
+}
+
+#[derive(Deserialize)]
+struct DeezerAlbumDetailResp {
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    link: Option<String>,
+    #[serde(default)]
+    cover_medium: Option<String>,
+    #[serde(default)]
+    cover_big: Option<String>,
+    #[serde(default)]
+    cover_xl: Option<String>,
+    #[serde(default)]
+    nb_tracks: Option<u32>,
+    #[serde(default)]
+    release_date: Option<String>,
+    #[serde(default)]
+    artist: Option<DeezerNamedRef>,
+    #[serde(default)]
+    tracks: Option<DeezerTrackList>,
+}
+
+#[derive(Deserialize)]
+struct DeezerPlaylistDetailResp {
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    link: Option<String>,
+    #[serde(default)]
+    picture_medium: Option<String>,
+    #[serde(default)]
+    picture_big: Option<String>,
+    #[serde(default)]
+    picture_xl: Option<String>,
+    #[serde(default)]
+    nb_tracks: Option<u32>,
+    #[serde(default)]
+    creator: Option<DeezerNamedRef>,
+    #[serde(default)]
+    tracks: Option<DeezerTrackList>,
+}
+
+fn first_non_empty(options: &[Option<String>]) -> Option<String> {
+    options
+        .iter()
+        .filter_map(|o| o.as_deref())
+        .map(str::trim)
+        .find(|s| !s.is_empty())
+        .map(str::to_owned)
+}
+
+pub(crate) fn parse_deezer_albums(json: &str) -> Result<Vec<OnlineAlbum>, OnlineError> {
+    let parsed: DeezerAlbumSearchResp = serde_json::from_str(json)?;
+    let mut out = Vec::new();
+    for item in parsed.data {
+        let title = item.title.trim();
+        if title.is_empty() {
+            continue;
+        }
+        let artist = item
+            .artist
+            .map(|a| a.name.trim().to_owned())
+            .unwrap_or_default();
+        let cover_url = first_non_empty(&[item.cover_xl, item.cover_big, item.cover_medium]);
+        out.push(OnlineAlbum {
+            id: format!("deezer-album:{}", item.id),
+            title: title.to_owned(),
+            artist,
+            year: None,
+            track_count: item.nb_tracks,
+            cover: None,
+            cover_url,
+            source_url: item.link.filter(|s| !s.trim().is_empty()),
+        });
+    }
+    Ok(out)
+}
+
+pub(crate) fn parse_deezer_playlists(json: &str) -> Result<Vec<OnlineAlbum>, OnlineError> {
+    let parsed: DeezerPlaylistSearchResp = serde_json::from_str(json)?;
+    let mut out = Vec::new();
+    for item in parsed.data {
+        let title = item.title.trim();
+        if title.is_empty() || item.nb_tracks == 0 {
+            continue;
+        }
+        let creator = item
+            .user
+            .map(|u| u.name.trim().to_owned())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "Deezer".into());
+        let cover_url = first_non_empty(&[item.picture_xl, item.picture_big, item.picture_medium]);
+        out.push(OnlineAlbum {
+            id: format!("deezer-playlist:{}", item.id),
+            title: title.to_owned(),
+            artist: creator,
+            year: None,
+            track_count: item.nb_tracks,
+            cover: None,
+            cover_url,
+            source_url: item.link.filter(|s| !s.trim().is_empty()),
+        });
+    }
+    Ok(out)
+}
+
+pub(crate) fn parse_deezer_album_detail(
+    json: &str,
+    fallback: &OnlineAlbum,
+) -> Result<OnlineAlbumDetail, OnlineError> {
+    let raw: DeezerAlbumDetailResp = serde_json::from_str(json)?;
+    let mut album = fallback.clone();
+    if !raw.title.trim().is_empty() {
+        album.title = raw.title.trim().to_owned();
+    }
+    if let Some(ar) = raw
+        .artist
+        .map(|a| a.name.trim().to_owned())
+        .filter(|s| !s.is_empty())
+    {
+        album.artist = ar;
+    }
+    if album.year.is_none() {
+        album.year = parse_year(raw.release_date.as_deref());
+    }
+    if let Some(tc) = raw.nb_tracks {
+        album.track_count = tc;
+    }
+    if let Some(c) = first_non_empty(&[raw.cover_xl, raw.cover_big, raw.cover_medium]) {
+        album.cover_url = Some(c);
+    }
+    if album.source_url.is_none() {
+        album.source_url = raw.link.filter(|s| !s.trim().is_empty());
+    }
+
+    let mut tracks = Vec::new();
+    for (idx, item) in raw
+        .tracks
+        .map(|tl| tl.data)
+        .unwrap_or_default()
+        .into_iter()
+        .enumerate()
+    {
+        let title = item.title.trim();
+        if title.is_empty() {
+            continue;
+        }
+        let artist = item
+            .artist
+            .map(|a| a.name.trim().to_owned())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| album.artist.clone());
+        tracks.push(OnlineTrack {
+            id: format!("deezer:{}", item.id),
+            title: title.to_owned(),
+            artist,
+            album: album.title.clone(),
+            album_artist: album.artist.clone(),
+            track_no: item.track_position.or(Some((idx + 1) as u32)),
+            disc_no: item.disk_number,
+            year: album.year,
+            duration_seconds: item.duration.map(|d| d as f64),
+            source_url: None,
+            cover: album.cover.clone(),
+            cover_url: album.cover_url.clone(),
+        });
+    }
+    tracks.sort_by_key(|t| (t.disc_no.unwrap_or(1), t.track_no.unwrap_or(u32::MAX)));
+    if album.track_count == 0 {
+        album.track_count = tracks.len() as u32;
+    }
+    Ok(OnlineAlbumDetail { album, tracks })
+}
+
+pub(crate) fn parse_deezer_playlist_detail(
+    json: &str,
+    fallback: &OnlineAlbum,
+) -> Result<OnlineAlbumDetail, OnlineError> {
+    let raw: DeezerPlaylistDetailResp = serde_json::from_str(json)?;
+    let mut album = fallback.clone();
+    if !raw.title.trim().is_empty() {
+        album.title = raw.title.trim().to_owned();
+    }
+    if let Some(cr) = raw
+        .creator
+        .map(|c| c.name.trim().to_owned())
+        .filter(|s| !s.is_empty())
+    {
+        album.artist = cr;
+    }
+    if let Some(tc) = raw.nb_tracks {
+        album.track_count = tc;
+    }
+    if let Some(c) = first_non_empty(&[raw.picture_xl, raw.picture_big, raw.picture_medium]) {
+        album.cover_url = Some(c);
+    }
+    if album.source_url.is_none() {
+        album.source_url = raw.link.filter(|s| !s.trim().is_empty());
+    }
+
+    let mut tracks = Vec::new();
+    for (idx, item) in raw
+        .tracks
+        .map(|tl| tl.data)
+        .unwrap_or_default()
+        .into_iter()
+        .enumerate()
+    {
+        let title = item.title.trim();
+        if title.is_empty() {
+            continue;
+        }
+        let artist = item
+            .artist
+            .map(|a| a.name.trim().to_owned())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| album.artist.clone());
+        let (track_album, track_cover_url) = match item.album {
+            Some(a) => (
+                a.title.trim().to_owned(),
+                first_non_empty(&[a.cover_big, a.cover_medium]).or_else(|| album.cover_url.clone()),
+            ),
+            None => (String::new(), album.cover_url.clone()),
+        };
+        tracks.push(OnlineTrack {
+            id: format!("deezer:{}", item.id),
+            title: title.to_owned(),
+            artist: artist.clone(),
+            album: track_album,
+            album_artist: artist,
+            track_no: Some((idx + 1) as u32),
+            disc_no: None,
+            year: None,
+            duration_seconds: item.duration.map(|d| d as f64),
+            source_url: None,
+            cover: None,
+            cover_url: track_cover_url,
+        });
+    }
+    if album.track_count == 0 {
+        album.track_count = tracks.len() as u32;
+    }
+    Ok(OnlineAlbumDetail { album, tracks })
+}
+
+async fn fetch_deezer_albums(
+    client: &reqwest::Client,
+    query: &str,
+) -> Result<Vec<OnlineAlbum>, OnlineError> {
+    let resp = client
+        .get("https://api.deezer.com/search/album")
+        .query(&[("q", query), ("limit", "15")])
+        .send()
+        .await?;
+    if !resp.status().is_success() {
+        return Ok(Vec::new());
+    }
+    let text = crate::net::read_text_limited(resp, MAX_SEARCH_JSON_BYTES).await?;
+    Ok(parse_deezer_albums(&text).unwrap_or_default())
+}
+
+async fn fetch_deezer_playlists(
+    client: &reqwest::Client,
+    query: &str,
+) -> Result<Vec<OnlineAlbum>, OnlineError> {
+    let resp = client
+        .get("https://api.deezer.com/search/playlist")
+        .query(&[("q", query), ("limit", "12")])
+        .send()
+        .await?;
+    if !resp.status().is_success() {
+        return Ok(Vec::new());
+    }
+    let text = crate::net::read_text_limited(resp, MAX_SEARCH_JSON_BYTES).await?;
+    Ok(parse_deezer_playlists(&text).unwrap_or_default())
+}
+
+async fn fetch_deezer_album_detail(
+    client: &reqwest::Client,
+    album_id: &str,
+    fallback: &OnlineAlbum,
+) -> Result<OnlineAlbumDetail, OnlineError> {
+    let resp = client
+        .get(format!("https://api.deezer.com/album/{album_id}"))
+        .send()
+        .await?;
+    if !resp.status().is_success() {
+        return Err(OnlineError::Message(format!(
+            "Deezer album lookup returned status {}",
+            resp.status()
+        )));
+    }
+    let text = crate::net::read_text_limited(resp, MAX_SEARCH_JSON_BYTES).await?;
+    parse_deezer_album_detail(&text, fallback)
+}
+
+async fn fetch_deezer_playlist_detail(
+    client: &reqwest::Client,
+    playlist_id: &str,
+    fallback: &OnlineAlbum,
+) -> Result<OnlineAlbumDetail, OnlineError> {
+    let resp = client
+        .get(format!("https://api.deezer.com/playlist/{playlist_id}"))
+        .send()
+        .await?;
+    if !resp.status().is_success() {
+        return Err(OnlineError::Message(format!(
+            "Deezer playlist lookup returned status {}",
+            resp.status()
+        )));
+    }
+    let text = crate::net::read_text_limited(resp, MAX_SEARCH_JSON_BYTES).await?;
+    parse_deezer_playlist_detail(&text, fallback)
+}
+
+/// Extracts `(kind, numeric_id)` from a `deezer.com/.../album/{id}` or
+/// `deezer.com/.../playlist/{id}` URL.
+pub(crate) fn extract_deezer_url_target(url: &str) -> Option<(&'static str, String)> {
+    let lower = url.to_ascii_lowercase();
+    if !lower.contains("deezer.com/") {
+        return None;
+    }
+    let path_only = url.split(['?', '#']).next().unwrap_or(url);
+    let segments: Vec<&str> = path_only.split('/').filter(|s| !s.is_empty()).collect();
+    for pair in segments.windows(2) {
+        let kind = match pair[0].to_ascii_lowercase().as_str() {
+            "album" => "album",
+            "playlist" => "playlist",
+            _ => continue,
+        };
+        if !pair[1].is_empty() && pair[1].chars().all(|c| c.is_ascii_digit()) {
+            return Some((kind, pair[1].to_owned()));
+        }
+    }
+    None
+}
+
+async fn resolve_deezer_url(
+    client: &reqwest::Client,
+    url: &str,
+) -> Result<Option<SearchResults>, OnlineError> {
+    let Some((kind, id)) = extract_deezer_url_target(url) else {
+        return Ok(None);
+    };
+    let stub = OnlineAlbum {
+        id: format!("deezer-{kind}:{id}"),
+        title: String::new(),
+        artist: String::new(),
+        year: None,
+        track_count: 0,
+        cover: None,
+        cover_url: None,
+        source_url: Some(url.to_owned()),
+    };
+    let detail = if kind == "playlist" {
+        fetch_deezer_playlist_detail(client, &id, &stub).await?
+    } else {
+        fetch_deezer_album_detail(client, &id, &stub).await?
+    };
+    Ok(Some(SearchResults {
+        artists: Vec::new(),
+        albums: vec![detail.album],
+        tracks: detail.tracks,
+    }))
+}
+
+/// Strips trailing edition/single markers (`- Single`, `(Deluxe Edition)`,
+/// `[Remastered]`, etc.) so duplicate releases collapse cleanly.
+fn normalize_album_dedup_title(title: &str) -> String {
+    let mut s = title.trim().to_owned();
+    for suffix in [" - Single", " - single", " - EP", " - ep"] {
+        if let Some(stripped) = s.strip_suffix(suffix) {
+            s = stripped.trim().to_owned();
+        }
+    }
+    // Strip trailing parenthetical/bracketed edition tags.
+    loop {
+        let trimmed = s.trim_end();
+        let next = if let Some(open) = trimmed.rfind('(')
+            && trimmed.ends_with(')')
+            && open > 0
+        {
+            let inner = trimmed[open + 1..trimmed.len() - 1].to_lowercase();
+            if inner.contains("deluxe")
+                || inner.contains("remaster")
+                || inner.contains("edition")
+                || inner.contains("explicit")
+                || inner.contains("clean")
+                || inner.contains("bonus")
+                || inner.contains("single")
+                || inner.contains("version")
+            {
+                Some(trimmed[..open].trim_end().to_owned())
+            } else {
+                None
+            }
+        } else if let Some(open) = trimmed.rfind('[')
+            && trimmed.ends_with(']')
+            && open > 0
+        {
+            Some(trimmed[..open].trim_end().to_owned())
+        } else {
+            None
+        };
+        match next {
+            Some(v) if !v.is_empty() => s = v,
+            _ => break,
+        }
+    }
+    fold_artist_key(&s)
+}
+
+/// Merges iTunes and Deezer album results, demotes singles/compilations/noise
+/// (unless explicitly queried), boosts title/artist relevance and full studio
+/// albums, and deduplicates across providers.
+pub(crate) fn rank_and_clean_online_albums(
+    query: &str,
+    itunes_albums: Vec<OnlineAlbum>,
+    deezer_albums: Vec<OnlineAlbum>,
+) -> Vec<OnlineAlbum> {
+    let q_low = query.to_lowercase();
+    let q_key = fold_artist_key(query);
+    let q_tokens: Vec<String> = query
+        .split_whitespace()
+        .map(fold_artist_key)
+        .filter(|t| t.len() >= 2)
+        .collect();
+    let wants_single = q_low.contains("single");
+
+    const ALBUM_NOISE: &[&str] = &[
+        "karaoke",
+        "tribute",
+        "lullaby",
+        "8d audio",
+        "slowed",
+        "sped up",
+        "nightcore",
+        "instrumental",
+        "ringtone",
+        "piano cover",
+    ];
+
+    let mut combined = Vec::with_capacity(itunes_albums.len() + deezer_albums.len());
+    combined.extend(itunes_albums);
+    combined.extend(deezer_albums);
+    if combined.is_empty() {
+        return combined;
+    }
+
+    let mut scored: Vec<(i32, usize, OnlineAlbum)> = combined
+        .into_iter()
+        .enumerate()
+        .map(|(idx, alb)| {
+            let t_low = alb.title.to_lowercase();
+            let a_low = alb.artist.to_lowercase();
+            let t_key = normalize_album_dedup_title(&alb.title);
+            let a_key = fold_artist_key(&alb.artist);
+            let mut score: i32 = 0;
+
+            if !q_key.is_empty() {
+                if t_key == q_key {
+                    score += 48;
+                } else if t_key.starts_with(&q_key) {
+                    score += 32;
+                } else if t_key.contains(&q_key) {
+                    score += 22;
+                }
+                if a_key == q_key {
+                    score += 30;
+                } else if !a_key.is_empty() && (a_key.contains(&q_key) || q_key.contains(&a_key)) {
+                    score += 18;
+                }
+            }
+
+            if q_tokens.len() > 1 {
+                let mut matched = 0i32;
+                for tok in &q_tokens {
+                    if t_key.contains(tok) || a_key.contains(tok) {
+                        matched += 1;
+                    }
+                }
+                score += matched * 10;
+                if matched == q_tokens.len() as i32 {
+                    score += 14;
+                }
+            }
+
+            let is_single_title = t_low.ends_with(" - single") || t_low.ends_with("(single)");
+            if !wants_single && (is_single_title || (alb.track_count > 0 && alb.track_count <= 2)) {
+                score -= 28;
+            } else if alb.track_count >= 6 {
+                score += 16;
+            } else if alb.track_count >= 4 {
+                score += 8;
+            }
+
+            if a_low.contains("various artists") && !q_low.contains("various") {
+                score -= 30;
+            }
+            if (t_low.contains("compilation") || t_low.contains("greatest hits"))
+                && !q_low.contains("greatest")
+                && !q_low.contains("compilation")
+            {
+                score -= 10;
+            }
+            for marker in ALBUM_NOISE {
+                if (t_low.contains(marker) || a_low.contains(marker)) && !q_low.contains(marker) {
+                    score -= 45;
+                }
+            }
+
+            if alb.cover_url.is_some() {
+                score += 4;
+            }
+            if alb.year.is_some() {
+                score += 3;
+            }
+            // Prefer clean canonical album titles over "(Deluxe Edition)" / "(Remastered)" variants.
+            if fold_artist_key(&alb.title) == t_key {
+                score += 6;
+            }
+
+            (score, idx, alb)
+        })
+        .collect();
+
+    scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+
+    let mut seen: HashMap<(String, String), usize> = HashMap::new();
+    let mut out: Vec<OnlineAlbum> = Vec::new();
+    for (_, _, alb) in scored {
+        let key = (
+            fold_artist_key(&alb.artist),
+            normalize_album_dedup_title(&alb.title),
+        );
+        if key.1.is_empty() {
+            continue;
+        }
+        if let Some(&existing_idx) = seen.get(&key) {
+            // Merge missing metadata (e.g. year from iTunes or cover from Deezer).
+            if out[existing_idx].year.is_none() && alb.year.is_some() {
+                out[existing_idx].year = alb.year;
+            }
+            if out[existing_idx].cover_url.is_none() && alb.cover_url.is_some() {
+                out[existing_idx].cover_url = alb.cover_url;
+            }
+            if out[existing_idx].track_count == 0 && alb.track_count > 0 {
+                out[existing_idx].track_count = alb.track_count;
+            }
+            continue;
+        }
+        seen.insert(key, out.len());
+        out.push(alb);
+        if out.len() >= 16 {
+            break;
+        }
+    }
+    out
+}
+
+/// Scores and deduplicates online playlists by title match and track count.
+pub(crate) fn rank_online_playlists(query: &str, playlists: Vec<OnlineAlbum>) -> Vec<OnlineAlbum> {
+    if playlists.is_empty() {
+        return playlists;
+    }
+    let q_key = fold_artist_key(query);
+    let q_tokens: Vec<String> = query
+        .split_whitespace()
+        .map(fold_artist_key)
+        .filter(|t| t.len() >= 2)
+        .collect();
+
+    let mut scored: Vec<(i32, usize, OnlineAlbum)> = playlists
+        .into_iter()
+        .filter(|p| p.track_count > 0)
+        .enumerate()
+        .map(|(idx, pl)| {
+            let t_key = fold_artist_key(&pl.title);
+            let mut score: i32 = 0;
+            if !q_key.is_empty() {
+                if t_key == q_key {
+                    score += 45;
+                } else if t_key.starts_with(&q_key) {
+                    score += 28;
+                } else if t_key.contains(&q_key) {
+                    score += 18;
+                }
+            }
+            for tok in &q_tokens {
+                if t_key.contains(tok) {
+                    score += 10;
+                }
+            }
+            if pl.track_count >= 10 {
+                score += 12;
+            } else if pl.track_count >= 5 {
+                score += 6;
+            }
+            if pl.cover_url.is_some() {
+                score += 4;
+            }
+            (score, idx, pl)
+        })
+        .collect();
+
+    scored.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for (_, _, pl) in scored {
+        let key = fold_artist_key(&pl.title);
+        if key.is_empty() || !seen.insert(key) {
+            continue;
+        }
+        out.push(pl);
+        if out.len() >= 10 {
+            break;
+        }
+    }
+    out
 }
 
 async fn fetch_itunes_album_detail(

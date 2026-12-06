@@ -3407,6 +3407,23 @@ pub struct UiQualitySummary {
     pub duplicate_groups: u64,
     pub extra_duplicate_tracks: u64,
     pub reclaimable_bytes: u64,
+    pub verified_lossless_count: u64,
+    pub suspect_transcode_count: u64,
+    pub padded_bit_depth_count: u64,
+    pub unverified_lossless_count: u64,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPcmVerification {
+    pub verdict: String,
+    pub cutoff_hz: u32,
+    pub sample_rate_hz: u32,
+    pub declared_bit_depth: Option<u8>,
+    pub effective_bit_depth: Option<u8>,
+    pub padded_bit_depth: bool,
+    pub dynamic_range_db: f32,
+    pub clipping_pct: f32,
+    pub spectrum_bins: Vec<u8>,
 }
 
 #[derive(Debug, Clone)]
@@ -3426,6 +3443,12 @@ pub struct UiDuplicateTrack {
     pub quality_tier: String,
     pub recommended_keep: bool,
     pub hidden: bool,
+    pub pcm_verdict: Option<String>,
+    pub pcm_cutoff_hz: Option<u32>,
+    pub pcm_effective_bits: Option<u8>,
+    pub pcm_dr_db: Option<f32>,
+    pub pcm_clipping_pct: Option<f32>,
+    pub pcm_spectrum_bins: Vec<u8>,
 }
 
 #[derive(Debug, Clone)]
@@ -3441,6 +3464,32 @@ pub fn library_analyze_quality(batch_limit: u32) -> Result<u32, String> {
     core()?
         .library
         .analyze_quality(limit)
+        .map_err(|e| e.to_string())
+}
+
+pub fn library_verify_track_pcm(track_id: i64, force: bool) -> Result<UiPcmVerification, String> {
+    let v = core()?
+        .library
+        .verify_track_pcm(track_id, force)
+        .map_err(|e| e.to_string())?;
+    Ok(UiPcmVerification {
+        verdict: v.verdict,
+        cutoff_hz: v.cutoff_hz,
+        sample_rate_hz: v.sample_rate_hz,
+        declared_bit_depth: v.declared_bit_depth,
+        effective_bit_depth: v.effective_bit_depth,
+        padded_bit_depth: v.padded_bit_depth,
+        dynamic_range_db: v.dynamic_range_db,
+        clipping_pct: v.clipping_pct,
+        spectrum_bins: v.spectrum_bins,
+    })
+}
+
+pub fn library_verify_lossless_batch(batch_limit: u32) -> Result<u32, String> {
+    let limit = batch_limit.clamp(1, 100);
+    core()?
+        .library
+        .verify_lossless_batch(limit)
         .map_err(|e| e.to_string())
 }
 
@@ -3461,6 +3510,10 @@ pub fn library_quality_summary() -> Result<UiQualitySummary, String> {
         duplicate_groups: s.duplicate_groups,
         extra_duplicate_tracks: s.extra_duplicate_tracks,
         reclaimable_bytes: s.reclaimable_bytes,
+        verified_lossless_count: s.verified_lossless_count,
+        suspect_transcode_count: s.suspect_transcode_count,
+        padded_bit_depth_count: s.padded_bit_depth_count,
+        unverified_lossless_count: s.unverified_lossless_count,
     })
 }
 
@@ -3494,6 +3547,12 @@ pub fn library_find_duplicates() -> Result<Vec<UiDuplicateGroup>, String> {
                     quality_tier: t.quality_tier,
                     recommended_keep: t.recommended_keep,
                     hidden: t.hidden,
+                    pcm_verdict: t.pcm_verdict,
+                    pcm_cutoff_hz: t.pcm_cutoff_hz,
+                    pcm_effective_bits: t.pcm_effective_bits,
+                    pcm_dr_db: t.pcm_dr_db,
+                    pcm_clipping_pct: t.pcm_clipping_pct,
+                    pcm_spectrum_bins: t.pcm_spectrum_bins,
                 })
                 .collect(),
         })

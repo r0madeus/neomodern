@@ -1,12 +1,11 @@
 use super::cache::{LyricsCache, NOT_FOUND_TTL_SECS, cache_key};
 use super::lrc::{ParsedLyrics, parse};
 use super::lrclib::LrclibRecord;
-use super::netease::{self, Candidate};
 use super::publish::{self, Solve};
 use super::save::{self, SaveMode};
 use super::{
     LyricLine, LyricsError, LyricsOptions, LyricsResult, LyricsService, LyricsSource, ShareBlock,
-    ShareOutcome, TrackQuery, attach_local_lrc, find_local_lrc, read_embedded,
+    ShareOutcome, attach_local_lrc, find_local_lrc, read_embedded,
 };
 use crate::library::tags;
 use crate::library::{Hooks, Library};
@@ -533,12 +532,8 @@ fn synced_hit_body() -> String {
     .to_string()
 }
 
-fn opts(save: SaveMode, netease: bool, current: Option<&Path>) -> LyricsOptions {
-    LyricsOptions::new(
-        save,
-        netease,
-        current.map(|p| p.to_string_lossy().into_owned()),
-    )
+fn opts(save: SaveMode, current: Option<&Path>) -> LyricsOptions {
+    LyricsOptions::new(save, current.map(|p| p.to_string_lossy().into_owned()))
 }
 
 fn lookup(
@@ -586,7 +581,7 @@ fn embedded_lyrics_are_read_between_sidecar_and_cache() {
     // Unreachable LRCLIB: the embedded tag must answer without any HTTP call.
     let svc =
         LyricsService::with_base_url(&dir.path().join("cache"), "http://127.0.0.1:1").unwrap();
-    let o = opts(SaveMode::Sidecar, false, None);
+    let o = opts(SaveMode::Sidecar, None);
     let res = lookup(&svc, &lib, &wav, false, &o).unwrap();
     assert_eq!(
         res,
@@ -660,14 +655,7 @@ fn sidecar_is_written_after_an_online_hit_and_never_overwrites() {
     let lib = empty_library(dir.path());
     let svc = LyricsService::with_base_url(&dir.path().join("cache"), &server.addr).unwrap();
 
-    let res = lookup(
-        &svc,
-        &lib,
-        &wav,
-        false,
-        &opts(SaveMode::Sidecar, false, None),
-    )
-    .unwrap();
+    let res = lookup(&svc, &lib, &wav, false, &opts(SaveMode::Sidecar, None)).unwrap();
     assert!(matches!(
         res,
         LyricsResult::Synced {
@@ -689,14 +677,7 @@ fn sidecar_is_written_after_an_online_hit_and_never_overwrites() {
     assert!(leftovers.is_empty());
 
     // The sidecar is found first from now on, without a request.
-    let again = lookup(
-        &svc,
-        &lib,
-        &wav,
-        false,
-        &opts(SaveMode::Sidecar, false, None),
-    )
-    .unwrap();
+    let again = lookup(&svc, &lib, &wav, false, &opts(SaveMode::Sidecar, None)).unwrap();
     assert!(matches!(
         again,
         LyricsResult::Synced {
@@ -712,14 +693,7 @@ fn sidecar_is_written_after_an_online_hit_and_never_overwrites() {
     std::fs::write(other.with_extension("lrc"), "[ti:Only a title]\n").unwrap();
     let server2 = MockServer::start(vec![(200, synced_hit_body())]);
     let svc2 = LyricsService::with_base_url(&dir.path().join("cache2"), &server2.addr).unwrap();
-    let res = lookup(
-        &svc2,
-        &lib,
-        &other,
-        false,
-        &opts(SaveMode::Sidecar, false, None),
-    )
-    .unwrap();
+    let res = lookup(&svc2, &lib, &other, false, &opts(SaveMode::Sidecar, None)).unwrap();
     assert!(matches!(
         res,
         LyricsResult::Synced {
@@ -754,7 +728,7 @@ fn unwritable_sidecar_folder_is_not_an_error() {
             wav.to_string_lossy().into_owned(),
             Some(2.0),
             false,
-            &opts(SaveMode::Sidecar, false, None),
+            &opts(SaveMode::Sidecar, None),
         ))
         .is_ok()
     );
@@ -769,13 +743,13 @@ fn save_mode_off_writes_nothing() {
     let server = MockServer::start(vec![(200, synced_hit_body())]);
     let lib = empty_library(dir.path());
     let svc = LyricsService::with_base_url(&dir.path().join("cache"), &server.addr).unwrap();
-    let res = lookup(&svc, &lib, &wav, false, &opts(SaveMode::Off, false, None)).unwrap();
+    let res = lookup(&svc, &lib, &wav, false, &opts(SaveMode::Off, None)).unwrap();
     assert!(matches!(res, LyricsResult::Synced { .. }));
     assert!(!wav.with_extension("lrc").exists());
     assert_eq!(std::fs::read(&wav).unwrap(), before);
     assert_eq!(svc.pending_embed_count(), 0);
     // The cache still works.
-    let again = lookup(&svc, &lib, &wav, false, &opts(SaveMode::Off, false, None)).unwrap();
+    let again = lookup(&svc, &lib, &wav, false, &opts(SaveMode::Off, None)).unwrap();
     assert_eq!(again, res);
     assert_eq!(server.requests().len(), 1);
 }
@@ -793,14 +767,7 @@ fn embed_is_deferred_while_the_track_is_current() {
 
     // The file is the playing one: the write is queued, the file untouched.
     let before = std::fs::read(&wav).unwrap();
-    let res = lookup(
-        &svc,
-        &lib,
-        &wav,
-        false,
-        &opts(SaveMode::Embed, false, Some(&wav)),
-    )
-    .unwrap();
+    let res = lookup(&svc, &lib, &wav, false, &opts(SaveMode::Embed, Some(&wav))).unwrap();
     assert!(matches!(res, LyricsResult::Synced { .. }));
     assert_eq!(svc.pending_embed_count(), 1);
     assert_eq!(std::fs::read(&wav).unwrap(), before);
@@ -817,7 +784,7 @@ fn embed_is_deferred_while_the_track_is_current() {
         &lib,
         &next,
         false,
-        &opts(SaveMode::Embed, false, Some(&next)),
+        &opts(SaveMode::Embed, Some(&next)),
     );
     assert_eq!(svc.pending_embed_count(), 0);
     let written = tag_lyrics(&wav).unwrap();
@@ -837,293 +804,11 @@ fn embed_is_deferred_while_the_track_is_current() {
         &lib,
         &other,
         false,
-        &opts(SaveMode::Embed, false, Some(&wav)),
+        &opts(SaveMode::Embed, Some(&wav)),
     )
     .unwrap();
     assert_eq!(svc2.pending_embed_count(), 0);
     assert!(tag_lyrics(&other).is_some());
-}
-
-// ---- NetEase ----
-
-const SEARCH_JSON: &str = r#"{"result":{"songs":[
- {"id":111,"name":"Morning Light (Live)","duration":183000,"artists":[{"name":"Other Band"}],"album":{"name":"Live"}},
- {"id":222,"name":"Morning Light","duration":2000,"artists":[{"name":"Nadia Okafor"}],"album":{"name":"Daybreak"}},
- {"id":"333","name":"Morning Light","duration":240000,"artists":[{"name":"Nadia Okafor"}],"album":{"name":"Remix"}}
-],"songCount":3},"code":200}"#;
-
-fn query(title: &str, artist: &str, secs: Option<u64>) -> TrackQuery {
-    TrackQuery {
-        title: title.into(),
-        artist: artist.into(),
-        album: String::new(),
-        duration_secs: secs,
-    }
-}
-
-#[test]
-fn netease_search_fixture_parses_and_the_right_song_is_picked() {
-    let list = netease::parse_search(SEARCH_JSON.as_bytes()).unwrap();
-    assert_eq!(list.len(), 3);
-    assert_eq!(list[1].id, 222);
-    assert_eq!(list[1].duration_ms, Some(2000));
-    assert_eq!(list[2].id, 333, "string ids are accepted");
-    assert_eq!(list[0].artists, vec!["Other Band".to_string()]);
-
-    // Title + artist + duration (within 3 s) choose song 222.
-    let pick = netease::pick_song(&list, &query("Morning Light", "Nadia Okafor", Some(3)));
-    assert_eq!(pick.map(|c| c.id), Some(222));
-    // Without a duration the exact title/artist still match; the first best wins.
-    assert!(netease::pick_song(&list, &query("Morning Light", "Nadia Okafor", None)).is_some());
-    // Wrong artist, wrong duration, different title: nothing plausible.
-    assert!(netease::pick_song(&list, &query("Morning Light", "Nobody", Some(2))).is_none());
-    assert!(netease::pick_song(&list, &query("Morning Light", "Nadia Okafor", Some(60))).is_none());
-    assert!(netease::pick_song(&list, &query("Evening Shadow", "Nadia Okafor", Some(2))).is_none());
-    // Brackets in the title and several artists are tolerated.
-    let list2 = vec![Candidate {
-        id: 1,
-        name: "Song Name (Remastered 2011)".into(),
-        duration_ms: Some(200_000),
-        artists: vec!["Alpha".into(), "Beta".into()],
-    }];
-    assert!(netease::pick_song(&list2, &query("Song Name", "Beta & Gamma", Some(201))).is_some());
-    assert!(netease::pick_song(&list2, &query("Song Name", "Gamma", Some(201))).is_none());
-    // Rejected / empty replies.
-    assert!(netease::parse_search(br#"{"code":-460,"msg":"Cheating"}"#).is_err());
-    assert!(netease::parse_search(b"<html>").is_err());
-    assert!(
-        netease::parse_search(br#"{"result":{"songCount":0},"code":200}"#)
-            .unwrap()
-            .is_empty()
-    );
-}
-
-#[test]
-fn netease_lyrics_drop_credit_lines_and_flag_special_cases() {
-    let raw = serde_json::json!({
-        "lrc": {"lyric": "[00:00.00] 作词 : 张三\n[00:01.00] 作曲 : 李四\n[00:02.00] Producer: Someone\n[00:12.34]First real line\n[00:15.00]Hey: you there\n[00:18.00]Third"},
-        "code": 200
-    })
-    .to_string();
-    let Some(LyricsResult::Synced { source, lines }) =
-        netease::parse_lyric(raw.as_bytes()).unwrap()
-    else {
-        panic!("expected synced lyrics");
-    };
-    assert_eq!(source, LyricsSource::Netease);
-    let texts: Vec<_> = lines.iter().map(|l| l.text.as_str()).collect();
-    assert_eq!(texts, ["First real line", "Hey: you there", "Third"]);
-    assert!((lines[0].time_seconds - 12.34).abs() < 1e-6);
-
-    // Keyword credit lines inside the first lines go, even after real text.
-    let raw = r#"{"lrc":{"lyric":"[00:00.00]Song - Artist\n[00:01.00]编曲 : X\n[00:10.00]Words"}}"#;
-    let Some(LyricsResult::Synced { lines, .. }) = netease::parse_lyric(raw.as_bytes()).unwrap()
-    else {
-        panic!("expected synced lyrics");
-    };
-    assert_eq!(lines.len(), 2);
-    assert_eq!(lines[0].text, "Song - Artist");
-
-    assert_eq!(netease::parse_lyric(br#"{"nolyric":true}"#).unwrap(), None);
-    assert_eq!(
-        netease::parse_lyric(br#"{"lrc":{"lyric":""}}"#).unwrap(),
-        None
-    );
-    assert_eq!(netease::parse_lyric(br#"{"code":200}"#).unwrap(), None);
-    assert_eq!(
-        netease::parse_lyric(
-            r#"{"pureMusic":true,"lrc":{"lyric":"[00:00.00]纯音乐，请欣赏"}}"#.as_bytes()
-        )
-        .unwrap(),
-        Some(LyricsResult::Instrumental {
-            source: LyricsSource::Netease
-        })
-    );
-    // Only credits: nothing left.
-    assert_eq!(
-        netease::parse_lyric(
-            r#"{"lrc":{"lyric":"[00:00.00]作词 : A\n[00:01.00]作曲 : B"}}"#.as_bytes()
-        )
-        .unwrap(),
-        None
-    );
-}
-
-fn netease_lyric_json() -> String {
-    serde_json::json!({
-        "lrc": {"lyric": "[00:00.00] 作词 : X\n[00:01.50]NetEase line one\n[00:04.00]NetEase line two"},
-        "code": 200
-    })
-    .to_string()
-}
-
-fn netease_search_json() -> String {
-    serde_json::json!({"result": {"songs": [
-        {"id": 4242, "name": "Morning Light", "duration": 2000,
-         "artists": [{"name": "Nadia Okafor"}], "album": {"name": "Daybreak"}}
-    ]}, "code": 200})
-    .to_string()
-}
-
-#[test]
-fn netease_is_used_only_after_lrclib_not_found_cached_and_saved() {
-    let dir = TempDir::new().unwrap();
-    let wav = dir.path().join("ne.wav");
-    write_tagged_wav(&wav, "Morning Light", "Nadia Okafor", "Daybreak");
-    // LRCLIB: /api/get 404 and /api/search 404 = not found.
-    let lrclib = MockServer::start(vec![(404, String::new()), (404, String::new())]);
-    let ne = MockServer::start(vec![
-        (200, netease_search_json()),
-        (200, netease_lyric_json()),
-    ]);
-    let lib = empty_library(dir.path());
-    let svc =
-        LyricsService::with_base_urls(&dir.path().join("cache"), &lrclib.addr, &ne.addr).unwrap();
-
-    let res = lookup(
-        &svc,
-        &lib,
-        &wav,
-        false,
-        &opts(SaveMode::Sidecar, true, None),
-    )
-    .unwrap();
-    let LyricsResult::Synced { source, lines } = &res else {
-        panic!("expected synced, got {res:?}");
-    };
-    assert_eq!(*source, LyricsSource::Netease);
-    assert_eq!(lines[0].text, "NetEase line one");
-
-    let reqs = ne.requests();
-    assert_eq!(reqs.len(), 2);
-    assert!(reqs[0].starts_with("POST /api/search/get"));
-    let lower = reqs[0].to_ascii_lowercase();
-    assert!(lower.contains("referer: https://music.163.com"));
-    assert!(lower.contains("user-agent: mozilla/5.0"));
-    assert!(reqs[0].contains("s=Nadia%20Okafor%20Morning%20Light&type=1&limit=10"));
-    assert!(reqs[1].starts_with("GET /api/song/lyric?id=4242"));
-    assert!(reqs[1].contains("lv=1") && reqs[1].contains("tv=-1"));
-
-    // Cached with source netease and saved as a sidecar.
-    assert_eq!(
-        std::fs::read_to_string(wav.with_extension("lrc")).unwrap(),
-        "[00:01.50]NetEase line one\n[00:04.00]NetEase line two"
-    );
-    std::fs::remove_file(wav.with_extension("lrc")).unwrap();
-    let again = lookup(&svc, &lib, &wav, false, &opts(SaveMode::Off, true, None)).unwrap();
-    assert_eq!(again, res);
-    assert_eq!(ne.requests().len(), 2);
-    assert_eq!(lrclib.requests().len(), 2);
-}
-
-#[test]
-fn netease_is_not_asked_when_lrclib_hits_errors_or_the_setting_is_off() {
-    let dir = TempDir::new().unwrap();
-    let lib = empty_library(dir.path());
-
-    // LRCLIB hit.
-    let wav = dir.path().join("a.wav");
-    write_tagged_wav(&wav, "Morning Light", "Nadia Okafor", "Daybreak");
-    let lrclib = MockServer::start(vec![(200, synced_hit_body())]);
-    let ne = MockServer::start(vec![]);
-    let svc =
-        LyricsService::with_base_urls(&dir.path().join("c1"), &lrclib.addr, &ne.addr).unwrap();
-    lookup(&svc, &lib, &wav, false, &opts(SaveMode::Off, true, None)).unwrap();
-    assert!(ne.requests().is_empty());
-
-    // LRCLIB network/server error: an error, and still no NetEase.
-    let lrclib = MockServer::start(vec![(500, String::new())]);
-    let ne = MockServer::start(vec![]);
-    let svc =
-        LyricsService::with_base_urls(&dir.path().join("c2"), &lrclib.addr, &ne.addr).unwrap();
-    assert!(lookup(&svc, &lib, &wav, false, &opts(SaveMode::Off, true, None)).is_err());
-    assert!(ne.requests().is_empty());
-
-    // Setting off: LRCLIB not found stays not found.
-    let lrclib = MockServer::start(vec![(404, String::new()), (404, String::new())]);
-    let ne = MockServer::start(vec![
-        (200, netease_search_json()),
-        (200, netease_lyric_json()),
-    ]);
-    let svc =
-        LyricsService::with_base_urls(&dir.path().join("c3"), &lrclib.addr, &ne.addr).unwrap();
-    let res = lookup(&svc, &lib, &wav, false, &opts(SaveMode::Off, false, None)).unwrap();
-    assert_eq!(res, LyricsResult::NotFound);
-    assert!(ne.requests().is_empty());
-}
-
-#[test]
-fn netease_search_falls_back_to_get_and_failures_are_not_cached() {
-    let dir = TempDir::new().unwrap();
-    let lib = empty_library(dir.path());
-    let wav = dir.path().join("b.wav");
-    write_tagged_wav(&wav, "Morning Light", "Nadia Okafor", "Daybreak");
-
-    // POST fails (500) -> GET succeeds -> lyric.
-    let lrclib = MockServer::start(vec![(404, String::new()), (404, String::new())]);
-    let ne = MockServer::start(vec![
-        (500, String::new()),
-        (200, netease_search_json()),
-        (200, netease_lyric_json()),
-    ]);
-    let svc =
-        LyricsService::with_base_urls(&dir.path().join("c1"), &lrclib.addr, &ne.addr).unwrap();
-    let res = lookup(&svc, &lib, &wav, false, &opts(SaveMode::Off, true, None)).unwrap();
-    assert!(matches!(
-        res,
-        LyricsResult::Synced {
-            source: LyricsSource::Netease,
-            ..
-        }
-    ));
-    let reqs = ne.requests();
-    assert_eq!(reqs.len(), 3);
-    assert!(reqs[0].starts_with("POST /api/search/get"));
-    assert!(reqs[1].starts_with("GET /api/search/get?"));
-    assert!(reqs[1].contains("type=1") && reqs[1].contains("limit=10"));
-
-    // Both methods fail: not found for the user, nothing cached (retry works).
-    let lrclib = MockServer::start(vec![
-        (404, String::new()),
-        (404, String::new()),
-        (404, String::new()),
-        (404, String::new()),
-    ]);
-    let ne = MockServer::start(vec![
-        (500, String::new()),
-        (500, String::new()),
-        (200, netease_search_json()),
-        (200, netease_lyric_json()),
-    ]);
-    let svc =
-        LyricsService::with_base_urls(&dir.path().join("c2"), &lrclib.addr, &ne.addr).unwrap();
-    let o = opts(SaveMode::Off, true, None);
-    assert_eq!(
-        lookup(&svc, &lib, &wav, false, &o).unwrap(),
-        LyricsResult::NotFound
-    );
-    assert!(matches!(
-        lookup(&svc, &lib, &wav, false, &o).unwrap(),
-        LyricsResult::Synced {
-            source: LyricsSource::Netease,
-            ..
-        }
-    ));
-
-    // A pure-music reply is an instrumental result.
-    let lrclib = MockServer::start(vec![(404, String::new()), (404, String::new())]);
-    let ne = MockServer::start(vec![
-        (200, netease_search_json()),
-        (200, r#"{"pureMusic":true,"code":200}"#.into()),
-    ]);
-    let svc =
-        LyricsService::with_base_urls(&dir.path().join("c3"), &lrclib.addr, &ne.addr).unwrap();
-    assert_eq!(
-        lookup(&svc, &lib, &wav, false, &o).unwrap(),
-        LyricsResult::Instrumental {
-            source: LyricsSource::Netease
-        }
-    );
 }
 
 // ---- LRCLIB publish ----
@@ -1561,22 +1246,21 @@ fn offline_mode_and_the_lyrics_switch_make_no_request_and_cache_nothing() {
     write_tagged_wav(&wav, "Morning Light", "Nadia Okafor", "Daybreak");
     let lib = empty_library(dir.path());
     let lrclib = MockServer::start(vec![(200, synced_hit_body()), (200, synced_hit_body())]);
-    let ne = MockServer::start(vec![]);
     let policy = Arc::new(NetPolicy::default());
     let cache_dir = dir.path().join("cache");
-    let svc = LyricsService::with_base_urls(&cache_dir, &lrclib.addr, &ne.addr)
+    let svc = LyricsService::with_base_url(&cache_dir, &lrclib.addr)
         .unwrap()
         .with_net_policy(Arc::clone(&policy));
     let cache = LyricsCache::new(&cache_dir);
     let now = super::cache::now_unix_secs();
-    let o = opts(SaveMode::Off, true, None);
+    let o = opts(SaveMode::Off, None);
 
     // Offline mode: not found, no request to either service, and no
     // "not found" cache entry that would hide the song for a week.
     policy.set_offline(true);
     let res = lookup(&svc, &lib, &wav, false, &o).unwrap();
     assert_eq!(res, LyricsResult::NotFound);
-    assert!(lrclib.requests().is_empty() && ne.requests().is_empty());
+    assert!(lrclib.requests().is_empty());
     assert_eq!(cache.get(&track_cache_key(), now), None);
     assert!(!wav.with_extension("lrc").exists());
 
@@ -1587,7 +1271,7 @@ fn offline_mode_and_the_lyrics_switch_make_no_request_and_cache_nothing() {
         lookup(&svc, &lib, &wav, true, &o).unwrap(),
         LyricsResult::NotFound
     );
-    assert!(lrclib.requests().is_empty() && ne.requests().is_empty());
+    assert!(lrclib.requests().is_empty());
     assert_eq!(cache.get(&track_cache_key(), now), None);
 
     // The other switches do not stop lyrics.
@@ -1613,24 +1297,6 @@ fn offline_mode_and_the_lyrics_switch_make_no_request_and_cache_nothing() {
     let local = lookup(&svc, &lib, &side, false, &o).unwrap();
     assert!(matches!(local, LyricsResult::Synced { .. }));
     assert_eq!(lrclib.requests().len(), 1);
-    assert!(ne.requests().is_empty());
-}
-
-#[test]
-fn the_netease_client_itself_refuses_when_lyrics_are_off() {
-    use crate::net::{Feature, NetPolicy};
-    let ne = MockServer::start(vec![(200, netease_search_json())]);
-    let policy = Arc::new(NetPolicy::default());
-    let client = netease::NeteaseClient::new(ne.addr.clone())
-        .unwrap()
-        .with_policy(Arc::clone(&policy));
-    policy.set_feature(Feature::Lyrics, false);
-    let err = block_on(client.search("anything")).unwrap_err();
-    assert!(matches!(err, LyricsError::Disabled), "{err:?}");
-    assert!(ne.requests().is_empty());
-    policy.set_feature(Feature::Lyrics, true);
-    assert!(block_on(client.search("anything")).is_ok());
-    assert_eq!(ne.requests().len(), 1);
 }
 
 #[test]
@@ -1678,7 +1344,7 @@ fn online_stream_uses_queue_meta_and_cleans_youtube_titles() {
     ]);
     let lib = empty_library(dir.path());
     let svc = LyricsService::with_base_url(&dir.path().join("cache"), &server.addr).unwrap();
-    let opts = LyricsOptions::new(SaveMode::Sidecar, false, None).with_queue_meta(Some((
+    let opts = LyricsOptions::new(SaveMode::Sidecar, None).with_queue_meta(Some((
         "Duman - Senden Daha Güzel (Official Video) ft. Guest".into(),
         "Netd Müzik".into(),
     )));
@@ -1733,16 +1399,6 @@ fn pick_best_match_tolerates_small_intro_offset_while_rejecting_far_durations() 
 }
 
 // ---- live (network) checks: cargo test -- --ignored ----
-
-#[test]
-#[ignore = "talks to music.163.com"]
-fn live_netease_search_and_lyric() {
-    let client = netease::NeteaseClient::new(netease::DEFAULT_BASE_URL).unwrap();
-    let q = query("Hello", "Adele", Some(295));
-    let res = block_on(client.fetch(&q)).unwrap();
-    println!("netease live result: {res:?}");
-    assert!(res.is_some(), "expected lyrics for a very common song");
-}
 
 #[test]
 #[ignore = "talks to lrclib.net (requests a challenge only, publishes nothing)"]

@@ -36,10 +36,14 @@ pub struct QualitySummary {
     pub duplicate_groups: u64,
     pub extra_duplicate_tracks: u64,
     pub reclaimable_bytes: u64,
+    pub verified_lossless_count: u64,
+    pub suspect_transcode_count: u64,
+    pub padded_bit_depth_count: u64,
+    pub unverified_lossless_count: u64,
 }
 
 /// A single copy inside a [`DuplicateGroup`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DuplicateTrack {
     pub id: i64,
     pub title: String,
@@ -56,10 +60,16 @@ pub struct DuplicateTrack {
     pub quality_tier: String,
     pub recommended_keep: bool,
     pub hidden: bool,
+    pub pcm_verdict: Option<String>,
+    pub pcm_cutoff_hz: Option<u32>,
+    pub pcm_effective_bits: Option<u8>,
+    pub pcm_dr_db: Option<f32>,
+    pub pcm_clipping_pct: Option<f32>,
+    pub pcm_spectrum_bins: Vec<u8>,
 }
 
 /// Two or more tracks in the library that represent the same recording.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DuplicateGroup {
     pub key: String,
     pub display_title: String,
@@ -343,7 +353,7 @@ fn collapse_alnum(s: &str) -> String {
 }
 
 /// Raw track record fed into [`group_duplicates`].
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct DuplicateCandidate {
     pub id: i64,
     pub title: String,
@@ -358,6 +368,12 @@ pub struct DuplicateCandidate {
     pub bit_depth: Option<u8>,
     pub quality_score: Option<u8>,
     pub hidden: bool,
+    pub pcm_verdict: Option<String>,
+    pub pcm_cutoff_hz: Option<u32>,
+    pub pcm_effective_bits: Option<u8>,
+    pub pcm_dr_db: Option<f32>,
+    pub pcm_clipping_pct: Option<f32>,
+    pub pcm_spectrum_bins: Vec<u8>,
 }
 
 /// Returns true when a track title or album explicitly marks a remastered edition
@@ -402,9 +418,13 @@ pub fn group_duplicates(candidates: Vec<DuplicateCandidate>) -> Vec<DuplicateGro
                             .map(|e| e.to_ascii_uppercase())
                             .unwrap_or_else(|| "AUDIO".to_owned())
                     });
-                    let score = c.quality_score.unwrap_or_else(|| {
+                    let base_score = c.quality_score.unwrap_or_else(|| {
                         compute_quality_score(&codec, c.bitrate_kbps, c.sample_rate_hz, c.bit_depth)
                     });
+                    let effective_score = super::pcm_verify::effective_duplicate_score(
+                        base_score,
+                        c.pcm_verdict.as_deref(),
+                    );
                     DuplicateTrack {
                         id: c.id,
                         title: c.title,
@@ -413,14 +433,20 @@ pub fn group_duplicates(candidates: Vec<DuplicateCandidate>) -> Vec<DuplicateGro
                         path: c.path,
                         duration_ms: c.duration_ms,
                         file_size: c.file_size,
-                        quality_tier: quality_tier(score).to_owned(),
+                        quality_tier: quality_tier(effective_score).to_owned(),
                         codec,
                         bitrate_kbps: c.bitrate_kbps,
                         sample_rate_hz: c.sample_rate_hz,
                         bit_depth: c.bit_depth,
-                        quality_score: score,
+                        quality_score: effective_score,
                         recommended_keep: false,
                         hidden: c.hidden,
+                        pcm_verdict: c.pcm_verdict,
+                        pcm_cutoff_hz: c.pcm_cutoff_hz,
+                        pcm_effective_bits: c.pcm_effective_bits,
+                        pcm_dr_db: c.pcm_dr_db,
+                        pcm_clipping_pct: c.pcm_clipping_pct,
+                        pcm_spectrum_bins: c.pcm_spectrum_bins,
                     }
                 })
                 .collect();
@@ -533,6 +559,7 @@ mod tests {
                 bit_depth: None,
                 quality_score: None,
                 hidden: false,
+                ..Default::default()
             },
             DuplicateCandidate {
                 id: 2,
@@ -548,6 +575,7 @@ mod tests {
                 bit_depth: Some(16),
                 quality_score: None,
                 hidden: false,
+                ..Default::default()
             },
             DuplicateCandidate {
                 id: 3,
@@ -563,6 +591,7 @@ mod tests {
                 bit_depth: None,
                 quality_score: None,
                 hidden: false,
+                ..Default::default()
             },
         ]);
 
@@ -591,6 +620,7 @@ mod tests {
                 bit_depth: Some(16),
                 quality_score: None,
                 hidden: false,
+                ..Default::default()
             },
             DuplicateCandidate {
                 id: 11,
@@ -606,6 +636,7 @@ mod tests {
                 bit_depth: Some(24),
                 quality_score: None,
                 hidden: false,
+                ..Default::default()
             },
         ]);
 

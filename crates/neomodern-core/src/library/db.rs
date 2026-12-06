@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 /// The newest schema this build knows; a newer database is refused.
-pub const SCHEMA_VERSION: i64 = 21;
+pub const SCHEMA_VERSION: i64 = 22;
 
 pub(super) const SCHEMA_V1: &str = "
 CREATE TABLE folders (
@@ -487,6 +487,29 @@ fn migrate_v21(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Schema v22: persist pure-Rust PCM audio quality verification metrics
+/// (spectral cutoff, effective bit depth, dynamic range, clipping, 64-bin
+/// spectrum, verdict, and verified mtime) on `tracks`.
+fn migrate_v22(conn: &Connection) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    for (col, ty) in [
+        ("pcm_verdict", "TEXT"),
+        ("pcm_cutoff_hz", "INTEGER"),
+        ("pcm_effective_bits", "INTEGER"),
+        ("pcm_dr_db", "REAL"),
+        ("pcm_clipping_pct", "REAL"),
+        ("pcm_spectrum", "TEXT"),
+        ("pcm_verified_mtime", "INTEGER"),
+    ] {
+        if !has_column(&tx, "tracks", col)? {
+            tx.execute_batch(&format!("ALTER TABLE tracks ADD COLUMN {col} {ty};"))?;
+        }
+    }
+    tx.pragma_update(None, "user_version", 22)?;
+    tx.commit()?;
+    Ok(())
+}
+
 /// Schema v16: an optional PIN per profile (K25), stored salted and hashed
 /// (see `library::profiles`). Repeating it is harmless.
 fn migrate_v16(conn: &Connection) -> Result<()> {
@@ -732,6 +755,9 @@ pub fn init_with_first_profile(conn: &Connection, first_profile_name: &str) -> R
     }
     if version < 21 {
         migrate_v21(conn)?;
+    }
+    if version < 22 {
+        migrate_v22(conn)?;
     }
     // Indexes of the profile-scoped queries lead with `profile_id`.
     conn.execute_batch(
@@ -1431,6 +1457,86 @@ pub fn search_albums_page(
         total: total.max(0) as u64,
         items,
     })
+}
+
+/// Returns local autocomplete suggestions from artists, albums, tracks and
+/// playlists using diacritic/Turkish-aware `neofold()` matching.
+/// Prefix matches rank before substring matches; exact query matches are
+/// omitted and results are deduplicated by folded text.
+pub fn search_suggestions(conn: &Connection, query: &str, limit: usize) -> Result<Vec<String>> {
+    let trimmed = query.trim();
+    if trimmed.chars().count() < 2 || limit == 0 {
+        return Ok(Vec::new());
+    }
+    let folded = fold_search_text(trimmed);
+    if folded.is_empty() {
+        return Ok(Vec::new());
+    }
+    let escaped = escape_like(&folded);
+    let prefix = format!("{escaped}%");
+    let sub = format!("%{escaped}%");
+    let fetch_cap = (limit.saturating_mul(4)).max(16) as i64;
+
+    let sql = "
+        SELECT label FROM (
+            SELECT label, MIN(rank) AS best_rank, MIN(kind) AS best_kind
+            FROM (
+                SELECT ta.artist AS label,
+                       CASE WHEN neofold(ta.artist) LIKE ?1 ESCAPE '\\' THEN 0 ELSE 1 END AS rank,
+                       0 AS kind
+                FROM track_artists ta
+                WHERE neofold(ta.artist) LIKE ?2 ESCAPE '\\'
+                  AND neofold(ta.artist) <> ?3
+                UNION ALL
+                SELECT a.title AS label,
+                       CASE WHEN neofold(a.title) LIKE ?1 ESCAPE '\\' THEN 0 ELSE 1 END AS rank,
+                       1 AS kind
+                FROM albums a
+                WHERE neofold(a.title) LIKE ?2 ESCAPE '\\'
+                  AND neofold(a.title) <> ?3
+                UNION ALL
+                SELECT t.title AS label,
+                       CASE WHEN neofold(t.title) LIKE ?1 ESCAPE '\\' THEN 0 ELSE 1 END AS rank,
+                       2 AS kind
+                FROM tracks t
+                WHERE neofold(t.title) LIKE ?2 ESCAPE '\\'
+                  AND neofold(t.title) <> ?3
+                UNION ALL
+                SELECT p.name AS label,
+                       CASE WHEN neofold(p.name) LIKE ?1 ESCAPE '\\' THEN 0 ELSE 1 END AS rank,
+                       3 AS kind
+                FROM playlists p
+                WHERE neofold(p.name) LIKE ?2 ESCAPE '\\'
+                  AND neofold(p.name) <> ?3
+            )
+            GROUP BY neofold(label)
+        )
+        ORDER BY best_rank, best_kind, label COLLATE neoalpha
+        LIMIT ?4
+    ";
+
+    let mut st = conn.prepare(sql)?;
+    let rows = st.query_map(rusqlite::params![prefix, sub, folded, fetch_cap], |r| {
+        r.get::<_, String>(0)
+    })?;
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::with_capacity(limit);
+    for row in rows {
+        let label = row?;
+        let t = label.trim();
+        if t.is_empty() {
+            continue;
+        }
+        let key = fold_search_text(t);
+        if key == folded || !seen.insert(key) {
+            continue;
+        }
+        out.push(t.to_owned());
+        if out.len() >= limit {
+            break;
+        }
+    }
+    Ok(out)
 }
 
 const ALBUM_TRACK_ORDER: &str = "t.disc_no, t.track_no, t.title, t.id";
@@ -4374,16 +4480,165 @@ pub fn update_track_quality(
     Ok(())
 }
 
+pub fn update_track_pcm_verification(
+    conn: &Connection,
+    track_id: i64,
+    mtime: i64,
+    res: &super::pcm_verify::PcmVerification,
+) -> Result<()> {
+    let spec_hex = super::pcm_verify::encode_spectrum_hex(&res.spectrum_bins);
+    conn.execute(
+        "UPDATE tracks
+         SET pcm_verdict = ?1,
+             pcm_cutoff_hz = ?2,
+             pcm_effective_bits = ?3,
+             pcm_dr_db = ?4,
+             pcm_clipping_pct = ?5,
+             pcm_spectrum = ?6,
+             pcm_verified_mtime = ?7
+         WHERE id = ?8",
+        rusqlite::params![
+            res.verdict,
+            i64::from(res.cutoff_hz),
+            res.effective_bit_depth.map(i64::from),
+            f64::from(res.dynamic_range_db),
+            f64::from(res.clipping_pct),
+            spec_hex,
+            mtime,
+            track_id,
+        ],
+    )?;
+    Ok(())
+}
+
+/// Returns `(id, path, codec, bit_depth, mtime)` for a single track.
+#[allow(clippy::type_complexity)]
+pub fn track_for_pcm_verification(
+    conn: &Connection,
+    track_id: i64,
+) -> Result<Option<(i64, String, Option<String>, Option<u8>, i64)>> {
+    let row = conn
+        .query_row(
+            "SELECT id, path, codec, bit_depth, mtime FROM tracks WHERE id = ?1",
+            [track_id],
+            |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, Option<String>>(2)?,
+                    r.get::<_, Option<i64>>(3)?
+                        .and_then(|v| u8::try_from(v).ok()),
+                    r.get::<_, i64>(4)?,
+                ))
+            },
+        )
+        .optional()?;
+    Ok(row)
+}
+
+/// Returns cached PCM verification for `track_id` when its stored
+/// `pcm_verified_mtime` matches the track's current `mtime`.
+pub fn cached_track_pcm_verification(
+    conn: &Connection,
+    track_id: i64,
+) -> Result<Option<super::pcm_verify::PcmVerification>> {
+    let row = conn
+        .query_row(
+            "SELECT pcm_verdict, pcm_cutoff_hz, sample_rate_hz, bit_depth,
+                    pcm_effective_bits, pcm_dr_db, pcm_clipping_pct, pcm_spectrum
+             FROM tracks
+             WHERE id = ?1
+               AND pcm_verdict IS NOT NULL
+               AND pcm_verified_mtime = mtime",
+            [track_id],
+            |r| {
+                let verdict: String = r.get(0)?;
+                let cutoff_hz = r
+                    .get::<_, Option<i64>>(1)?
+                    .and_then(|v| u32::try_from(v).ok())
+                    .unwrap_or(0);
+                let sample_rate_hz = r
+                    .get::<_, Option<i64>>(2)?
+                    .and_then(|v| u32::try_from(v).ok())
+                    .unwrap_or(44_100);
+                let declared_bit_depth = r
+                    .get::<_, Option<i64>>(3)?
+                    .and_then(|v| u8::try_from(v).ok());
+                let effective_bit_depth = r
+                    .get::<_, Option<i64>>(4)?
+                    .and_then(|v| u8::try_from(v).ok());
+                let dynamic_range_db = r.get::<_, Option<f64>>(5)?.unwrap_or(0.0) as f32;
+                let clipping_pct = r.get::<_, Option<f64>>(6)?.unwrap_or(0.0) as f32;
+                let spec_hex: Option<String> = r.get(7)?;
+                let spectrum_bins = spec_hex
+                    .as_deref()
+                    .map(super::pcm_verify::decode_spectrum_hex)
+                    .unwrap_or_default();
+                let padded_bit_depth = verdict == super::pcm_verify::VERDICT_PADDED_BIT_DEPTH;
+                Ok(super::pcm_verify::PcmVerification {
+                    verdict,
+                    cutoff_hz,
+                    sample_rate_hz,
+                    declared_bit_depth,
+                    effective_bit_depth,
+                    padded_bit_depth,
+                    dynamic_range_db,
+                    clipping_pct,
+                    spectrum_bins,
+                })
+            },
+        )
+        .optional()?;
+    Ok(row)
+}
+
+/// Returns up to `batch_limit` lossless tracks whose PCM verification is
+/// missing or stale (mtime changed).
+#[allow(clippy::type_complexity)]
+pub fn lossless_tracks_needing_pcm_verification(
+    conn: &Connection,
+    batch_limit: u32,
+) -> Result<Vec<(i64, String, Option<String>, Option<u8>, i64)>> {
+    let mut st = conn.prepare(
+        "SELECT id, path, codec, bit_depth, mtime
+         FROM tracks
+         WHERE (pcm_verdict IS NULL OR pcm_verified_mtime IS NULL OR pcm_verified_mtime <> mtime)
+           AND UPPER(COALESCE(codec, '')) IN ('FLAC', 'ALAC', 'WAV', 'AIFF', 'AIF', 'APE', 'WV', 'TTA')
+         ORDER BY id
+         LIMIT ?1",
+    )?;
+    let rows = st
+        .query_map([i64::from(batch_limit)], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<String>>(2)?,
+                r.get::<_, Option<i64>>(3)?
+                    .and_then(|v| u8::try_from(v).ok()),
+                r.get::<_, i64>(4)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
 pub fn duplicate_candidates(conn: &Connection) -> Result<Vec<super::quality::DuplicateCandidate>> {
     let mut st = conn.prepare(
         "SELECT t.id, t.title, t.artist, COALESCE(a.title, ''), t.path, t.duration_ms,
                 t.size, t.codec, t.bitrate_kbps, t.sample_rate_hz, t.bit_depth,
-                t.quality_score, COALESCE(t.hidden, 0)
+                t.quality_score, COALESCE(t.hidden, 0),
+                CASE WHEN t.pcm_verified_mtime = t.mtime THEN t.pcm_verdict ELSE NULL END,
+                CASE WHEN t.pcm_verified_mtime = t.mtime THEN t.pcm_cutoff_hz ELSE NULL END,
+                CASE WHEN t.pcm_verified_mtime = t.mtime THEN t.pcm_effective_bits ELSE NULL END,
+                CASE WHEN t.pcm_verified_mtime = t.mtime THEN t.pcm_dr_db ELSE NULL END,
+                CASE WHEN t.pcm_verified_mtime = t.mtime THEN t.pcm_clipping_pct ELSE NULL END,
+                CASE WHEN t.pcm_verified_mtime = t.mtime THEN t.pcm_spectrum ELSE NULL END
          FROM tracks t
          LEFT JOIN albums a ON a.id = t.album_id",
     )?;
     let rows = st
         .query_map([], |r| {
+            let spec_hex: Option<String> = r.get(18)?;
             Ok(super::quality::DuplicateCandidate {
                 id: r.get(0)?,
                 title: r.get(1)?,
@@ -4412,6 +4667,19 @@ pub fn duplicate_candidates(conn: &Connection) -> Result<Vec<super::quality::Dup
                     .get::<_, Option<i64>>(11)?
                     .and_then(|v| u8::try_from(v).ok()),
                 hidden: r.get::<_, i64>(12)? != 0,
+                pcm_verdict: r.get(13)?,
+                pcm_cutoff_hz: r
+                    .get::<_, Option<i64>>(14)?
+                    .and_then(|v| u32::try_from(v).ok()),
+                pcm_effective_bits: r
+                    .get::<_, Option<i64>>(15)?
+                    .and_then(|v| u8::try_from(v).ok()),
+                pcm_dr_db: r.get::<_, Option<f64>>(16)?.map(|v| v as f32),
+                pcm_clipping_pct: r.get::<_, Option<f64>>(17)?.map(|v| v as f32),
+                pcm_spectrum_bins: spec_hex
+                    .as_deref()
+                    .map(super::pcm_verify::decode_spectrum_hex)
+                    .unwrap_or_default(),
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -4420,12 +4688,22 @@ pub fn duplicate_candidates(conn: &Connection) -> Result<Vec<super::quality::Dup
 
 pub fn quality_summary(conn: &Connection) -> Result<super::quality::QualitySummary> {
     let mut summary = super::quality::QualitySummary::default();
-    let mut st = conn.prepare("SELECT quality_score FROM tracks")?;
-    let scores = st
-        .query_map([], |r| r.get::<_, Option<i64>>(0))?
+    let mut st = conn.prepare(
+        "SELECT quality_score, codec,
+                CASE WHEN pcm_verified_mtime = mtime THEN pcm_verdict ELSE NULL END
+         FROM tracks",
+    )?;
+    let rows = st
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, Option<i64>>(0)?,
+                r.get::<_, Option<String>>(1)?,
+                r.get::<_, Option<String>>(2)?,
+            ))
+        })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    summary.total_tracks = scores.len() as u64;
-    for sc in scores {
+    summary.total_tracks = rows.len() as u64;
+    for (sc, codec, verdict) in rows {
         match sc.and_then(|v| u8::try_from(v).ok()) {
             None => summary.unanalyzed_tracks += 1,
             Some(score) => {
@@ -4438,6 +4716,24 @@ pub fn quality_summary(conn: &Connection) -> Result<super::quality::QualitySumma
                     _ => summary.low_count += 1,
                 }
             }
+        }
+        let is_ll = codec
+            .as_deref()
+            .is_some_and(super::quality::is_lossless_codec);
+        match verdict.as_deref() {
+            Some(super::pcm_verify::VERDICT_VERIFIED_LOSSLESS) => {
+                summary.verified_lossless_count += 1;
+            }
+            Some(super::pcm_verify::VERDICT_SUSPECT_TRANSCODE) => {
+                summary.suspect_transcode_count += 1;
+            }
+            Some(super::pcm_verify::VERDICT_PADDED_BIT_DEPTH) => {
+                summary.padded_bit_depth_count += 1;
+            }
+            None if is_ll => {
+                summary.unverified_lossless_count += 1;
+            }
+            _ => {}
         }
     }
 

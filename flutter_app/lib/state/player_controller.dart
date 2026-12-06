@@ -10,6 +10,7 @@ import 'package:neomodern/platform/desktop_tray_bridge.dart';
 import 'package:neomodern/platform/update_installer.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart' as rust_api;
+import 'package:neomodern/state/search_history_store.dart';
 import 'package:neomodern/state/system_tools.dart';
 import 'package:neomodern/ui/mobile/cover_tint.dart';
 import 'package:path_provider/path_provider.dart';
@@ -3086,12 +3087,40 @@ class PlayerController extends ChangeNotifier {
     return onlineSearch(query: query);
   }
 
-  Future<List<String>> fetchOnlineSuggestions(String query) {
-    if (!_initialized || query.trim().length < 2) {
-      return Future.value(const []);
+  Future<List<String>> fetchOnlineSuggestions(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.length < 2) {
+      return const [];
     }
-    return onlineSearchSuggestions(query: query)
-        .catchError((_) => const <String>[]);
+    final qLow = trimmed.toLowerCase();
+    final out = <String>[];
+    final seen = <String>{qLow};
+
+    for (final item in SearchHistoryStore.items.value) {
+      final t = item.trim();
+      final low = t.toLowerCase();
+      if (t.isNotEmpty && low.contains(qLow) && seen.add(low)) {
+        out.add(t);
+        if (out.length >= 6) return out;
+      }
+    }
+
+    if (!_initialized) {
+      return out;
+    }
+
+    final rustItems = await onlineSearchSuggestions(
+      query: trimmed,
+    ).catchError((_) => const <String>[]);
+    for (final item in rustItems) {
+      final t = item.trim();
+      final low = t.toLowerCase();
+      if (t.isNotEmpty && seen.add(low)) {
+        out.add(t);
+        if (out.length >= 6) break;
+      }
+    }
+    return out;
   }
 
   Future<UiOnlineAlbumDetail> fetchOnlineAlbumDetail(UiOnlineAlbum album) {
@@ -3237,8 +3266,6 @@ class PlayerController extends ChangeNotifier {
   Future<void> setLyricsSaveMode(String mode) =>
       _runNetSettingsCmd(() => appSetLyricsSave(mode: mode));
 
-  Future<void> setLyricsNetease(bool enabled) =>
-      _runNetSettingsCmd(() => appSetLyricsNetease(enabled: enabled));
 
   // Updates
   Future<void> _checkForUpdateQuietly() async {

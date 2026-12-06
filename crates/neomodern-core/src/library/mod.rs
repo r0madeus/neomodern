@@ -18,6 +18,7 @@ pub mod autoplay;
 pub mod cover_color;
 pub mod db;
 pub mod m3u;
+pub mod pcm_verify;
 pub mod playlist_import;
 pub mod profiles;
 pub mod quality;
@@ -814,6 +815,10 @@ impl Library {
         query: &str,
     ) -> Result<Page<AlbumRow>> {
         db::search_albums_page(&self.conn(), offset, limit.min(1000), query)
+    }
+
+    pub fn search_suggestions(&self, query: &str, limit: usize) -> Result<Vec<String>> {
+        db::search_suggestions(&self.conn(), query, limit.min(20))
     }
 
     pub fn album_info(&self, album_id: i64) -> Result<Option<AlbumRow>> {
@@ -1624,6 +1629,84 @@ impl Library {
         Ok(u32::try_from(probed.len()).unwrap_or(u32::MAX))
     }
 
+    /// Runs pure-Rust PCM verification (Symphonia + FFT + LSB bit depth + DR +
+    /// clipping) for a single track, returning cached telemetry unless `force` is
+    /// true or the file's mtime changed.
+    pub fn verify_track_pcm(
+        &self,
+        track_id: i64,
+        force: bool,
+    ) -> Result<pcm_verify::PcmVerification> {
+        if !force && let Some(cached) = db::cached_track_pcm_verification(&self.conn(), track_id)? {
+            return Ok(cached);
+        }
+        let Some((id, path, codec, bit_depth, mtime)) =
+            db::track_for_pcm_verification(&self.conn(), track_id)?
+        else {
+            return Err(LibraryError::Other("track not found".into()));
+        };
+        let is_ll = codec
+            .as_deref()
+            .map(quality::is_lossless_codec)
+            .unwrap_or_else(|| {
+                Path::new(&path)
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .is_some_and(quality::is_lossless_codec)
+            });
+        let verified = pcm_verify::verify_audio_file(Path::new(&path), is_ll, bit_depth)
+            .map_err(LibraryError::Other)?;
+        db::update_track_pcm_verification(&self.conn(), id, mtime, &verified)?;
+        self.bump();
+        Ok(verified)
+    }
+
+    /// Verifies up to `batch_limit` unverified lossless tracks via PCM analysis
+    /// and persists results in SQLite. Returns how many tracks were processed.
+    pub fn verify_lossless_batch(&self, batch_limit: u32) -> Result<u32> {
+        let pending = db::lossless_tracks_needing_pcm_verification(&self.conn(), batch_limit)?;
+        if pending.is_empty() {
+            return Ok(0);
+        }
+        let mut results: Vec<(i64, i64, pcm_verify::PcmVerification)> =
+            Vec::with_capacity(pending.len());
+        for (id, path, codec, bit_depth, mtime) in pending {
+            let is_ll = codec
+                .as_deref()
+                .map(quality::is_lossless_codec)
+                .unwrap_or(true);
+            match pcm_verify::verify_audio_file(Path::new(&path), is_ll, bit_depth) {
+                Ok(v) => results.push((id, mtime, v)),
+                Err(_) => {
+                    // Mark unreadable/short tracks inconclusive so batch doesn't loop forever.
+                    results.push((
+                        id,
+                        mtime,
+                        pcm_verify::PcmVerification {
+                            verdict: pcm_verify::VERDICT_INCONCLUSIVE.to_owned(),
+                            cutoff_hz: 0,
+                            sample_rate_hz: 0,
+                            declared_bit_depth: bit_depth,
+                            effective_bit_depth: None,
+                            padded_bit_depth: false,
+                            dynamic_range_db: 0.0,
+                            clipping_pct: 0.0,
+                            spectrum_bins: Vec::new(),
+                        },
+                    ));
+                }
+            }
+        }
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        for (id, mtime, v) in &results {
+            db::update_track_pcm_verification(&tx, *id, *mtime, v)?;
+        }
+        tx.commit()?;
+        self.bump();
+        Ok(u32::try_from(results.len()).unwrap_or(u32::MAX))
+    }
+
     pub fn quality_summary(&self) -> Result<QualitySummary> {
         db::quality_summary(&self.conn())
     }
@@ -1991,8 +2074,9 @@ fn encode_cover_jpeg(image_path: &Path) -> Result<Vec<u8>> {
         .with_guessed_format()?
         .decode()
         .map_err(|e| LibraryError::Other(format!("invalid image: {e}")))?;
+    let side = img.width().min(img.height()).clamp(1, 1000);
     let rgb = img
-        .resize_to_fill(600, 600, image::imageops::FilterType::Triangle)
+        .resize_to_fill(side, side, image::imageops::FilterType::Lanczos3)
         .into_rgb8();
     let mut buf = Vec::new();
     rgb.write_to(

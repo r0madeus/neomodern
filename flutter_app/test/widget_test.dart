@@ -1284,7 +1284,6 @@ void main() {
 
     expect(find.text('Modules & Extensions'), findsOneWidget);
     expect(find.text('Synced Lyrics'), findsOneWidget);
-    expect(find.text('NetEase Lyrics Fallback'), findsOneWidget);
     expect(find.text('Metadata & Artist Info'), findsOneWidget);
     expect(find.text('Party Queue (Jam)'), findsOneWidget);
     expect(find.byType(ExternalSourcesSettingsSection), findsOneWidget);

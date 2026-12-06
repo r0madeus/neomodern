@@ -310,8 +310,6 @@ mod tests {
         let allowed: &[(&str, &str, usize)] = &[
             // LRCLIB: every request via LrclibClient::http() (lyrics switch).
             ("lyrics/lrclib.rs", "client_builder()", 1),
-            // NetEase: via NeteaseClient::http() (lyrics switch).
-            ("lyrics/netease.rs", "client_builder()", 1),
             // MusicBrainz and Cover Art Archive: via MbClient::http().
             ("metadata/musicbrainz.rs", "client_builder()", 1),
             // AcoustID audio fingerprint lookup: gated by Feature::Metadata in AcoustIdClient::lookup().
@@ -393,7 +391,6 @@ mod tests {
         // raw field may be touched exactly once, inside that method.
         for (file, field) in [
             ("lyrics/lrclib.rs", "self.http"),
-            ("lyrics/netease.rs", "self.http"),
             ("metadata/musicbrainz.rs", "self.http"),
             ("online/mod.rs", "self.client"),
         ] {

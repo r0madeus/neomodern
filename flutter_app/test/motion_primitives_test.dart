@@ -11,36 +11,37 @@ import 'package:neomodern/ui/widgets/motion_primitives.dart';
 
 void main() {
   group('AppTheme color scales & theme data', () {
-    test('exposes Editorial Catalog accent and warm ink/paper scales', () {
-      expect(AppTheme.accent50, const Color(0xFFF3F6F3));
-      expect(AppTheme.accent500, const Color(0xFFA3C4A8));
-      expect(AppTheme.accent600, const Color(0xFF2D4F3E));
-      expect(AppTheme.accent950, const Color(0xFF121A16));
+    test('exposes Monochrome + REC graphite, bone-white, and signal scales', () {
+      expect(AppTheme.accent50, const Color(0xFFFAFAFA));
+      expect(AppTheme.accent500, const Color(0xFFFAFAFA));
+      expect(AppTheme.accent600, const Color(0xFF27272C));
+      expect(AppTheme.accent950, const Color(0xFF09090B));
+      expect(AppTheme.signalRec, const Color(0xFFE5484D));
 
-      expect(AppTheme.zinc50, const Color(0xFFF7F5F0));
-      expect(AppTheme.zinc100, const Color(0xFFF5F3EE));
-      expect(AppTheme.zinc200, const Color(0xFFE5E1D8));
-      expect(AppTheme.zinc700, const Color(0xFF333338));
-      expect(AppTheme.zinc800, const Color(0xFF232327));
-      expect(AppTheme.zinc900, const Color(0xFF17171A));
-      expect(AppTheme.zinc950, const Color(0xFF101012));
+      expect(AppTheme.zinc50, const Color(0xFFF8F8FA));
+      expect(AppTheme.zinc100, const Color(0xFFFAFAFA));
+      expect(AppTheme.zinc200, const Color(0xFFE4E4E7));
+      expect(AppTheme.zinc700, const Color(0xFF27272C));
+      expect(AppTheme.zinc800, const Color(0xFF18181D));
+      expect(AppTheme.zinc900, const Color(0xFF111114));
+      expect(AppTheme.zinc950, const Color(0xFF09090B));
     });
 
     test('darkTheme and lightTheme configure expected scaffolds and scrollbars',
         () {
       final dark = AppTheme.darkTheme;
       expect(dark.brightness, Brightness.dark);
-      expect(dark.scaffoldBackgroundColor, const Color(0xFF101012));
-      expect(dark.colorScheme.surface, const Color(0xFF17171A));
-      expect(dark.dividerColor, const Color(0xFF232327));
-      expect(dark.scrollbarTheme.thickness?.resolve({}), 3.5);
+      expect(dark.scaffoldBackgroundColor, const Color(0xFF09090B));
+      expect(dark.colorScheme.surface, const Color(0xFF111114));
+      expect(dark.dividerColor, const Color(0xFF27272C));
+      expect(dark.scrollbarTheme.thickness?.resolve({}), 3.0);
 
       final light = AppTheme.lightTheme;
       expect(light.brightness, Brightness.light);
-      expect(light.scaffoldBackgroundColor, const Color(0xFFF7F5F0));
+      expect(light.scaffoldBackgroundColor, const Color(0xFFF8F8FA));
       expect(light.colorScheme.surface, Colors.white);
-      expect(light.dividerColor, const Color(0xFFE5E1D8));
-      expect(light.scrollbarTheme.thickness?.resolve({}), 3.5);
+      expect(light.dividerColor, const Color(0xFFE4E4E7));
+      expect(light.scrollbarTheme.thickness?.resolve({}), 3.0);
     });
   });
 
@@ -51,27 +52,27 @@ void main() {
       expect(tintFromArgb(0xFF828488), CoverTint.neutral);
     });
 
-    test('derives restrained editorial HSL top, surface, and dim colors for saturated RGB',
+    test('derives restrained graphite-wash HSL top, surface, and dim colors for saturated RGB',
         () {
       final tint = tintFromArgb(0xFFFF0000);
       expect(tint, isNot(CoverTint.neutral));
       expect(
         tint.top,
-        HSLColor.fromAHSL(1.0, 0.0, 0.28, 0.19).toColor(),
+        HSLColor.fromAHSL(1.0, 0.0, 0.16, 0.12).toColor(),
       );
       expect(
         tint.surface,
-        HSLColor.fromAHSL(1.0, 0.0, 0.28 * 0.85, 0.14).toColor(),
+        HSLColor.fromAHSL(1.0, 0.0, 0.16 * 0.75, 0.09).toColor(),
       );
       expect(
         tint.dim,
-        HSLColor.fromAHSL(1.0, 0.0, 0.36, 0.70).toColor(),
+        HSLColor.fromAHSL(1.0, 0.0, 0.16, 0.68).toColor(),
       );
 
       final blueTint = tintFromArgb(0xFF336699);
       expect(
         blueTint.top,
-        HSLColor.fromAHSL(1.0, 210.0, 0.28, 0.19).toColor(),
+        HSLColor.fromAHSL(1.0, 210.0, 0.16, 0.12).toColor(),
       );
     });
   });

@@ -73,11 +73,11 @@ class _DesktopTrackRowState extends State<DesktopTrackRow> {
 
     final Color rowBg;
     if (widget.isSelected) {
-      rowBg = AppTheme.accent500.withValues(alpha: 0.14);
+      rowBg = AppTheme.accent500.withValues(alpha: 0.12);
     } else if (widget.isActive) {
-      rowBg = Colors.white.withValues(alpha: 0.045);
+      rowBg = AppTheme.zinc800;
     } else if (_hovered) {
-      rowBg = Colors.white.withValues(alpha: 0.035);
+      rowBg = AppTheme.zinc900;
     } else {
       rowBg = Colors.transparent;
     }
@@ -104,7 +104,7 @@ class _DesktopTrackRowState extends State<DesktopTrackRow> {
           decoration: BoxDecoration(
             color: rowBg,
             border: const Border(
-              bottom: BorderSide(color: Color(0x0DFFFFFF)),
+              bottom: BorderSide(color: AppTheme.hairline),
             ),
           ),
           child: Row(
@@ -117,7 +117,7 @@ class _DesktopTrackRowState extends State<DesktopTrackRow> {
                         alignment: Alignment.centerLeft,
                         child: EqualizerIndicator(
                           playing: true,
-                          color: AppTheme.accent400,
+                          color: AppTheme.signalRec,
                           height: 14,
                         ),
                       )
@@ -125,8 +125,11 @@ class _DesktopTrackRowState extends State<DesktopTrackRow> {
                         widget.indexLabel,
                         style: AppTheme.monoStyle(
                           fontSize: 11.5,
+                          fontWeight: widget.isActive
+                              ? FontWeight.w700
+                              : FontWeight.w400,
                           color: widget.isActive
-                              ? AppTheme.accent400
+                              ? AppTheme.signalRec
                               : AppTheme.zinc500,
                         ),
                       ),

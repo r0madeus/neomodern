@@ -145,7 +145,7 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
     return Dialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: const BorderSide(color: AppTheme.zinc800),
       ),
       child: ConstrainedBox(
@@ -222,7 +222,7 @@ class _TrackMetadataMatchDialogState extends State<TrackMetadataMatchDialog> {
                   ),
                   decoration: BoxDecoration(
                     color: AppTheme.danger.withAlpha(32),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     border: Border.all(color: AppTheme.danger.withAlpha(90)),
                   ),
                   child: Row(
@@ -432,14 +432,14 @@ class _TrackCandidateCard extends StatelessWidget {
 
     return Material(
       color: selected ? AppTheme.accentMuted : AppTheme.zinc950,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         onTap: enabled ? onTap : null,
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
             border: Border.all(
               color: selected ? AppTheme.accent500 : AppTheme.zinc800,
             ),

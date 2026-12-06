@@ -193,7 +193,7 @@ class _ArtistsViewState extends State<ArtistsView> {
                         return Container(
                           decoration: BoxDecoration(
                             color: AppTheme.zinc900,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                           ),
                         );
                       }
@@ -240,10 +240,10 @@ class _ArtistCardState extends State<_ArtistCard> {
         color: _hovered
             ? AppTheme.zinc800.withValues(alpha: 0.75)
             : AppTheme.zinc900.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         child: InkWell(
           onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
@@ -519,7 +519,7 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   color: AppTheme.zinc900.withValues(alpha: 0.72),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   border: Border.all(color: AppTheme.zinc800),
                 ),
                 child: LayoutBuilder(
@@ -1193,7 +1193,7 @@ class _ArtistAlbumShelfCardState extends State<_ArtistAlbumShelfCard> {
             color: _hovered
                 ? AppTheme.zinc800.withValues(alpha: 0.60)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1202,7 +1202,7 @@ class _ArtistAlbumShelfCardState extends State<_ArtistAlbumShelfCard> {
                 children: [
                   Container(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.30),
@@ -1214,7 +1214,7 @@ class _ArtistAlbumShelfCardState extends State<_ArtistAlbumShelfCard> {
                     child: CoverArt(
                       path: album.cover,
                       size: 144,
-                      borderRadius: 8,
+                      borderRadius: AppTheme.radiusXs,
                       iconSize: 36,
                     ),
                   ),
@@ -1302,14 +1302,14 @@ class _OnlineAlbumShelfCardState extends State<_OnlineAlbumShelfCard> {
             color: _hovered
                 ? AppTheme.zinc800.withValues(alpha: 0.60)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.30),
@@ -1389,7 +1389,7 @@ class _OnlineAlbumCover extends StatelessWidget {
       return CoverArt(
         path: localOrPath,
         size: size,
-        borderRadius: 8,
+        borderRadius: AppTheme.radiusXs,
         iconSize: 36,
       );
     }
@@ -1401,7 +1401,7 @@ class _OnlineAlbumCover extends StatelessWidget {
         : remote;
     if (url != null && url.isNotEmpty) {
       return ClipRRect(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         child: Image.network(
           url,
           width: size,
@@ -1415,7 +1415,7 @@ class _OnlineAlbumCover extends StatelessWidget {
     }
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
       child: _placeholder(),
     );
   }

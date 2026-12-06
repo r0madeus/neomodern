@@ -218,7 +218,7 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
     return Dialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: const BorderSide(color: AppTheme.zinc800),
       ),
       child: ConstrainedBox(
@@ -273,7 +273,7 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
                   ),
                   decoration: BoxDecoration(
                     color: AppTheme.danger.withAlpha(32),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     border: Border.all(color: AppTheme.danger.withAlpha(90)),
                   ),
                   child: Text(
@@ -294,7 +294,7 @@ class _TagEditorDialogState extends State<TagEditorDialog> {
                   ),
                   decoration: BoxDecoration(
                     color: AppTheme.accent500.withAlpha(28),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     border: Border.all(
                       color: AppTheme.accent500.withAlpha(90),
                     ),

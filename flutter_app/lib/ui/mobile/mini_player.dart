@@ -265,18 +265,11 @@ class _MiniPlayerState extends State<MiniPlayer>
           margin: const EdgeInsets.fromLTRB(8, 0, 8, 4),
           height: 56,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: AppTheme.hairline),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.45),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+            border: Border.all(color: AppTheme.hairlineStrong),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm - 1),
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -284,6 +277,19 @@ class _MiniPlayerState extends State<MiniPlayer>
                   color: tint.surface,
                   duration: const Duration(milliseconds: 500),
                 ),
+                if (ctrl.isPlaying)
+                  Positioned(
+                    top: 6,
+                    left: 6,
+                    child: Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                        color: AppTheme.signalRec,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.only(left: 8, right: 4),
                   child: Row(

@@ -470,7 +470,7 @@ class _SearchViewState extends State<SearchView> {
                       ),
                       decoration: BoxDecoration(
                         color: AppTheme.zinc800.withValues(alpha: 0.70),
-                        borderRadius: BorderRadius.circular(5),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                         border: Border.all(color: AppTheme.zinc700),
                       ),
                       child: const Text(
@@ -986,7 +986,7 @@ class _SearchViewState extends State<SearchView> {
                     height: 40,
                     decoration: BoxDecoration(
                       color: AppTheme.zinc900,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                       border: Border.all(color: AppTheme.zinc800),
                     ),
                     child: const Icon(
@@ -1264,10 +1264,10 @@ class _SearchPlaylistCardState extends State<_SearchPlaylistCard> {
         color: _hovered
             ? AppTheme.zinc800.withValues(alpha: 0.70)
             : AppTheme.zinc900.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         child: InkWell(
           onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           child: Container(
             width: 152,
             padding: const EdgeInsets.all(10),
@@ -1280,7 +1280,7 @@ class _SearchPlaylistCardState extends State<_SearchPlaylistCard> {
                       Positioned.fill(
                         child: CoverArt(
                           path: pl.cover,
-                          borderRadius: 8,
+                          borderRadius: AppTheme.radiusXs,
                           iconSize: 32,
                           fallbackIcon: AppIcons.queue,
                         ),
@@ -1369,10 +1369,10 @@ class _SearchArtistCardState extends State<_SearchArtistCard> {
         color: _hovered
             ? AppTheme.zinc800.withValues(alpha: 0.70)
             : AppTheme.zinc900.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         child: InkWell(
           onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           child: Container(
             width: 148,
             padding: const EdgeInsets.all(10),
@@ -1458,10 +1458,10 @@ class _SearchAlbumCardState extends State<_SearchAlbumCard> {
         color: _hovered
             ? AppTheme.zinc800.withValues(alpha: 0.70)
             : AppTheme.zinc900.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         child: InkWell(
           onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Column(
@@ -1473,7 +1473,7 @@ class _SearchAlbumCardState extends State<_SearchAlbumCard> {
                     children: [
                       CoverArt(
                         path: album.cover,
-                        borderRadius: 8,
+                        borderRadius: AppTheme.radiusXs,
                         iconSize: 36,
                       ),
                       Positioned(
@@ -1550,10 +1550,10 @@ class _OnlineAlbumCardState extends State<_OnlineAlbumCard> {
         color: _hovered
             ? AppTheme.zinc800.withValues(alpha: 0.70)
             : AppTheme.zinc900.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         child: InkWell(
           onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           child: Container(
             width: 156,
             padding: const EdgeInsets.all(10),
@@ -1564,7 +1564,7 @@ class _OnlineAlbumCardState extends State<_OnlineAlbumCard> {
                   child: OnlineCoverArt(
                     coverUrl: album.coverUrl,
                     coverPath: album.cover,
-                    borderRadius: 8,
+                    borderRadius: AppTheme.radiusXs,
                     iconSize: 36,
                   ),
                 ),
@@ -1634,10 +1634,10 @@ class _OnlineTrackRowState extends State<_OnlineTrackRow> {
         color: _hovered
             ? AppTheme.zinc800.withValues(alpha: 0.45)
             : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         child: InkWell(
           onTap: widget.onPlay,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppTheme.radiusXs),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             child: Row(
@@ -1646,7 +1646,7 @@ class _OnlineTrackRowState extends State<_OnlineTrackRow> {
                   coverUrl: tr.coverUrl,
                   coverPath: tr.cover,
                   size: 42,
-                  borderRadius: 6,
+                  borderRadius: AppTheme.radiusXs,
                   iconSize: 20,
                   fallbackIcon: AppIcons.songs,
                 ),
@@ -1755,7 +1755,7 @@ class _YtDlpSetupCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.zinc900,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         border: Border.all(color: AppTheme.hairline),
       ),
       child: Column(
@@ -1793,7 +1793,7 @@ class _YtDlpSetupCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: BoxDecoration(
               color: AppTheme.zinc950,
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
               border: Border.all(color: AppTheme.hairline),
             ),
             child: Row(

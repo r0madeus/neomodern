@@ -964,7 +964,7 @@ class _Sidebar extends StatelessWidget {
                     padding: EdgeInsets.zero,
                     color: AppTheme.zinc900,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                       side: const BorderSide(color: AppTheme.zinc700),
                     ),
                     onSelected: (val) {
@@ -1085,7 +1085,7 @@ class _Sidebar extends StatelessWidget {
                     cover: PlaylistCoverWidget(
                       playlist: pl,
                       size: 48,
-                      borderRadius: 6,
+                      borderRadius: AppTheme.radiusXs,
                     ),
                   ),
               ],
@@ -1142,7 +1142,7 @@ class _Sidebar extends StatelessWidget {
                 child: Center(
                   child: InkWell(
                     onTap: onOpenProfiles,
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     child: Padding(
                       padding: const EdgeInsets.all(4),
                       child: ProfileAvatar(
@@ -1214,12 +1214,12 @@ class _Sidebar extends StatelessWidget {
         ? PlaylistCoverWidget(
             playlist: matchingPlaylist,
             size: 48,
-            borderRadius: 6,
+            borderRadius: AppTheme.radiusXs,
           )
         : CoverArt(
             path: item.coverPath,
             size: 48,
-            borderRadius: 6,
+            borderRadius: AppTheme.radiusXs,
             iconSize: 20,
             fallbackIcon:
                 isAlbum ? AppIcons.albums : AppIcons.queue,
@@ -1273,7 +1273,7 @@ class _LogoBadge extends StatelessWidget {
       width: 28,
       height: 28,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -1319,7 +1319,7 @@ class _CollapseButtonState extends State<_CollapseButton> {
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: _hovered ? AppTheme.zinc800 : Colors.transparent,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
             ),
             child: Icon(
               widget.collapsed
@@ -1507,7 +1507,7 @@ class _SidebarLibraryRowState extends State<_SidebarLibraryRow> {
                 child: Container(
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                   ),
                   alignment: Alignment.center,
                   child: Icon(
@@ -1534,7 +1534,7 @@ class _SidebarLibraryRowState extends State<_SidebarLibraryRow> {
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: bg,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
           ),
           child: widget.collapsed
               ? Center(child: coverWithOverlay)

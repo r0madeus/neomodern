@@ -221,7 +221,7 @@ class _MobileShellState extends State<MobileShell> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppTheme.zinc950,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 border: Border.all(color: AppTheme.zinc800),
               ),
               child: SelectableText(
@@ -495,7 +495,7 @@ class _MobileShellState extends State<MobileShell> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: AppTheme.zinc900,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                         border: Border.all(
                           color: AppTheme.accent500.withAlpha(110),
                         ),
@@ -985,7 +985,7 @@ class _HomeTabState extends State<_HomeTab> {
                     height: 64,
                     decoration: BoxDecoration(
                       color: AppTheme.accent500.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     ),
                     alignment: Alignment.center,
                     child: const NeoModernLogo(
@@ -2000,7 +2000,7 @@ class _SearchTabState extends State<_SearchTab> {
             height: 46,
             decoration: BoxDecoration(
               color: AppTheme.zinc100,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
@@ -2175,7 +2175,7 @@ class _SearchTabState extends State<_SearchTab> {
                   const SizedBox(height: 6),
                   for (final q in history)
                     InkWell(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                       onTap: () {
                         _searchCtrl.text = q;
                         _searchCtrl.selection = TextSelection.collapsed(
@@ -2424,7 +2424,7 @@ class _SearchTabState extends State<_SearchTab> {
                         CoverArt(
                           path: a.cover,
                           size: 112,
-                          borderRadius: 6,
+                          borderRadius: AppTheme.radiusXs,
                           iconSize: 32,
                         ),
                         const SizedBox(height: 6),
@@ -2490,7 +2490,7 @@ class _SearchTabState extends State<_SearchTab> {
                         CoverArt(
                           path: pl.cover,
                           size: 112,
-                          borderRadius: 6,
+                          borderRadius: AppTheme.radiusXs,
                           iconSize: 32,
                           fallbackIcon: AppIcons.queue,
                         ),
@@ -2587,7 +2587,7 @@ class _SearchTabState extends State<_SearchTab> {
                   height: 44,
                   decoration: BoxDecoration(
                     color: AppTheme.zinc900,
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     border: Border.all(color: AppTheme.zinc800),
                   ),
                   child: const Icon(
@@ -2755,7 +2755,7 @@ class _SearchTabState extends State<_SearchTab> {
                                   coverUrl: album.coverUrl,
                                   coverPath: album.cover,
                                   size: 112,
-                                  borderRadius: 6,
+                                  borderRadius: AppTheme.radiusXs,
                                   iconSize: 32,
                                 ),
                                 const SizedBox(height: 6),
@@ -2833,7 +2833,7 @@ class _SearchTabState extends State<_SearchTab> {
                                   coverUrl: pl.coverUrl,
                                   coverPath: pl.cover,
                                   size: 112,
-                                  borderRadius: 6,
+                                  borderRadius: AppTheme.radiusXs,
                                   iconSize: 32,
                                 ),
                                 const SizedBox(height: 6),
@@ -2903,7 +2903,7 @@ class _SearchTabState extends State<_SearchTab> {
                         coverUrl: track.coverUrl,
                         coverPath: track.cover,
                         size: 44,
-                        borderRadius: 6,
+                        borderRadius: AppTheme.radiusXs,
                         iconSize: 20,
                         fallbackIcon: AppIcons.songs,
                       ),
@@ -3071,7 +3071,7 @@ class _LibraryTabState extends State<_LibraryTab> {
       useRootNavigator: true,
       backgroundColor: AppTheme.zinc900,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSm)),
       ),
       builder: (sheetCtx) => SafeArea(
         child: Padding(
@@ -3652,12 +3652,12 @@ class _LibraryQuickAction extends StatelessWidget {
     return Material(
       color: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: const BorderSide(color: AppTheme.hairline),
       ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           child: Row(
@@ -3734,7 +3734,7 @@ class _LibraryGridTile extends StatelessWidget {
         aspectRatio: 1,
         child: PlaylistCoverWidget(
           playlist: entry.playlist!,
-          borderRadius: 6,
+          borderRadius: AppTheme.radiusXs,
         ),
       );
     } else if (entry.kind == 'artist') {
@@ -3754,7 +3754,7 @@ class _LibraryGridTile extends StatelessWidget {
         aspectRatio: 1,
         child: CoverArt(
           path: entry.cover,
-          borderRadius: 6,
+          borderRadius: AppTheme.radiusXs,
           iconSize: 28,
         ),
       );
@@ -3822,7 +3822,7 @@ class _LibraryListTile extends StatelessWidget {
       leading = PlaylistCoverWidget(
         playlist: entry.playlist!,
         size: 52,
-        borderRadius: 6,
+        borderRadius: AppTheme.radiusXs,
       );
     } else if (entry.kind == 'artist') {
       leading = ClipOval(
@@ -3838,7 +3838,7 @@ class _LibraryListTile extends StatelessWidget {
       leading = CoverArt(
         path: entry.cover,
         size: 52,
-        borderRadius: 6,
+        borderRadius: AppTheme.radiusXs,
         iconSize: 22,
       );
     }

@@ -40,15 +40,15 @@ class ProfileBadgeButton extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       child: Material(
         color: AppTheme.zinc900,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppTheme.radiusXs),
           hoverColor: AppTheme.zinc800,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
               border: Border.all(color: AppTheme.zinc800),
             ),
             child: Row(
@@ -128,7 +128,7 @@ Future<void> showProfileWelcomeDialog(
     builder: (dialogContext) => Dialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: const BorderSide(color: AppTheme.zinc800),
       ),
       child: ConstrainedBox(
@@ -170,7 +170,7 @@ Future<void> showProfileWelcomeDialog(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: AppTheme.zinc950.withValues(alpha: 0.72),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   border: Border.all(color: AppTheme.hairline),
                 ),
                 child: Column(
@@ -259,7 +259,7 @@ class _ProfileWelcomeBullet extends StatelessWidget {
           height: 28,
           decoration: BoxDecoration(
             color: AppTheme.accentMuted,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
           ),
           alignment: Alignment.center,
           child: Icon(icon, size: 14, color: AppTheme.accent400),
@@ -553,7 +553,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
         return Dialog(
           backgroundColor: AppTheme.zinc900,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             side: const BorderSide(color: AppTheme.zinc800),
           ),
           child: ConstrainedBox(
@@ -598,7 +598,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                       ),
                       decoration: BoxDecoration(
                         color: AppTheme.danger.withAlpha(32),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                         border: Border.all(
                           color: AppTheme.danger.withAlpha(90),
                         ),
@@ -627,7 +627,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                             color: isActive
                                 ? AppTheme.accentMuted
                                 : AppTheme.zinc950,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                             border: Border.all(
                               color: isActive
                                   ? AppTheme.accent500
@@ -635,7 +635,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                             ),
                           ),
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                             onTap: _busy || isActive ? null : () => _switchTo(p),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
@@ -1031,7 +1031,7 @@ class _ProfileLockOverlayState extends State<ProfileLockOverlay> {
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               color: AppTheme.zinc900,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               border: Border.all(color: AppTheme.zinc800),
             ),
             child: Column(

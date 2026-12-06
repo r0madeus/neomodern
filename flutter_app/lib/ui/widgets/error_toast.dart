@@ -164,7 +164,7 @@ class _ErrorToastOverlayState extends State<ErrorToastOverlay> {
                           padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
                           decoration: BoxDecoration(
                             color: AppTheme.zinc900,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                             border: Border.all(
                               color: AppTheme.danger.withValues(alpha: 0.55),
                             ),

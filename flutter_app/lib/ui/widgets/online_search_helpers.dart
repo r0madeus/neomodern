@@ -140,22 +140,22 @@ class _FilterPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: selected ? AppTheme.accent500 : AppTheme.zinc900,
-      borderRadius: BorderRadius.circular(9999),
+      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
       child: InkWell(
-        borderRadius: BorderRadius.circular(9999),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(9999),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
             border: Border.all(
-              color: selected ? AppTheme.accent500 : AppTheme.zinc800,
+              color: selected ? AppTheme.accent500 : AppTheme.hairline,
             ),
           ),
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: selected ? AppTheme.zinc950 : AppTheme.zinc200,
             ),
@@ -166,7 +166,7 @@ class _FilterPill extends StatelessWidget {
   }
 }
 
-/// Compact horizontal autocomplete suggestion pills shown below the search bar.
+/// Compact horizontal autocomplete suggestion tabs shown below the search bar.
 class SearchSuggestionsBar extends StatelessWidget {
   const SearchSuggestionsBar({
     super.key,
@@ -185,7 +185,7 @@ class SearchSuggestionsBar extends StatelessWidget {
     return Padding(
       padding: padding,
       child: SizedBox(
-        height: 32,
+        height: 30,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: suggestions.length,
@@ -194,15 +194,15 @@ class SearchSuggestionsBar extends StatelessWidget {
             final text = suggestions[i];
             return Material(
               color: AppTheme.zinc900,
-              borderRadius: BorderRadius.circular(9999),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
               child: InkWell(
-                borderRadius: BorderRadius.circular(9999),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 onTap: () => onSelect(text),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(9999),
-                    border: Border.all(color: AppTheme.zinc800),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
+                    border: Border.all(color: AppTheme.hairline),
                   ),
                   alignment: Alignment.center,
                   child: Row(
@@ -328,9 +328,9 @@ class InLibraryBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: AppTheme.accent500.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: AppTheme.accent500.withValues(alpha: 0.45)),
+        color: AppTheme.accent500.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
+        border: Border.all(color: AppTheme.hairlineStrong),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

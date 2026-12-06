@@ -128,7 +128,7 @@ class _HomeViewState extends State<HomeView> {
                 height: 64,
                 decoration: BoxDecoration(
                   color: AppTheme.accent950.withValues(alpha: 0.65),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 ),
                 child: const Icon(
                   AppIcons.library,
@@ -429,7 +429,7 @@ class _HomeViewState extends State<HomeView> {
           Container(
             decoration: BoxDecoration(
               color: AppTheme.zinc900.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               border: Border.all(color: AppTheme.zinc800),
             ),
             child: Column(
@@ -538,7 +538,7 @@ class _QuickAccessCardState extends State<_QuickAccessCard> {
             color: _hovered
                 ? AppTheme.zinc800.withValues(alpha: 0.80)
                 : AppTheme.zinc900.withValues(alpha: 0.70),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             border: Border.all(
               color: AppTheme.zinc800.withValues(alpha: 0.80),
             ),
@@ -655,7 +655,7 @@ class _MixCardState extends State<_MixCard> {
             color: _hovered
                 ? AppTheme.zinc800.withValues(alpha: 0.70)
                 : AppTheme.zinc900.withValues(alpha: 0.50),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             border: Border.all(
               color: AppTheme.zinc800.withValues(alpha: 0.70),
             ),
@@ -667,7 +667,7 @@ class _MixCardState extends State<_MixCard> {
                 children: [
                   Container(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.30),
@@ -679,7 +679,7 @@ class _MixCardState extends State<_MixCard> {
                     child: MixCoverArt(
                       mix: mix,
                       size: 160,
-                      borderRadius: 10,
+                      borderRadius: AppTheme.radiusXs,
                     ),
                   ),
                   Positioned(
@@ -777,7 +777,7 @@ class _HomeAlbumCardState extends State<_HomeAlbumCard> {
             color: _hovered
                 ? AppTheme.zinc800.withValues(alpha: 0.60)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -786,7 +786,7 @@ class _HomeAlbumCardState extends State<_HomeAlbumCard> {
                 children: [
                   Container(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.30),
@@ -798,7 +798,7 @@ class _HomeAlbumCardState extends State<_HomeAlbumCard> {
                     child: CoverArt(
                       path: album.cover,
                       size: 144,
-                      borderRadius: 8,
+                      borderRadius: AppTheme.radiusXs,
                       iconSize: 38,
                     ),
                   ),
@@ -884,7 +884,7 @@ class _MixDetailView extends StatelessWidget {
             cover: MixCoverArt(
               mix: mix,
               size: 208,
-              borderRadius: 6,
+              borderRadius: AppTheme.radiusXs,
             ),
             meta: Text('${mix.subtitle} • ${t('{n} tracks', {'n': detail.tracks.length})}'),
             playEnabled: detail.tracks.isNotEmpty,

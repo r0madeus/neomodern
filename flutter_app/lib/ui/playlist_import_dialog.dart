@@ -136,7 +136,7 @@ class _PlaylistImportPreviewDialogState
     return AlertDialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: BorderSide(color: AppTheme.hairline),
       ),
       title: Row(
@@ -157,7 +157,7 @@ class _PlaylistImportPreviewDialogState
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
               color: AppTheme.accent500.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
             ),
             child: Text(
               p.detectedFormat,
@@ -208,7 +208,7 @@ class _PlaylistImportPreviewDialogState
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: AppTheme.zinc800,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 border: Border.all(color: AppTheme.hairline),
               ),
               child: Row(
@@ -279,7 +279,7 @@ class _PlaylistImportPreviewDialogState
               child: Container(
                 decoration: BoxDecoration(
                   color: AppTheme.zinc950,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                   border: Border.all(color: AppTheme.hairline),
                 ),
                 child: _showUnmatched
@@ -575,7 +575,7 @@ class _PlaylistImportSourceDialogState
     return AlertDialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: BorderSide(color: AppTheme.hairline),
       ),
       title: Row(
@@ -815,7 +815,7 @@ class _BulkZipImportDialogState extends State<_BulkZipImportDialog> {
     return AlertDialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: BorderSide(color: AppTheme.hairline),
       ),
       title: Row(
@@ -861,7 +861,7 @@ class _BulkZipImportDialogState extends State<_BulkZipImportDialog> {
               child: Container(
                 decoration: BoxDecoration(
                   color: AppTheme.zinc950,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                   border: Border.all(color: AppTheme.hairline),
                 ),
                 child: ListView.separated(

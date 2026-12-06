@@ -138,32 +138,52 @@ class _PlayerBarState extends State<PlayerBar> {
                                       child: Stack(
                                         fit: StackFit.expand,
                                         children: [
-                                          CoverArt(
-                                            path: ctrl.currentCoverPath,
-                                            size: 48,
-                                            borderRadius: 2,
-                                            iconSize: 22,
-                                          ),
-                                          AnimatedOpacity(
-                                            opacity: _coverHovered ? 1.0 : 0.0,
-                                            duration: const Duration(
-                                              milliseconds: 150,
+                                            CoverArt(
+                                              path: ctrl.currentCoverPath,
+                                              size: 48,
+                                              borderRadius: AppTheme.radiusXs,
+                                              iconSize: 22,
                                             ),
-                                            child: Container(
-                                              decoration: BoxDecoration(
-                                                color: Colors.black
-                                                    .withValues(alpha: 0.50),
-                                                borderRadius:
-                                                    BorderRadius.circular(2),
+                                            if (ctrl.isPlaying)
+                                              Positioned(
+                                                top: 3,
+                                                right: 3,
+                                                child: Container(
+                                                  width: 7,
+                                                  height: 7,
+                                                  decoration: BoxDecoration(
+                                                    color: AppTheme.signalRec,
+                                                    shape: BoxShape.circle,
+                                                    border: Border.all(
+                                                      color: AppTheme.zinc950,
+                                                      width: 1,
+                                                    ),
+                                                  ),
+                                                ),
                                               ),
-                                              alignment: Alignment.center,
-                                              child: const Icon(
-                                                AppIcons.nowPlayingPanel,
-                                                size: 20,
-                                                color: Colors.white,
+                                            AnimatedOpacity(
+                                              opacity:
+                                                  _coverHovered ? 1.0 : 0.0,
+                                              duration: const Duration(
+                                                milliseconds: 150,
+                                              ),
+                                              child: Container(
+                                                decoration: BoxDecoration(
+                                                  color: Colors.black
+                                                      .withValues(alpha: 0.50),
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                    AppTheme.radiusXs,
+                                                  ),
+                                                ),
+                                                alignment: Alignment.center,
+                                                child: const Icon(
+                                                  AppIcons.nowPlayingPanel,
+                                                  size: 20,
+                                                  color: Colors.white,
+                                                ),
                                               ),
                                             ),
-                                          ),
                                         ],
                                       ),
                                     ),
@@ -819,7 +839,7 @@ class _SleepTimerPillState extends State<_SleepTimerPill> {
       tooltip: t('Sleep Timer active'),
       color: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: const BorderSide(color: AppTheme.zinc700),
       ),
       onSelected: (value) {

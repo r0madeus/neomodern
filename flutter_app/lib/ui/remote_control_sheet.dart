@@ -115,7 +115,7 @@ class _RemoteControlSheetState extends State<RemoteControlSheet> {
       height: sheetHeight,
       decoration: const BoxDecoration(
         color: AppTheme.zinc900,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSm)),
         border: Border(top: BorderSide(color: AppTheme.zinc800)),
       ),
       child: SafeArea(

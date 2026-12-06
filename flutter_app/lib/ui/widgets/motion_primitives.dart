@@ -474,7 +474,7 @@ class _AnimatedSaveButtonState extends State<AnimatedSaveButton>
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 color: _hovered ? hoverBg : Colors.transparent,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
               ),
               child: AnimatedBuilder(
                 animation: _popScale,

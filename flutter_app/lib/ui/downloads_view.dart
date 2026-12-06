@@ -423,7 +423,7 @@ class _DownloadRowCard extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppTheme.zinc900,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         border: Border.all(
           color: isFailed
               ? AppTheme.danger.withAlpha(120)
@@ -438,7 +438,7 @@ class _DownloadRowCard extends StatelessWidget {
               CoverArt(
                 path: job.cover,
                 size: 42,
-                borderRadius: 6,
+                borderRadius: AppTheme.radiusXs,
                 iconSize: 18,
                 fallbackIcon: AppIcons.download,
               ),
@@ -540,7 +540,7 @@ class _DownloadRowCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
               decoration: BoxDecoration(
                 color: AppTheme.danger.withAlpha(18),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 border: Border.all(color: AppTheme.danger.withAlpha(75)),
               ),
               child: Row(

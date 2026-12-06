@@ -119,7 +119,7 @@ class _PlaylistsViewState extends State<PlaylistsView> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.zinc900,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           side: const BorderSide(color: AppTheme.zinc800),
         ),
         title: Text(t('Delete Playlist'), style: const TextStyle(fontSize: 16)),
@@ -320,7 +320,7 @@ class _PlaylistsViewState extends State<PlaylistsView> {
               cover: PlaylistCoverWidget(
                 playlist: pl,
                 size: 208,
-                borderRadius: 6,
+                borderRadius: AppTheme.radiusXs,
               ),
               onCoverTap: () => showPlaylistCoverDialog(
                 context: context,
@@ -358,7 +358,7 @@ class _PlaylistsViewState extends State<PlaylistsView> {
                   tooltip: t('More options'),
                   color: AppTheme.zinc900,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     side: const BorderSide(color: AppTheme.zinc700),
                   ),
                   icon: Icon(

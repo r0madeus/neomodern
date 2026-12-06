@@ -32,7 +32,7 @@ Future<void> showQualityDuplicatesView({
     builder: (ctx) => Dialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: BorderSide(color: AppTheme.hairline),
       ),
       child: ConstrainedBox(
@@ -203,7 +203,7 @@ class _QualityDuplicatesBodyState extends State<_QualityDuplicatesBody> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.zinc900,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           side: BorderSide(color: AppTheme.hairline),
         ),
         title: Text(t('Delete duplicate file?')),
@@ -223,7 +223,7 @@ class _QualityDuplicatesBodyState extends State<_QualityDuplicatesBody> {
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: AppTheme.zinc950,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 border: Border.all(color: AppTheme.hairline),
               ),
               child: Text(
@@ -275,7 +275,7 @@ class _QualityDuplicatesBodyState extends State<_QualityDuplicatesBody> {
             margin: const EdgeInsets.only(bottom: 12),
             decoration: BoxDecoration(
               color: AppTheme.danger.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               border: Border.all(color: AppTheme.danger.withValues(alpha: 0.35)),
             ),
             child: Text(
@@ -290,7 +290,7 @@ class _QualityDuplicatesBodyState extends State<_QualityDuplicatesBody> {
             margin: const EdgeInsets.only(bottom: 12),
             decoration: BoxDecoration(
               color: AppTheme.accent500.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               border: Border.all(color: AppTheme.accent500.withValues(alpha: 0.35)),
             ),
             child: Text(
@@ -308,7 +308,7 @@ class _QualityDuplicatesBodyState extends State<_QualityDuplicatesBody> {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: AppTheme.zinc800,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               border: Border.all(color: AppTheme.hairline),
             ),
             child: Text(
@@ -339,7 +339,7 @@ class _QualityDuplicatesBodyState extends State<_QualityDuplicatesBody> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.zinc800,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         border: Border.all(color: AppTheme.hairline),
       ),
       child: Column(
@@ -397,7 +397,7 @@ class _QualityDuplicatesBodyState extends State<_QualityDuplicatesBody> {
           const SizedBox(height: 12),
           if (analyzed > 0) ...[
             ClipRRect(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
               child: SizedBox(
                 height: 10,
                 child: Row(
@@ -496,7 +496,7 @@ class _QualityDuplicatesBodyState extends State<_QualityDuplicatesBody> {
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: AppTheme.zinc800,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         border: Border.all(color: AppTheme.hairline),
       ),
       child: Column(
@@ -560,7 +560,7 @@ class _QualityDuplicatesBodyState extends State<_QualityDuplicatesBody> {
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
               decoration: BoxDecoration(
                 color: tierColor.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 border: Border.all(color: tierColor.withValues(alpha: 0.4)),
               ),
               child: Text(

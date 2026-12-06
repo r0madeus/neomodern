@@ -31,7 +31,7 @@ class QrMatrixView extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
       ),
       child: CustomPaint(
         size: Size.square(displaySize),
@@ -391,7 +391,7 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: AppTheme.zinc950,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     border: Border.all(color: AppTheme.zinc800),
                   ),
                   child: Row(
@@ -691,7 +691,7 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: AppTheme.zinc950,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   border: Border.all(color: AppTheme.zinc800),
                 ),
                 child: Row(
@@ -1143,7 +1143,7 @@ class _PeerRow extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: AppTheme.zinc950,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
               border: Border.all(color: AppTheme.danger.withValues(alpha: 0.5)),
             ),
             child: Column(
@@ -1221,7 +1221,7 @@ class _SectionCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppTheme.zinc900,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         border: Border.all(color: AppTheme.zinc800),
       ),
       child: Column(

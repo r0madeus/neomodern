@@ -744,22 +744,76 @@ impl MetadataService {
             })
             .await??
         };
-        if proposal.cover
-            && self.net.allowed(Feature::Metadata)
-            && !proposal.release_group_id.is_empty()
-            && !track_ids.is_empty()
-        {
+        let cover_track_ids: Vec<i64> = if !track_ids.is_empty() {
+            track_ids
+        } else {
+            proposal.tracks.iter().map(|t| t.track_id).collect()
+        };
+        if proposal.cover && self.net.allowed(Feature::Metadata) && !cover_track_ids.is_empty() {
             outcome.cover = self
-                .add_missing_cover(lib, &proposal, &track_ids, outcome.batch_id)
+                .add_missing_cover(lib, &proposal, &cover_track_ids, outcome.batch_id)
                 .await;
         }
         Ok(outcome)
     }
 
+    /// Fetches a missing cover for a single local album via iTunes (1000×1000)
+    /// then Deezer (1000×1000), saving it permanently into
+    /// `downloaded_album_covers_dir` and updating `albums.cover`.
+    pub async fn fetch_missing_album_cover(
+        &self,
+        lib: &Arc<Library>,
+        album: &AlbumRow,
+    ) -> Option<String> {
+        if !self.net.allowed(Feature::Metadata) {
+            return None;
+        }
+        if album
+            .cover
+            .as_deref()
+            .is_some_and(|c| Path::new(c).is_file())
+        {
+            return None;
+        }
+        let bytes = self
+            .mb
+            .fetch_catalog_cover(&album.album_artist, &album.title)
+            .await
+            .ok()
+            .flatten()?;
+        let ext = image_ext(&bytes)?;
+        let lib = Arc::clone(lib);
+        let album = album.clone();
+        blocking(move || {
+            let dir = lib.downloaded_album_covers_dir();
+            if let Err(e) = std::fs::create_dir_all(&dir) {
+                log::warn!("cannot create {}: {e}", dir.display());
+                return None;
+            }
+            let dest = dir.join(cover_file_name(
+                &album.album_artist,
+                &album.title,
+                album.year.map(i64::from),
+                ext,
+            ));
+            let done = crate::library::scan::write_atomic(&dest, &bytes)
+                .map_err(|e| log::warn!("cannot write cover {}: {e}", dest.display()))
+                .is_ok()
+                && lib
+                    .set_album_cover(album.id, &scan_display(&dest))
+                    .map_err(|e| log::warn!("cannot set cover: {e}"))
+                    .is_ok();
+            done.then(|| scan_display(&dest))
+        })
+        .await
+        .ok()
+        .flatten()
+    }
+
     /// Adds the release group's front cover to the albums of the written
     /// tracks that have none, and records it in `batch_id` so that undo
-    /// removes it again. Errors are logged, never fatal: the tags are
-    /// already written.
+    /// removes it again. Falls back to iTunes/Deezer when Cover Art Archive
+    /// has no cover. Errors are logged, never fatal.
     async fn add_missing_cover(
         &self,
         lib: &Arc<Library>,
@@ -787,13 +841,31 @@ impl MetadataService {
         if missing.is_empty() {
             return None;
         }
-        let bytes = match self.mb.front_cover(&proposal.release_group_id, 500).await {
-            Ok(Some(b)) => b,
-            Ok(None) => return None,
-            Err(e) => {
-                log::warn!("cover download failed: {e}");
-                return None;
+        let caa_bytes = if !proposal.release_group_id.is_empty() {
+            match self.mb.front_cover(&proposal.release_group_id, 1200).await {
+                Ok(Some(b)) => Some(b),
+                Ok(None) | Err(_) => {
+                    match self.mb.front_cover(&proposal.release_group_id, 500).await {
+                        Ok(Some(b)) => Some(b),
+                        Ok(None) => None,
+                        Err(e) => {
+                            log::warn!("cover download failed: {e}");
+                            None
+                        }
+                    }
+                }
             }
+        } else {
+            None
+        };
+        let bytes = match caa_bytes {
+            Some(b) => b,
+            None => self
+                .mb
+                .fetch_catalog_cover(&missing[0].album_artist, &missing[0].title)
+                .await
+                .ok()
+                .flatten()?,
         };
         let ext = image_ext(&bytes)?;
         let lib = Arc::clone(lib);

@@ -84,27 +84,43 @@ class OnlineCoverArt extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = coverUrl?.trim();
     if (url != null && url.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(borderRadius),
-        child: SizedBox(
+      final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+
+      Widget buildNet(double? logicalWidth) {
+        final baseWidth =
+            (logicalWidth != null && logicalWidth.isFinite && logicalWidth > 0)
+            ? logicalWidth
+            : 400.0;
+        final cacheWidth = (baseWidth * dpr).round().clamp(160, 1200);
+        return Image.network(
+          url,
           width: size,
           height: size,
-          child: Image.network(
-            url,
-            width: size,
-            height: size,
-            cacheWidth: size != null ? (size! * 2).round() : 360,
-            fit: BoxFit.cover,
-            gaplessPlayback: true,
-            errorBuilder: (_, _, _) => CoverArt(
-              path: coverPath,
-              size: size,
-              borderRadius: 0,
-              iconSize: iconSize,
-              fallbackIcon: fallbackIcon,
-            ),
+          cacheWidth: cacheWidth,
+          filterQuality: FilterQuality.medium,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          errorBuilder: (_, _, _) => CoverArt(
+            path: coverPath,
+            size: size,
+            borderRadius: 0,
+            iconSize: iconSize,
+            fallbackIcon: fallbackIcon,
           ),
-        ),
+        );
+      }
+
+      final Widget child = size != null
+          ? buildNet(size)
+          : LayoutBuilder(
+              builder: (_, constraints) => buildNet(
+                constraints.hasBoundedWidth ? constraints.maxWidth : null,
+              ),
+            );
+
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(borderRadius),
+        child: SizedBox(width: size, height: size, child: child),
       );
     }
 

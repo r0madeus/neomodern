@@ -121,16 +121,6 @@ class ModulesSettingsSection extends StatelessWidget {
               ),
               const Divider(height: 16, color: AppTheme.hairline),
               _ModuleRow(
-                icon: AppIcons.lyrics,
-                title: t('NetEase Lyrics Fallback'),
-                subtitle: t('Secondary lookup when LRCLIB has no match'),
-                trailing: _switch(
-                  value: net?.lyricsNetease ?? false,
-                  onChanged: offline ? null : controller.setLyricsNetease,
-                ),
-              ),
-              const Divider(height: 16, color: AppTheme.hairline),
-              _ModuleRow(
                 icon: AppIcons.albums,
                 title: t('Metadata & Artist Info'),
                 subtitle: t('MusicBrainz album tags, tracklists, and artist info'),

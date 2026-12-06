@@ -456,18 +456,30 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
     final p = avatarPath?.trim();
     if (p != null && p.isNotEmpty) {
       if (p.startsWith('http://') || p.startsWith('https://')) {
-        return Image.network(
-          p,
-          cacheWidth: 960,
-          fit: BoxFit.cover,
-          gaplessPlayback: true,
-          errorBuilder: (_, _, _) => TintedBackdrop.gradient(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [tint.top, tint.surface],
-            ),
-          ),
+        final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+        return LayoutBuilder(
+          builder: (_, constraints) {
+            final baseW = constraints.hasBoundedWidth &&
+                    constraints.maxWidth.isFinite &&
+                    constraints.maxWidth > 0
+                ? constraints.maxWidth
+                : 960.0;
+            final cacheWidth = (baseW * dpr).round().clamp(640, 1600);
+            return Image.network(
+              p,
+              cacheWidth: cacheWidth,
+              filterQuality: FilterQuality.medium,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => TintedBackdrop.gradient(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [tint.top, tint.surface],
+                ),
+              ),
+            );
+          },
         );
       }
       return CoverArt(
@@ -1386,13 +1398,16 @@ class _OnlineAlbumCover extends StatelessWidget {
         ? localOrPath
         : remote;
     if (url != null && url.isNotEmpty) {
+      final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+      final cacheWidth = (size * dpr).round().clamp(160, 1200);
       return ClipRRect(
         borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         child: Image.network(
           url,
           width: size,
           height: size,
-          cacheWidth: (size * 2).round(),
+          cacheWidth: cacheWidth,
+          filterQuality: FilterQuality.medium,
           fit: BoxFit.cover,
           gaplessPlayback: true,
           errorBuilder: (_, _, _) => _placeholder(),

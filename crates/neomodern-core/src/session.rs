@@ -31,10 +31,6 @@ fn default_autoplay() -> bool {
     true
 }
 
-fn default_lyrics_netease() -> bool {
-    true
-}
-
 fn default_true() -> bool {
     true
 }
@@ -230,10 +226,6 @@ pub struct SessionState {
     /// [`SessionStore`].
     #[serde(default)]
     pub lyrics_save: SaveMode,
-    /// Also search NetEase Cloud Music when LRCLIB has nothing. Owned by
-    /// [`SessionStore`].
-    #[serde(default = "default_lyrics_netease")]
-    pub lyrics_netease: bool,
     /// Autoplay (K18): fitting songs follow when the queue runs out.
     /// Owned by [`SessionStore`].
     #[serde(default = "default_autoplay")]
@@ -313,7 +305,6 @@ impl Default for SessionState {
             ytdlp_path: None,
             pinned: Vec::new(),
             lyrics_save: SaveMode::default(),
-            lyrics_netease: default_lyrics_netease(),
             autoplay: default_autoplay(),
             offline_mode: false,
             net_lyrics: true,
@@ -476,7 +467,6 @@ pub struct SessionStore {
     ytdlp_path: Mutex<Option<PathBuf>>,
     pinned: Mutex<Vec<PinnedRef>>,
     lyrics_save: Mutex<SaveMode>,
-    lyrics_netease: AtomicBool,
     autoplay: AtomicBool,
     welcome_done: AtomicBool,
     allow_phone_connections: AtomicBool,
@@ -503,7 +493,6 @@ impl SessionStore {
             ytdlp_path: Mutex::new(None),
             pinned: Mutex::new(Vec::new()),
             lyrics_save: Mutex::new(SaveMode::default()),
-            lyrics_netease: AtomicBool::new(default_lyrics_netease()),
             autoplay: AtomicBool::new(default_autoplay()),
             welcome_done: AtomicBool::new(false),
             allow_phone_connections: AtomicBool::new(false),
@@ -546,8 +535,6 @@ impl SessionStore {
             clean_opt_path(state.ytdlp_path.clone());
         *self.pinned.lock().unwrap_or_else(|e| e.into_inner()) = state.pinned.clone();
         *self.lyrics_save.lock().unwrap_or_else(|e| e.into_inner()) = state.lyrics_save;
-        self.lyrics_netease
-            .store(state.lyrics_netease, Ordering::SeqCst);
         self.autoplay.store(state.autoplay, Ordering::SeqCst);
         self.welcome_done
             .store(state.welcome_done, Ordering::SeqCst);
@@ -662,14 +649,6 @@ impl SessionStore {
             }
         }
         changed
-    }
-
-    pub fn lyrics_netease(&self) -> bool {
-        self.lyrics_netease.load(Ordering::SeqCst)
-    }
-
-    pub fn set_lyrics_netease(&self, enabled: bool) {
-        self.lyrics_netease.store(enabled, Ordering::SeqCst);
     }
 
     pub fn offline_mode(&self) -> bool {
@@ -829,7 +808,6 @@ impl SessionStore {
         state.ytdlp_path = self.ytdlp_path();
         state.pinned = self.pinned();
         state.lyrics_save = self.lyrics_save();
-        state.lyrics_netease = self.lyrics_netease();
         state.autoplay = self.autoplay();
         state.welcome_done = self.welcome_done();
         state.allow_phone_connections = self.allow_phone_connections();
@@ -997,7 +975,6 @@ mod tests {
                 },
             ],
             lyrics_save: SaveMode::Embed,
-            lyrics_netease: false,
             autoplay: false,
             offline_mode: true,
             net_lyrics: false,
@@ -1227,28 +1204,23 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let file = dir.path().join("session.json");
 
-        // Old files and missing files: sidecar saving, NetEase on.
+        // Old files and missing files: sidecar saving on.
         std::fs::write(&file, r#"{"volume":55.0}"#).unwrap();
         let state = load(&file);
         assert_eq!(state.lyrics_save, SaveMode::Sidecar);
-        assert!(state.lyrics_netease);
 
         let store = SessionStore::new(file.clone());
         assert_eq!(store.lyrics_save(), SaveMode::Sidecar);
-        assert!(store.lyrics_netease());
         store.set_lyrics_save(SaveMode::Off);
-        store.set_lyrics_netease(false);
         store.save_now(&SessionState::default());
         let json: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
         assert_eq!(json["lyricsSave"], "off");
-        assert_eq!(json["lyricsNetease"], false);
 
         let again = SessionStore::new(file);
         let state = again.load();
         assert_eq!(state.lyrics_save, SaveMode::Off);
         assert_eq!(again.lyrics_save(), SaveMode::Off);
-        assert!(!again.lyrics_netease());
     }
 
     #[test]

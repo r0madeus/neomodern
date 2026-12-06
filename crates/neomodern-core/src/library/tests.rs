@@ -2836,3 +2836,48 @@ fn daylist_and_hidden_duplicate_filtering() {
     e.lib.set_track_hidden(hide_id, false).unwrap();
     assert_eq!(e.lib.tracks_page(0, 10, SortOrder::Title).unwrap().len(), 4);
 }
+
+#[test]
+fn local_search_suggestions_ranks_prefixes_and_folds_turkish() {
+    let e = env();
+    tagged_wav(
+        &e.music.join("a/1.wav"),
+        &Meta {
+            title: "Şarkı Gecesi",
+            artist: "Şebnem Ferah",
+            album: "Perdeler",
+            album_artist: "Şebnem Ferah",
+            track: 1,
+            ..Default::default()
+        },
+    );
+    tagged_wav(
+        &e.music.join("b/1.wav"),
+        &Meta {
+            title: "Akşam Şarkısı",
+            artist: "Duman",
+            album: "Şehir",
+            album_artist: "Duman",
+            track: 1,
+            ..Default::default()
+        },
+    );
+    e.scan();
+    e.lib.create_playlist("Şebnem Seçkisi", &[]).unwrap();
+
+    // ASCII "seb" matches Turkish "Şebnem Ferah" and "Şebnem Seçkisi" via neofold.
+    let hits = e.lib.search_suggestions("seb", 6).unwrap();
+    assert_eq!(hits, vec!["Şebnem Ferah", "Şebnem Seçkisi"]);
+
+    // Exact match is omitted.
+    let exact = e.lib.search_suggestions("Şebnem Ferah", 6).unwrap();
+    assert!(!exact.iter().any(|s| s == "Şebnem Ferah"));
+
+    // Prefix ("Şarkı Gecesi") ranks before substring ("Akşam Şarkısı").
+    let ranked = e.lib.search_suggestions("sarki", 6).unwrap();
+    assert_eq!(ranked[0], "Şarkı Gecesi");
+    assert!(ranked.contains(&"Akşam Şarkısı".to_owned()));
+
+    // Single-character queries return empty.
+    assert!(e.lib.search_suggestions("s", 6).unwrap().is_empty());
+}

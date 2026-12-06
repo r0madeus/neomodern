@@ -169,6 +169,7 @@ class _ProfileAvatarState extends State<ProfileAvatar> {
                   width: widget.size,
                   height: widget.size,
                   fit: BoxFit.cover,
+                  filterQuality: FilterQuality.medium,
                   cacheWidth: cachePx,
                   gaplessPlayback: true,
                   errorBuilder: (_, _, _) => _buildMonogram(),

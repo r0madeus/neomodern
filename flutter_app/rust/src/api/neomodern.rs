@@ -1773,7 +1773,6 @@ fn source_label(source: LyricsSource) -> String {
         LyricsSource::LocalLrc => "Local .lrc".to_string(),
         LyricsSource::Embedded => "Embedded Tag".to_string(),
         LyricsSource::Lrclib => "LRCLIB".to_string(),
-        LyricsSource::Netease => "NetEase".to_string(),
     }
 }
 
@@ -2105,6 +2104,16 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
                             total: 0,
                             done: p.done,
                         });
+                        if p.done
+                            && let Some(state) = CORE.get()
+                        {
+                            spawn_missing_album_covers(
+                                Arc::clone(&state.library),
+                                Arc::clone(&state.metadata),
+                                state.session.clone(),
+                                state.event_tx.clone(),
+                            );
+                        }
                     }),
                     on_changed: Box::new(move |_version| {
                         if let Some(state) = CORE.get() {
@@ -3408,6 +3417,23 @@ pub struct UiQualitySummary {
     pub duplicate_groups: u64,
     pub extra_duplicate_tracks: u64,
     pub reclaimable_bytes: u64,
+    pub verified_lossless_count: u64,
+    pub suspect_transcode_count: u64,
+    pub padded_bit_depth_count: u64,
+    pub unverified_lossless_count: u64,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPcmVerification {
+    pub verdict: String,
+    pub cutoff_hz: u32,
+    pub sample_rate_hz: u32,
+    pub declared_bit_depth: Option<u8>,
+    pub effective_bit_depth: Option<u8>,
+    pub padded_bit_depth: bool,
+    pub dynamic_range_db: f32,
+    pub clipping_pct: f32,
+    pub spectrum_bins: Vec<u8>,
 }
 
 #[derive(Debug, Clone)]
@@ -3427,6 +3453,12 @@ pub struct UiDuplicateTrack {
     pub quality_tier: String,
     pub recommended_keep: bool,
     pub hidden: bool,
+    pub pcm_verdict: Option<String>,
+    pub pcm_cutoff_hz: Option<u32>,
+    pub pcm_effective_bits: Option<u8>,
+    pub pcm_dr_db: Option<f32>,
+    pub pcm_clipping_pct: Option<f32>,
+    pub pcm_spectrum_bins: Vec<u8>,
 }
 
 #[derive(Debug, Clone)]
@@ -3442,6 +3474,32 @@ pub fn library_analyze_quality(batch_limit: u32) -> Result<u32, String> {
     core()?
         .library
         .analyze_quality(limit)
+        .map_err(|e| e.to_string())
+}
+
+pub fn library_verify_track_pcm(track_id: i64, force: bool) -> Result<UiPcmVerification, String> {
+    let v = core()?
+        .library
+        .verify_track_pcm(track_id, force)
+        .map_err(|e| e.to_string())?;
+    Ok(UiPcmVerification {
+        verdict: v.verdict,
+        cutoff_hz: v.cutoff_hz,
+        sample_rate_hz: v.sample_rate_hz,
+        declared_bit_depth: v.declared_bit_depth,
+        effective_bit_depth: v.effective_bit_depth,
+        padded_bit_depth: v.padded_bit_depth,
+        dynamic_range_db: v.dynamic_range_db,
+        clipping_pct: v.clipping_pct,
+        spectrum_bins: v.spectrum_bins,
+    })
+}
+
+pub fn library_verify_lossless_batch(batch_limit: u32) -> Result<u32, String> {
+    let limit = batch_limit.clamp(1, 100);
+    core()?
+        .library
+        .verify_lossless_batch(limit)
         .map_err(|e| e.to_string())
 }
 
@@ -3462,6 +3520,10 @@ pub fn library_quality_summary() -> Result<UiQualitySummary, String> {
         duplicate_groups: s.duplicate_groups,
         extra_duplicate_tracks: s.extra_duplicate_tracks,
         reclaimable_bytes: s.reclaimable_bytes,
+        verified_lossless_count: s.verified_lossless_count,
+        suspect_transcode_count: s.suspect_transcode_count,
+        padded_bit_depth_count: s.padded_bit_depth_count,
+        unverified_lossless_count: s.unverified_lossless_count,
     })
 }
 
@@ -3495,6 +3557,12 @@ pub fn library_find_duplicates() -> Result<Vec<UiDuplicateGroup>, String> {
                     quality_tier: t.quality_tier,
                     recommended_keep: t.recommended_keep,
                     hidden: t.hidden,
+                    pcm_verdict: t.pcm_verdict,
+                    pcm_cutoff_hz: t.pcm_cutoff_hz,
+                    pcm_effective_bits: t.pcm_effective_bits,
+                    pcm_dr_db: t.pcm_dr_db,
+                    pcm_clipping_pct: t.pcm_clipping_pct,
+                    pcm_spectrum_bins: t.pcm_spectrum_bins,
                 })
                 .collect(),
         })
@@ -3927,12 +3995,8 @@ async fn lyrics_for_track_inner(
     let state = core()?;
     let lib = Arc::clone(&state.library);
     let lyrics = Arc::clone(&state.lyrics);
-    let opts = LyricsOptions::new(
-        state.session.lyrics_save(),
-        state.session.lyrics_netease() && state.session.net_allowed(Feature::Lyrics),
-        state.player.current_path(),
-    )
-    .with_queue_meta(Some((title, artist)));
+    let opts = LyricsOptions::new(state.session.lyrics_save(), state.player.current_path())
+        .with_queue_meta(Some((title, artist)));
 
     let result = lyrics
         .for_track_with(lib, path, duration_secs, force, &opts)
@@ -5349,17 +5413,27 @@ fn spawn_post_download_pipeline(
                                     }
                                 }
                             }
+                            // If album cover is still missing (e.g. MusicBrainz below 85% or CAA 404),
+                            // try iTunes (1000×1000) -> Deezer (1000×1000) directly.
+                            if let Ok(Some(album)) = lib.track_album(row.id)
+                                && !album
+                                    .cover
+                                    .as_deref()
+                                    .is_some_and(|c| Path::new(c).is_file())
+                                && metadata
+                                    .fetch_missing_album_cover(&lib, &album)
+                                    .await
+                                    .is_some()
+                            {
+                                any_updated = true;
+                            }
                         }
                     }
 
                     // Step 2: Pre-fetch synced/plain lyrics so offline playback has lyrics ready.
                     if session.net_allowed(Feature::Lyrics) {
-                        let opts = LyricsOptions::new(
-                            session.lyrics_save(),
-                            session.lyrics_netease() && session.net_allowed(Feature::Lyrics),
-                            player.current_path(),
-                        )
-                        .with_queue_meta(Some((row.title.clone(), row.artist.clone())));
+                        let opts = LyricsOptions::new(session.lyrics_save(), player.current_path())
+                            .with_queue_meta(Some((row.title.clone(), row.artist.clone())));
                         let duration_secs = row
                             .duration_ms
                             .filter(|&d| d > 0)
@@ -5377,6 +5451,98 @@ fn spawn_post_download_pipeline(
                     let _ = event_tx.send(UiEvent::DownloadsChanged);
                 }
             });
+        });
+}
+
+static ALBUM_COVER_FETCH_RUNNING: AtomicBool = AtomicBool::new(false);
+static ALBUM_COVER_TRIED: OnceLock<std::sync::Mutex<std::collections::HashSet<i64>>> =
+    OnceLock::new();
+
+/// Silently fetches missing album covers (iTunes 1000×1000 → Deezer 1000×1000)
+/// for local library albums in the background after scans finish. Single-flight,
+/// remembers tried album IDs per session, and strictly obeys `Feature::Metadata`.
+fn spawn_missing_album_covers(
+    lib: Arc<Library>,
+    metadata: Arc<MetadataService>,
+    session: Arc<SessionStore>,
+    event_tx: broadcast::Sender<UiEvent>,
+) {
+    if !session.net_allowed(Feature::Metadata) {
+        return;
+    }
+    if ALBUM_COVER_FETCH_RUNNING
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return;
+    }
+    let _ = std::thread::Builder::new()
+        .name("missing-album-covers".into())
+        .spawn(move || {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                else {
+                    return;
+                };
+                rt.block_on(async move {
+                    let tried = ALBUM_COVER_TRIED
+                        .get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()));
+                    let mut missing = Vec::new();
+                    let mut offset = 0u64;
+                    while let Ok(page) = lib.albums_page(offset, 500) {
+                        if page.is_empty() {
+                            break;
+                        }
+                        let count = page.len() as u64;
+                        for a in page {
+                            let has_file =
+                                a.cover.as_deref().is_some_and(|c| Path::new(c).is_file());
+                            if has_file {
+                                continue;
+                            }
+                            let title = a.title.trim();
+                            if title.is_empty() || title.eq_ignore_ascii_case("unknown album") {
+                                continue;
+                            }
+                            let already_tried = tried
+                                .lock()
+                                .unwrap_or_else(|e| e.into_inner())
+                                .contains(&a.id);
+                            if !already_tried {
+                                missing.push(a);
+                            }
+                        }
+                        if count < 500 {
+                            break;
+                        }
+                        offset += count;
+                    }
+
+                    for album in missing {
+                        if !session.net_allowed(Feature::Metadata) {
+                            break;
+                        }
+                        tried
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .insert(album.id);
+                        if metadata
+                            .fetch_missing_album_cover(&lib, &album)
+                            .await
+                            .is_some()
+                        {
+                            let _ = event_tx.send(UiEvent::LibraryChanged);
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                    }
+                });
+            }));
+            if result.is_err() {
+                log::warn!("missing-album-covers worker panicked");
+            }
+            ALBUM_COVER_FETCH_RUNNING.store(false, Ordering::SeqCst);
         });
 }
 
@@ -6055,7 +6221,29 @@ pub async fn online_search(query: String) -> Result<UiOnlineSearchResult, String
 
 pub async fn online_search_suggestions(query: String) -> Result<Vec<String>, String> {
     let state = core()?;
-    Ok(state.online.search_suggestions(&query).await)
+    let trimmed = query.trim();
+    if trimmed.chars().count() < 2 {
+        return Ok(Vec::new());
+    }
+    let mut out = state
+        .library
+        .search_suggestions(trimmed, 6)
+        .unwrap_or_default();
+    if out.len() < 6 {
+        let extra = state.online.cached_suggestions(trimmed, 6);
+        for item in extra {
+            if !out
+                .iter()
+                .any(|existing| existing.eq_ignore_ascii_case(&item))
+            {
+                out.push(item);
+                if out.len() >= 6 {
+                    break;
+                }
+            }
+        }
+    }
+    Ok(out)
 }
 
 pub async fn online_album_detail(album: UiOnlineAlbum) -> Result<UiOnlineAlbumDetail, String> {
@@ -6366,7 +6554,7 @@ fn build_net_settings(session: &SessionStore) -> UiNetSettings {
         allow_metadata: session.net_allowed(Feature::Metadata),
         allow_updates: session.net_allowed(Feature::Updates),
         lyrics_save,
-        lyrics_netease: session.lyrics_netease(),
+        lyrics_netease: false,
     }
 }
 
@@ -6409,10 +6597,8 @@ pub fn app_set_lyrics_save(mode: String) -> Result<UiNetSettings, String> {
     Ok(build_net_settings(&state.session))
 }
 
-pub fn app_set_lyrics_netease(enabled: bool) -> Result<UiNetSettings, String> {
+pub fn app_set_lyrics_netease(_enabled: bool) -> Result<UiNetSettings, String> {
     let state = core()?;
-    state.session.set_lyrics_netease(enabled);
-    state.session.save_now(&state.player.export_session());
     Ok(build_net_settings(&state.session))
 }
 

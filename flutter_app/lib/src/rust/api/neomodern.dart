@@ -12,7 +12,7 @@ part 'neomodern.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `auto_backup_to_ui`, `build_net_settings`, `build_profiles_state`, `build_tracks`, `cache_album_proposals`, `cache_track_proposals`, `cached_cover_color_only`, `cadence_to_string`, `compute_and_cache_cover_color`, `core`, `current_online_status`, `find_track_id_for_path`, `generate_provider_id`, `genre_row_to_ui`, `load_ui_prefs`, `lyrics_for_track_inner`, `map_apply_outcome`, `map_field_diff`, `map_lyrics_result`, `map_share_status`, `map_source_configs`, `map_track_candidates`, `norm_lib_match_key`, `normalize_language`, `online_queue_entry`, `parse_cadence`, `parse_pinned_kind`, `playlist_cover_mode_and_value`, `prefer_turkish_bio`, `qr_parts`, `refresh_player_meta`, `resolve_stream_save_folder`, `rgb_to_argb`, `sanitize_width`, `save_ui_prefs`, `share_block_label`, `source_label`, `spawn_post_download_pipeline`, `stats_to_ui`, `track_candidate_id`, `validate_and_normalize_ui_prefs`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CoreEventSink`, `CoreJamOnlineBridge`, `CoreState`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `cached_path_for_url`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `emit`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `resolve_and_cache`, `search_online`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `cached_path_for_url`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `emit`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `resolve_and_cache`, `search_online`
 
 Future<UiPlayerSnapshot> initCore({
   required String dataDir,
@@ -396,6 +396,19 @@ Future<int> libraryAnalyzeQuality({required int batchLimit}) => RustLib
     .instance
     .api
     .crateApiNeomodernLibraryAnalyzeQuality(batchLimit: batchLimit);
+
+Future<UiPcmVerification> libraryVerifyTrackPcm({
+  required PlatformInt64 trackId,
+  required bool force,
+}) => RustLib.instance.api.crateApiNeomodernLibraryVerifyTrackPcm(
+  trackId: trackId,
+  force: force,
+);
+
+Future<int> libraryVerifyLosslessBatch({required int batchLimit}) => RustLib
+    .instance
+    .api
+    .crateApiNeomodernLibraryVerifyLosslessBatch(batchLimit: batchLimit);
 
 Future<UiQualitySummary> libraryQualitySummary() =>
     RustLib.instance.api.crateApiNeomodernLibraryQualitySummary();
@@ -1860,6 +1873,12 @@ class UiDuplicateTrack {
   final String qualityTier;
   final bool recommendedKeep;
   final bool hidden;
+  final String? pcmVerdict;
+  final int? pcmCutoffHz;
+  final int? pcmEffectiveBits;
+  final double? pcmDrDb;
+  final double? pcmClippingPct;
+  final Uint8List pcmSpectrumBins;
 
   const UiDuplicateTrack({
     required this.id,
@@ -1877,6 +1896,12 @@ class UiDuplicateTrack {
     required this.qualityTier,
     required this.recommendedKeep,
     required this.hidden,
+    this.pcmVerdict,
+    this.pcmCutoffHz,
+    this.pcmEffectiveBits,
+    this.pcmDrDb,
+    this.pcmClippingPct,
+    required this.pcmSpectrumBins,
   });
 
   @override
@@ -1895,7 +1920,13 @@ class UiDuplicateTrack {
       qualityScore.hashCode ^
       qualityTier.hashCode ^
       recommendedKeep.hashCode ^
-      hidden.hashCode;
+      hidden.hashCode ^
+      pcmVerdict.hashCode ^
+      pcmCutoffHz.hashCode ^
+      pcmEffectiveBits.hashCode ^
+      pcmDrDb.hashCode ^
+      pcmClippingPct.hashCode ^
+      pcmSpectrumBins.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1916,7 +1947,13 @@ class UiDuplicateTrack {
           qualityScore == other.qualityScore &&
           qualityTier == other.qualityTier &&
           recommendedKeep == other.recommendedKeep &&
-          hidden == other.hidden;
+          hidden == other.hidden &&
+          pcmVerdict == other.pcmVerdict &&
+          pcmCutoffHz == other.pcmCutoffHz &&
+          pcmEffectiveBits == other.pcmEffectiveBits &&
+          pcmDrDb == other.pcmDrDb &&
+          pcmClippingPct == other.pcmClippingPct &&
+          pcmSpectrumBins == other.pcmSpectrumBins;
 }
 
 class UiDynamicMix {
@@ -3217,6 +3254,57 @@ class UiPartyUpNext {
           addedBy == other.addedBy;
 }
 
+class UiPcmVerification {
+  final String verdict;
+  final int cutoffHz;
+  final int sampleRateHz;
+  final int? declaredBitDepth;
+  final int? effectiveBitDepth;
+  final bool paddedBitDepth;
+  final double dynamicRangeDb;
+  final double clippingPct;
+  final Uint8List spectrumBins;
+
+  const UiPcmVerification({
+    required this.verdict,
+    required this.cutoffHz,
+    required this.sampleRateHz,
+    this.declaredBitDepth,
+    this.effectiveBitDepth,
+    required this.paddedBitDepth,
+    required this.dynamicRangeDb,
+    required this.clippingPct,
+    required this.spectrumBins,
+  });
+
+  @override
+  int get hashCode =>
+      verdict.hashCode ^
+      cutoffHz.hashCode ^
+      sampleRateHz.hashCode ^
+      declaredBitDepth.hashCode ^
+      effectiveBitDepth.hashCode ^
+      paddedBitDepth.hashCode ^
+      dynamicRangeDb.hashCode ^
+      clippingPct.hashCode ^
+      spectrumBins.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPcmVerification &&
+          runtimeType == other.runtimeType &&
+          verdict == other.verdict &&
+          cutoffHz == other.cutoffHz &&
+          sampleRateHz == other.sampleRateHz &&
+          declaredBitDepth == other.declaredBitDepth &&
+          effectiveBitDepth == other.effectiveBitDepth &&
+          paddedBitDepth == other.paddedBitDepth &&
+          dynamicRangeDb == other.dynamicRangeDb &&
+          clippingPct == other.clippingPct &&
+          spectrumBins == other.spectrumBins;
+}
+
 class UiPeerStatus {
   final String id;
   final String name;
@@ -3733,6 +3821,10 @@ class UiQualitySummary {
   final BigInt duplicateGroups;
   final BigInt extraDuplicateTracks;
   final BigInt reclaimableBytes;
+  final BigInt verifiedLosslessCount;
+  final BigInt suspectTranscodeCount;
+  final BigInt paddedBitDepthCount;
+  final BigInt unverifiedLosslessCount;
 
   const UiQualitySummary({
     required this.totalTracks,
@@ -3746,6 +3838,10 @@ class UiQualitySummary {
     required this.duplicateGroups,
     required this.extraDuplicateTracks,
     required this.reclaimableBytes,
+    required this.verifiedLosslessCount,
+    required this.suspectTranscodeCount,
+    required this.paddedBitDepthCount,
+    required this.unverifiedLosslessCount,
   });
 
   @override
@@ -3760,7 +3856,11 @@ class UiQualitySummary {
       lowCount.hashCode ^
       duplicateGroups.hashCode ^
       extraDuplicateTracks.hashCode ^
-      reclaimableBytes.hashCode;
+      reclaimableBytes.hashCode ^
+      verifiedLosslessCount.hashCode ^
+      suspectTranscodeCount.hashCode ^
+      paddedBitDepthCount.hashCode ^
+      unverifiedLosslessCount.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3777,7 +3877,11 @@ class UiQualitySummary {
           lowCount == other.lowCount &&
           duplicateGroups == other.duplicateGroups &&
           extraDuplicateTracks == other.extraDuplicateTracks &&
-          reclaimableBytes == other.reclaimableBytes;
+          reclaimableBytes == other.reclaimableBytes &&
+          verifiedLosslessCount == other.verifiedLosslessCount &&
+          suspectTranscodeCount == other.suspectTranscodeCount &&
+          paddedBitDepthCount == other.paddedBitDepthCount &&
+          unverifiedLosslessCount == other.unverifiedLosslessCount;
 }
 
 class UiRecentListenEvent {

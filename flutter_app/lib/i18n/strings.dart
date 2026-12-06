@@ -565,7 +565,6 @@ class AppStrings {
     'Sidecar (.lrc)': 'Yan dosya (.lrc)',
     'Embed in audio file': 'Ses dosyasına göm',
     'Do not save': 'Kaydetme',
-    'NetEase lyrics fallback': 'NetEase şarkı sözü yedeği',
 
     // Lyrics coverage & sharing
     'Lyrics Coverage': 'Şarkı Sözü Kapsamı',
@@ -1140,7 +1139,6 @@ class AppStrings {
         'MusicBrainz albüm etiketleri, parça listeleri ve sanatçı bilgisi',
     'My Computer': 'Bilgisayarım',
     'Name': 'Ad',
-    'NetEase Lyrics Fallback': 'NetEase Yedek Şarkı Sözü',
     'Network access for lyrics is currently disabled.':
         'Şarkı sözleri için ağ erişimi şu anda kapalı.',
     'New Code': 'Yeni Kod',
@@ -1314,6 +1312,19 @@ class AppStrings {
     'Import {n} lists': '{n} listeyi aktar',
     'Imported {lists} playlists ({matched} local + {pending} cloud tracks)':
         '{lists} liste aktarıldı ({matched} yerel + {pending} bulut parça)',
+    'PCM verification (spectral & bit-depth)':
+        'PCM doğrulama (spektrum ve bit derinliği)',
+    'Verify lossless (PCM)': 'Kayıpsızları doğrula (PCM)',
+    'Verifying PCM': 'PCM doğrulanıyor',
+    'Verified {n} lossless tracks via PCM':
+        '{n} kayıpsız parça PCM ile doğrulandı',
+    'All lossless tracks are already verified':
+        'Tüm kayıpsız parçalar zaten doğrulandı',
+    'Inspect spectrum (PCM)': 'Spektrumu incele (PCM)',
+    'Verified': 'Doğrulandı',
+    'Suspect transcode': 'Şüpheli transcode',
+    'Padded 24→16 bit': 'Doldurulmuş 24→16 bit',
+    'Unverified': 'Doğrulanmadı',
   };
 }
 

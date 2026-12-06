@@ -369,6 +369,10 @@ impl MbClient {
             "{}/release-group/{release_group_id}/front-{size}",
             self.cfg.caa_base_url.trim_end_matches('/')
         );
+        self.download_cover_url(&url).await
+    }
+
+    async fn download_cover_url(&self, url: &str) -> Result<Option<Vec<u8>>, MetadataError> {
         let mut res = self.http()?.get(url).send().await?;
         match res.status() {
             StatusCode::OK => {
@@ -391,6 +395,175 @@ impl MbClient {
             status => Err(MetadataError::Status(status.as_u16())),
         }
     }
+
+    /// Searches iTunes (1000×1000) then Deezer (1000×1000) for a matching album
+    /// front cover. Respects `NetPolicy` (`Feature::Metadata`) and skips network
+    /// calls when configured against a local mock server in unit tests.
+    pub async fn fetch_catalog_cover(
+        &self,
+        artist: &str,
+        album: &str,
+    ) -> Result<Option<Vec<u8>>, MetadataError> {
+        let http = self.http()?;
+        // Unit tests override `caa_base_url` to a local mock server; never hit
+        // external public APIs during hermetic tests.
+        if !self
+            .cfg
+            .caa_base_url
+            .starts_with("https://coverartarchive.org")
+        {
+            return Ok(None);
+        }
+        let album_clean = album.trim();
+        let artist_clean = artist.trim();
+        if album_clean.is_empty() || album_clean.eq_ignore_ascii_case("unknown album") {
+            return Ok(None);
+        }
+        let query = if artist_clean.is_empty()
+            || artist_clean.eq_ignore_ascii_case("various artists")
+            || artist_clean.eq_ignore_ascii_case("unknown artist")
+        {
+            album_clean.to_owned()
+        } else {
+            format!("{artist_clean} {album_clean}")
+        };
+
+        // 1. iTunes Search API (1000×1000)
+        if let Some(url) =
+            find_itunes_album_cover_url(http, &query, artist_clean, album_clean).await
+            && let Ok(Some(bytes)) = self.download_cover_url(&url).await
+        {
+            return Ok(Some(bytes));
+        }
+
+        // 2. Deezer Public API (1000×1000 cover_xl / cover_big)
+        if let Some(url) =
+            find_deezer_album_cover_url(http, &query, artist_clean, album_clean).await
+            && let Ok(Some(bytes)) = self.download_cover_url(&url).await
+        {
+            return Ok(Some(bytes));
+        }
+
+        Ok(None)
+    }
+}
+
+fn cover_match_ok(
+    wanted_artist: &str,
+    wanted_album: &str,
+    cand_artist: &str,
+    cand_album: &str,
+) -> bool {
+    let album_sim = super::scoring::similarity(wanted_album, cand_album);
+    if album_sim < 0.72 {
+        return false;
+    }
+    let wa = wanted_artist.trim();
+    if wa.is_empty()
+        || wa.eq_ignore_ascii_case("various artists")
+        || wa.eq_ignore_ascii_case("unknown artist")
+    {
+        return album_sim >= 0.85;
+    }
+    super::scoring::similarity(wa, cand_artist) >= 0.62
+}
+
+async fn find_itunes_album_cover_url(
+    http: &reqwest::Client,
+    query: &str,
+    wanted_artist: &str,
+    wanted_album: &str,
+) -> Option<String> {
+    #[derive(Deserialize)]
+    struct Resp {
+        #[serde(default)]
+        results: Vec<Item>,
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Item {
+        #[serde(default)]
+        collection_name: String,
+        #[serde(default)]
+        artist_name: String,
+        #[serde(default)]
+        artwork_url100: Option<String>,
+    }
+    let resp = http
+        .get("https://itunes.apple.com/search")
+        .query(&[("term", query), ("entity", "album"), ("limit", "5")])
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let text = crate::net::read_text_limited(resp, 512 * 1024).await.ok()?;
+    let parsed: Resp = serde_json::from_str(&text).ok()?;
+    for item in parsed.results {
+        if cover_match_ok(
+            wanted_artist,
+            wanted_album,
+            &item.artist_name,
+            &item.collection_name,
+        ) && let Some(url) = item.artwork_url100.filter(|u| !u.trim().is_empty())
+        {
+            return Some(url.replace("100x100bb", "1000x1000bb"));
+        }
+    }
+    None
+}
+
+async fn find_deezer_album_cover_url(
+    http: &reqwest::Client,
+    query: &str,
+    wanted_artist: &str,
+    wanted_album: &str,
+) -> Option<String> {
+    #[derive(Deserialize)]
+    struct Resp {
+        #[serde(default)]
+        data: Vec<Item>,
+    }
+    #[derive(Deserialize)]
+    struct Artist {
+        #[serde(default)]
+        name: String,
+    }
+    #[derive(Deserialize)]
+    struct Item {
+        #[serde(default)]
+        title: String,
+        #[serde(default)]
+        artist: Option<Artist>,
+        #[serde(default)]
+        cover_xl: Option<String>,
+        #[serde(default)]
+        cover_big: Option<String>,
+    }
+    let resp = http
+        .get("https://api.deezer.com/search/album")
+        .query(&[("q", query), ("limit", "5")])
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let text = crate::net::read_text_limited(resp, 512 * 1024).await.ok()?;
+    let parsed: Resp = serde_json::from_str(&text).ok()?;
+    for item in parsed.data {
+        let artist_name = item.artist.as_ref().map(|a| a.name.as_str()).unwrap_or("");
+        if cover_match_ok(wanted_artist, wanted_album, artist_name, &item.title)
+            && let Some(url) = item
+                .cover_xl
+                .filter(|u| !u.trim().is_empty())
+                .or_else(|| item.cover_big.filter(|u| !u.trim().is_empty()))
+        {
+            return Some(url);
+        }
+    }
+    None
 }
 
 #[cfg(test)]

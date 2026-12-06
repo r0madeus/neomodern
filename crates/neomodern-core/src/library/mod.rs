@@ -1995,8 +1995,9 @@ fn encode_cover_jpeg(image_path: &Path) -> Result<Vec<u8>> {
         .with_guessed_format()?
         .decode()
         .map_err(|e| LibraryError::Other(format!("invalid image: {e}")))?;
+    let side = img.width().min(img.height()).clamp(1, 1000);
     let rgb = img
-        .resize_to_fill(600, 600, image::imageops::FilterType::Triangle)
+        .resize_to_fill(side, side, image::imageops::FilterType::Lanczos3)
         .into_rgb8();
     let mut buf = Vec::new();
     rgb.write_to(

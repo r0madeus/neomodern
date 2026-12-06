@@ -762,11 +762,14 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
   Widget _buildArtistAvatar(String? path) {
     final p = path?.trim();
     if (p != null && (p.startsWith('http://') || p.startsWith('https://'))) {
+      final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+      final cacheWidth = (164 * dpr).round().clamp(320, 1200);
       return Image.network(
         p,
         width: 164,
         height: 164,
-        cacheWidth: 640,
+        cacheWidth: cacheWidth,
+        filterQuality: FilterQuality.medium,
         fit: BoxFit.cover,
         gaplessPlayback: true,
         errorBuilder: (_, _, _) => const CoverArt(
@@ -1365,13 +1368,16 @@ class _MobileOnlineAlbumCover extends StatelessWidget {
         ? localOrPath
         : remote;
     if (url != null && url.isNotEmpty) {
+      final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+      final cacheWidth = (size * dpr).round().clamp(160, 1200);
       return ClipRRect(
         borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         child: Image.network(
           url,
           width: size,
           height: size,
-          cacheWidth: (size * 2).round(),
+          cacheWidth: cacheWidth,
+          filterQuality: FilterQuality.medium,
           fit: BoxFit.cover,
           gaplessPlayback: true,
           errorBuilder: (_, _, _) => _placeholder(),

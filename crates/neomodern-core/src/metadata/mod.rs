@@ -787,13 +787,16 @@ impl MetadataService {
         if missing.is_empty() {
             return None;
         }
-        let bytes = match self.mb.front_cover(&proposal.release_group_id, 500).await {
+        let bytes = match self.mb.front_cover(&proposal.release_group_id, 1200).await {
             Ok(Some(b)) => b,
-            Ok(None) => return None,
-            Err(e) => {
-                log::warn!("cover download failed: {e}");
-                return None;
-            }
+            Ok(None) | Err(_) => match self.mb.front_cover(&proposal.release_group_id, 500).await {
+                Ok(Some(b)) => b,
+                Ok(None) => return None,
+                Err(e) => {
+                    log::warn!("cover download failed: {e}");
+                    return None;
+                }
+            },
         };
         let ext = image_ext(&bytes)?;
         let lib = Arc::clone(lib);

@@ -34,7 +34,7 @@ fn parses_itunes_album_search_and_upgrades_artwork() {
     assert_eq!(albums[0].track_count, 14);
     assert_eq!(
         albums[0].cover_url.as_deref(),
-        Some("https://example.com/600x600bb.jpg")
+        Some("https://example.com/1000x1000bb.jpg")
     );
 }
 

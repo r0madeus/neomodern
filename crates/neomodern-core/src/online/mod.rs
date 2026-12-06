@@ -2471,6 +2471,8 @@ struct DeezerArtistSearchItem {
     #[serde(default)]
     picture_big: Option<String>,
     #[serde(default)]
+    picture_xl: Option<String>,
+    #[serde(default)]
     nb_album: u32,
 }
 
@@ -2502,8 +2504,9 @@ async fn fetch_deezer_artists(
             continue;
         }
         let image_url = item
-            .picture_big
+            .picture_xl
             .filter(|s| !s.trim().is_empty())
+            .or_else(|| item.picture_big.filter(|s| !s.trim().is_empty()))
             .or_else(|| item.picture_medium.filter(|s| !s.trim().is_empty()));
         out.push(OnlineArtist {
             id: format!("deezer:{}", item.id),
@@ -2719,6 +2722,8 @@ struct DeezerTrackList {
 struct DeezerTrackAlbumRef {
     #[serde(default)]
     title: String,
+    #[serde(default)]
+    cover_xl: Option<String>,
     #[serde(default)]
     cover_big: Option<String>,
     #[serde(default)]
@@ -2962,7 +2967,8 @@ pub(crate) fn parse_deezer_playlist_detail(
         let (track_album, track_cover_url) = match item.album {
             Some(a) => (
                 a.title.trim().to_owned(),
-                first_non_empty(&[a.cover_big, a.cover_medium]).or_else(|| album.cover_url.clone()),
+                first_non_empty(&[a.cover_xl, a.cover_big, a.cover_medium])
+                    .or_else(|| album.cover_url.clone()),
             ),
             None => (String::new(), album.cover_url.clone()),
         };
@@ -4093,7 +4099,7 @@ fn parse_year(iso: Option<&str>) -> Option<i32> {
 }
 
 fn highres_itunes_cover(url: Option<&str>) -> Option<String> {
-    url.map(|u| u.replace("100x100bb", "600x600bb"))
+    url.map(|u| u.replace("100x100bb", "1000x1000bb"))
 }
 
 pub fn parse_itunes_albums(json: &str) -> Result<Vec<OnlineAlbum>, OnlineError> {

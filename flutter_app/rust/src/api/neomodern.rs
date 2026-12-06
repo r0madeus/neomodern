@@ -6055,7 +6055,29 @@ pub async fn online_search(query: String) -> Result<UiOnlineSearchResult, String
 
 pub async fn online_search_suggestions(query: String) -> Result<Vec<String>, String> {
     let state = core()?;
-    Ok(state.online.search_suggestions(&query).await)
+    let trimmed = query.trim();
+    if trimmed.chars().count() < 2 {
+        return Ok(Vec::new());
+    }
+    let mut out = state
+        .library
+        .search_suggestions(trimmed, 6)
+        .unwrap_or_default();
+    if out.len() < 6 {
+        let extra = state.online.cached_suggestions(trimmed, 6);
+        for item in extra {
+            if !out
+                .iter()
+                .any(|existing| existing.eq_ignore_ascii_case(&item))
+            {
+                out.push(item);
+                if out.len() >= 6 {
+                    break;
+                }
+            }
+        }
+    }
+    Ok(out)
 }
 
 pub async fn online_album_detail(album: UiOnlineAlbum) -> Result<UiOnlineAlbumDetail, String> {

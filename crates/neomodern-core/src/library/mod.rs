@@ -816,6 +816,10 @@ impl Library {
         db::search_albums_page(&self.conn(), offset, limit.min(1000), query)
     }
 
+    pub fn search_suggestions(&self, query: &str, limit: usize) -> Result<Vec<String>> {
+        db::search_suggestions(&self.conn(), query, limit.min(20))
+    }
+
     pub fn album_info(&self, album_id: i64) -> Result<Option<AlbumRow>> {
         db::album_info(&self.conn(), album_id)
     }

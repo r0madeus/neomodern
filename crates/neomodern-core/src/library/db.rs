@@ -1433,6 +1433,86 @@ pub fn search_albums_page(
     })
 }
 
+/// Returns local autocomplete suggestions from artists, albums, tracks and
+/// playlists using diacritic/Turkish-aware `neofold()` matching.
+/// Prefix matches rank before substring matches; exact query matches are
+/// omitted and results are deduplicated by folded text.
+pub fn search_suggestions(conn: &Connection, query: &str, limit: usize) -> Result<Vec<String>> {
+    let trimmed = query.trim();
+    if trimmed.chars().count() < 2 || limit == 0 {
+        return Ok(Vec::new());
+    }
+    let folded = fold_search_text(trimmed);
+    if folded.is_empty() {
+        return Ok(Vec::new());
+    }
+    let escaped = escape_like(&folded);
+    let prefix = format!("{escaped}%");
+    let sub = format!("%{escaped}%");
+    let fetch_cap = (limit.saturating_mul(4)).max(16) as i64;
+
+    let sql = "
+        SELECT label FROM (
+            SELECT label, MIN(rank) AS best_rank, MIN(kind) AS best_kind
+            FROM (
+                SELECT ta.artist AS label,
+                       CASE WHEN neofold(ta.artist) LIKE ?1 ESCAPE '\\' THEN 0 ELSE 1 END AS rank,
+                       0 AS kind
+                FROM track_artists ta
+                WHERE neofold(ta.artist) LIKE ?2 ESCAPE '\\'
+                  AND neofold(ta.artist) <> ?3
+                UNION ALL
+                SELECT a.title AS label,
+                       CASE WHEN neofold(a.title) LIKE ?1 ESCAPE '\\' THEN 0 ELSE 1 END AS rank,
+                       1 AS kind
+                FROM albums a
+                WHERE neofold(a.title) LIKE ?2 ESCAPE '\\'
+                  AND neofold(a.title) <> ?3
+                UNION ALL
+                SELECT t.title AS label,
+                       CASE WHEN neofold(t.title) LIKE ?1 ESCAPE '\\' THEN 0 ELSE 1 END AS rank,
+                       2 AS kind
+                FROM tracks t
+                WHERE neofold(t.title) LIKE ?2 ESCAPE '\\'
+                  AND neofold(t.title) <> ?3
+                UNION ALL
+                SELECT p.name AS label,
+                       CASE WHEN neofold(p.name) LIKE ?1 ESCAPE '\\' THEN 0 ELSE 1 END AS rank,
+                       3 AS kind
+                FROM playlists p
+                WHERE neofold(p.name) LIKE ?2 ESCAPE '\\'
+                  AND neofold(p.name) <> ?3
+            )
+            GROUP BY neofold(label)
+        )
+        ORDER BY best_rank, best_kind, label COLLATE neoalpha
+        LIMIT ?4
+    ";
+
+    let mut st = conn.prepare(sql)?;
+    let rows = st.query_map(rusqlite::params![prefix, sub, folded, fetch_cap], |r| {
+        r.get::<_, String>(0)
+    })?;
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::with_capacity(limit);
+    for row in rows {
+        let label = row?;
+        let t = label.trim();
+        if t.is_empty() {
+            continue;
+        }
+        let key = fold_search_text(t);
+        if key == folded || !seen.insert(key) {
+            continue;
+        }
+        out.push(t.to_owned());
+        if out.len() >= limit {
+            break;
+        }
+    }
+    Ok(out)
+}
+
 const ALBUM_TRACK_ORDER: &str = "t.disc_no, t.track_no, t.title, t.id";
 
 pub fn album_info(conn: &Connection, album_id: i64) -> Result<Option<AlbumRow>> {

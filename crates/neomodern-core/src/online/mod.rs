@@ -254,7 +254,6 @@ pub struct OnlineService {
     artist_scan_cancel: Arc<AtomicBool>,
     artist_scan_status: Arc<Mutex<ArtistScanProgress>>,
     search_cache: Mutex<HashMap<String, (std::time::Instant, SearchResults)>>,
-    suggest_cache: Mutex<HashMap<String, (std::time::Instant, Vec<String>)>>,
     /// Folder for downloaded copies of yt-dlp and ffmpeg.
     #[cfg(not(target_os = "android"))]
     tools: Option<tools::ToolsDir>,
@@ -332,7 +331,6 @@ impl OnlineService {
             artist_scan_cancel: Arc::new(AtomicBool::new(false)),
             artist_scan_status: Arc::new(Mutex::new(ArtistScanProgress::default())),
             search_cache: Mutex::new(HashMap::new()),
-            suggest_cache: Mutex::new(HashMap::new()),
             #[cfg(not(target_os = "android"))]
             tools: None,
         }
@@ -597,43 +595,58 @@ impl OnlineService {
         cache.insert(key, (std::time::Instant::now(), results.clone()));
     }
 
-    /// Lightweight autocomplete suggestions (up to 6) for the search bar.
-    /// Gated by `Feature::Online` and cached in memory for 15 minutes.
-    pub async fn search_suggestions(&self, query: &str) -> Vec<String> {
+    /// Returns local autocomplete suggestions from previously cached online
+    /// search results (artists, albums, tracks, playlists) with zero network calls.
+    pub fn cached_suggestions(&self, query: &str, limit: usize) -> Vec<String> {
         let q = query.trim();
-        if q.len() < 2 {
+        if q.chars().count() < 2 || limit == 0 {
             return Vec::new();
         }
-        let Ok(client) = self.http(Feature::Online).cloned() else {
+        let q_key = fold_artist_key(q);
+        if q_key.is_empty() {
             return Vec::new();
+        }
+        let cache = self.search_cache.lock().unwrap_or_else(|e| e.into_inner());
+        let mut prefix_hits = Vec::new();
+        let mut sub_hits = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+
+        let mut consider = |raw: &str| {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                return;
+            }
+            let key = fold_artist_key(trimmed);
+            if key.is_empty() || key == q_key || !key.contains(&q_key) {
+                return;
+            }
+            if !seen.insert(key.clone()) {
+                return;
+            }
+            if key.starts_with(&q_key) {
+                prefix_hits.push(trimmed.to_owned());
+            } else {
+                sub_hits.push(trimmed.to_owned());
+            }
         };
-        let key = q.to_lowercase();
-        {
-            let now = std::time::Instant::now();
-            let mut cache = self.suggest_cache.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some((ts, items)) = cache.get(&key) {
-                if now.duration_since(*ts) < Duration::from_secs(15 * 60) {
-                    return items.clone();
-                }
-                cache.remove(&key);
+
+        for (_, results) in cache.values() {
+            for a in &results.artists {
+                consider(&a.name);
+            }
+            for a in &results.albums {
+                consider(&a.title);
+            }
+            for t in &results.tracks {
+                consider(&t.title);
             }
         }
-        let items = fetch_youtube_suggestions(&client, q)
-            .await
-            .unwrap_or_default();
-        if !items.is_empty() {
-            let mut cache = self.suggest_cache.lock().unwrap_or_else(|e| e.into_inner());
-            if cache.len() >= 48
-                && let Some(oldest) = cache
-                    .iter()
-                    .min_by_key(|(_, (ts, _))| *ts)
-                    .map(|(k, _)| k.clone())
-            {
-                cache.remove(&oldest);
-            }
-            cache.insert(key, (std::time::Instant::now(), items.clone()));
-        }
-        items
+
+        prefix_hits.sort_by_key(|s| s.to_lowercase());
+        sub_hits.sort_by_key(|s| s.to_lowercase());
+        prefix_hits.extend(sub_hits);
+        prefix_hits.truncate(limit);
+        prefix_hits
     }
 
     #[cfg(target_os = "android")]
@@ -2499,43 +2512,6 @@ async fn fetch_deezer_artists(
             image_url,
             nb_albums: item.nb_album,
         });
-    }
-    Ok(out)
-}
-
-async fn fetch_youtube_suggestions(
-    client: &reqwest::Client,
-    query: &str,
-) -> Result<Vec<String>, OnlineError> {
-    let resp = client
-        .get("https://suggestqueries.google.com/complete/search")
-        .timeout(Duration::from_millis(2500))
-        .query(&[("client", "firefox"), ("ds", "yt"), ("q", query)])
-        .send()
-        .await?;
-    if !resp.status().is_success() {
-        return Ok(Vec::new());
-    }
-    let text = crate::net::read_text_limited(resp, 64 * 1024).await?;
-    let val: serde_json::Value = match serde_json::from_str(&text) {
-        Ok(v) => v,
-        Err(_) => return Ok(Vec::new()),
-    };
-    let Some(arr) = val.get(1).and_then(|v| v.as_array()) else {
-        return Ok(Vec::new());
-    };
-    let q_low = query.trim().to_lowercase();
-    let mut out = Vec::new();
-    for entry in arr {
-        if let Some(s) = entry.as_str() {
-            let trimmed = s.trim();
-            if !trimmed.is_empty() && trimmed.to_lowercase() != q_low {
-                out.push(trimmed.to_owned());
-                if out.len() >= 6 {
-                    break;
-                }
-            }
-        }
     }
     Ok(out)
 }

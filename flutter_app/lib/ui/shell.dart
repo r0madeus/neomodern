@@ -69,7 +69,19 @@ class _AppShellState extends State<AppShell> {
   static const double _collapseThreshold = 125.0;
 
   NavTab _tab = NavTab.home;
+  NavTab _lastLibraryTab = NavTab.songs;
   PlatformInt64? _selectedPlaylistId;
+
+  static bool _isLibraryTab(NavTab tab) => switch (tab) {
+    NavTab.songs ||
+    NavTab.albums ||
+    NavTab.artists ||
+    NavTab.folders ||
+    NavTab.offlineCache ||
+    NavTab.downloads ||
+    NavTab.sources => true,
+    _ => false,
+  };
 
   PlatformInt64? _externalAlbumId;
   int _externalAlbumNonce = 0;
@@ -339,7 +351,10 @@ class _AppShellState extends State<AppShell> {
       _ => 5,
     };
 
-    return IndexedStack(
+    final showLibraryBar = _isLibraryTab(activeTab) &&
+        !(activeTab == NavTab.albums && _externalAlbumId != null);
+
+    final stack = IndexedStack(
       index: stackIndex,
       children: [
         _visitedTabs.contains(NavTab.home)
@@ -396,6 +411,24 @@ class _AppShellState extends State<AppShell> {
                 child: _buildDynamicView(activeTab, ctrl),
               )
             : const SizedBox.shrink(),
+      ],
+    );
+
+    if (!showLibraryBar) return stack;
+
+    return Column(
+      children: [
+        _LibrarySubTabBar(
+          activeTab: activeTab,
+          controller: ctrl,
+          onSelect: (nav) => setState(() {
+            if (nav == NavTab.albums) _externalAlbumId = null;
+            if (nav == NavTab.artists) _externalArtistName = null;
+            _lastLibraryTab = nav;
+            _tab = nav;
+          }),
+        ),
+        Expanded(child: stack),
       ],
     );
   }
@@ -539,6 +572,7 @@ class _AppShellState extends State<AppShell> {
                                 collapsed: _sidebarCollapsed,
                                 dragging: _draggingSidebar,
                                 selected: activeTab,
+                                lastLibraryTab: _lastLibraryTab,
                                 selectedPlaylistId: _selectedPlaylistId,
                                 externalAlbumId: _externalAlbumId,
                                 controller: ctrl,
@@ -551,6 +585,9 @@ class _AppShellState extends State<AppShell> {
                                   }
                                   if (nav == NavTab.artists) {
                                     _externalArtistName = null;
+                                  }
+                                  if (_isLibraryTab(nav)) {
+                                    _lastLibraryTab = nav;
                                   }
                                   _tab = nav;
                                 }),
@@ -699,6 +736,7 @@ class _Sidebar extends StatelessWidget {
     required this.collapsed,
     required this.dragging,
     required this.selected,
+    required this.lastLibraryTab,
     required this.selectedPlaylistId,
     required this.externalAlbumId,
     required this.controller,
@@ -715,6 +753,7 @@ class _Sidebar extends StatelessWidget {
   final bool collapsed;
   final bool dragging;
   final NavTab selected;
+  final NavTab lastLibraryTab;
   final PlatformInt64? selectedPlaylistId;
   final PlatformInt64? externalAlbumId;
   final PlayerController controller;
@@ -726,6 +765,10 @@ class _Sidebar extends StatelessWidget {
   final VoidCallback onImportM3u;
   final VoidCallback onOpenProfiles;
 
+  bool get _isOnLibraryTab =>
+      _AppShellState._isLibraryTab(selected) &&
+      !(selected == NavTab.albums && externalAlbumId != null);
+
   @override
   Widget build(BuildContext context) {
     final playlists = controller.playlists;
@@ -735,13 +778,53 @@ class _Sidebar extends StatelessWidget {
         .toList();
     final activeContext = controller.snapshot.context;
 
+    final Widget? libraryBadge = controller.failedDownloadCount > 0
+        ? Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+            decoration: BoxDecoration(
+              color: AppTheme.danger.withAlpha(36),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
+              border: Border.all(color: AppTheme.danger.withAlpha(110)),
+            ),
+            child: Text(
+              '${controller.failedDownloadCount}',
+              style: AppTheme.monoStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.danger,
+              ),
+            ),
+          )
+        : controller.activeDownloadCount > 0
+            ? Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 5,
+                  vertical: 1.5,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.accentMuted,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
+                ),
+                child: Text(
+                  '${controller.activeDownloadCount}',
+                  style: AppTheme.monoStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.accent400,
+                  ),
+                ),
+              )
+            : null;
+
     return AnimatedContainer(
       duration: dragging ? Duration.zero : const Duration(milliseconds: 200),
       curve: Curves.easeOut,
       width: width,
-      padding: EdgeInsets.symmetric(
-        horizontal: collapsed ? 8 : 12,
-        vertical: 16,
+      padding: EdgeInsets.fromLTRB(
+        collapsed ? 8 : 12,
+        14,
+        collapsed ? 8 : 12,
+        10,
       ),
       color: AppTheme.zinc900.withValues(alpha: 0.50),
       child: Column(
@@ -787,9 +870,9 @@ class _Sidebar extends StatelessWidget {
               ),
             ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
 
-          // Primary Nav
+          // Primary Nav (4 top-level destinations; Library sub-tabs live at top of main pane)
           _NavItem(
             icon: AppIcons.home,
             label: t('Home'),
@@ -823,124 +906,29 @@ class _Sidebar extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           _NavItem(
+            icon: AppIcons.library,
+            label: t('Library'),
+            collapsed: collapsed,
+            active: _isOnLibraryTab,
+            trailingWidget: libraryBadge,
+            trailing: libraryBadge == null && controller.trackCount > 0
+                ? '${controller.trackCount}'
+                : null,
+            onTap: () => onSelect(lastLibraryTab),
+          ),
+          const SizedBox(height: 2),
+          _NavItem(
             icon: AppIcons.recap,
             label: t('Recap'),
             collapsed: collapsed,
             active: selected == NavTab.recap,
             onTap: () => onSelect(NavTab.recap),
           ),
+
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 10, horizontal: 6),
             child: Divider(height: 1, color: AppTheme.hairline),
           ),
-          _NavItem(
-            icon: AppIcons.songs,
-            label: t('Songs'),
-            collapsed: collapsed,
-            active: selected == NavTab.songs,
-            trailing:
-                controller.trackCount > 0 ? '${controller.trackCount}' : null,
-            onTap: () => onSelect(NavTab.songs),
-          ),
-          const SizedBox(height: 2),
-          _NavItem(
-            icon: AppIcons.albums,
-            label: t('Albums'),
-            collapsed: collapsed,
-            active: selected == NavTab.albums && externalAlbumId == null,
-            trailing:
-                controller.albumCount > 0 ? '${controller.albumCount}' : null,
-            onTap: () => onSelect(NavTab.albums),
-          ),
-          const SizedBox(height: 2),
-          _NavItem(
-            icon: AppIcons.artists,
-            label: t('Artists'),
-            collapsed: collapsed,
-            active: selected == NavTab.artists,
-            onTap: () => onSelect(NavTab.artists),
-          ),
-          const SizedBox(height: 2),
-          _NavItem(
-            icon: AppIcons.folder,
-            label: t('Folders'),
-            collapsed: collapsed,
-            active: selected == NavTab.folders,
-            onTap: () => onSelect(NavTab.folders),
-          ),
-          const SizedBox(height: 2),
-          _NavItem(
-            icon: AppIcons.cloud,
-            label: t('Offline'),
-            collapsed: collapsed,
-            active: selected == NavTab.offlineCache,
-            onTap: () => onSelect(NavTab.offlineCache),
-          ),
-          if (controller.downloads.isNotEmpty ||
-              selected == NavTab.downloads) ...[
-            const SizedBox(height: 2),
-            _NavItem(
-              icon: AppIcons.download,
-              label: t('Downloads'),
-              collapsed: collapsed,
-              active: selected == NavTab.downloads,
-              trailingWidget: controller.failedDownloadCount > 0
-                  ? Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.danger.withAlpha(36),
-                        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
-                        border: Border.all(
-                          color: AppTheme.danger.withAlpha(110),
-                        ),
-                      ),
-                      child: Text(
-                        '${controller.failedDownloadCount}',
-                        style: AppTheme.monoStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.danger,
-                        ),
-                      ),
-                    )
-                  : controller.activeDownloadCount > 0
-                      ? Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.accentMuted,
-                            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
-                          ),
-                          child: Text(
-                            '${controller.activeDownloadCount}',
-                            style: AppTheme.monoStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.accent400,
-                            ),
-                          ),
-                        )
-                      : null,
-              onTap: () => onSelect(NavTab.downloads),
-            ),
-          ],
-          if (controller.hasEnabledSourceProviders) ...[
-            const SizedBox(height: 2),
-            _NavItem(
-              icon: AppIcons.sources,
-              label: t('Sources'),
-              collapsed: collapsed,
-              active: selected == NavTab.sources,
-              onTap: () => onSelect(NavTab.sources),
-            ),
-          ],
-
-          const SizedBox(height: 16),
 
           // YOUR LIBRARY header
           if (!collapsed)
@@ -1042,18 +1030,18 @@ class _Sidebar extends StatelessWidget {
                     }
                   },
                   cover: Container(
-                    width: 48,
-                    height: 48,
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(2),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                       gradient: AppTheme.favoritesGradient,
                       border: Border.all(color: AppTheme.hairline),
                     ),
                     alignment: Alignment.center,
                     child: const Icon(
                       AppIcons.star,
-                      size: 18,
-                      color: AppTheme.editorialPaper,
+                      size: 16,
+                      color: AppTheme.signalRec,
                     ),
                   ),
                 ),
@@ -1084,7 +1072,7 @@ class _Sidebar extends StatelessWidget {
                     },
                     cover: PlaylistCoverWidget(
                       playlist: pl,
-                      size: 48,
+                      size: 36,
                       borderRadius: AppTheme.radiusXs,
                     ),
                   ),
@@ -1092,7 +1080,7 @@ class _Sidebar extends StatelessWidget {
             ),
           ),
 
-          // Footer: scan status, Profile, Settings
+          // Footer: scan status + compact single-row Profile / Shortcuts / Settings
           if (controller.isScanning)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -1129,68 +1117,79 @@ class _Sidebar extends StatelessWidget {
               ),
             ),
 
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: Divider(height: 1, color: AppTheme.hairline),
+          ),
+
           if (!collapsed)
-            ProfileBadgeButton(
-              controller: controller,
-              onTap: onOpenProfiles,
+            Row(
+              children: [
+                Expanded(
+                  child: ProfileBadgeButton(
+                    controller: controller,
+                    onTap: onOpenProfiles,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                _FooterIconButton(
+                  icon: AppIcons.terminal,
+                  tooltip: '${t('Keyboard Shortcuts')} (?)',
+                  active: false,
+                  onTap: () => unawaited(showShortcutsDialog(context)),
+                ),
+                const SizedBox(width: 4),
+                _FooterIconButton(
+                  icon: AppIcons.settings,
+                  tooltip: t('Settings'),
+                  active: selected == NavTab.settings,
+                  onTap: () => onSelect(NavTab.settings),
+                ),
+              ],
             )
           else
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Tooltip(
-                message: controller.activeProfile?.name ?? t('Profile'),
-                child: Center(
-                  child: InkWell(
-                    onTap: onOpenProfiles,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: ProfileAvatar(
-                        profileId: controller.activeProfile?.id.toInt() ?? 0,
-                        name: controller.activeProfile?.name ?? t('Profile'),
-                        color: controller.activeProfile != null
-                            ? parseProfileColor(
-                                controller.activeProfile!.color)
-                            : AppTheme.accent500,
-                        size: 28,
+            Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Tooltip(
+                    message: controller.activeProfile?.name ?? t('Profile'),
+                    child: Center(
+                      child: InkWell(
+                        onTap: onOpenProfiles,
+                        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: ProfileAvatar(
+                            profileId: controller.activeProfile?.id.toInt() ?? 0,
+                            name:
+                                controller.activeProfile?.name ?? t('Profile'),
+                            color: controller.activeProfile != null
+                                ? parseProfileColor(
+                                    controller.activeProfile!.color)
+                                : AppTheme.accent500,
+                            size: 28,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
-
-          _NavItem(
-            icon: AppIcons.terminal,
-            label: t('Keyboard Shortcuts'),
-            collapsed: collapsed,
-            active: false,
-            trailingWidget: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-              decoration: BoxDecoration(
-                color: AppTheme.zinc800.withValues(alpha: 0.60),
-                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
-                border: Border.all(color: AppTheme.hairline),
-              ),
-              child: Text(
-                '?',
-                style: AppTheme.monoStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w500,
-                  color: AppTheme.zinc400,
+                _FooterIconButton(
+                  icon: AppIcons.terminal,
+                  tooltip: '${t('Keyboard Shortcuts')} (?)',
+                  active: false,
+                  onTap: () => unawaited(showShortcutsDialog(context)),
                 ),
-              ),
+                const SizedBox(height: 4),
+                _FooterIconButton(
+                  icon: AppIcons.settings,
+                  tooltip: t('Settings'),
+                  active: selected == NavTab.settings,
+                  onTap: () => onSelect(NavTab.settings),
+                ),
+              ],
             ),
-            onTap: () => unawaited(showShortcutsDialog(context)),
-          ),
-          const SizedBox(height: 2),
-          _NavItem(
-            icon: AppIcons.settings,
-            label: t('Settings'),
-            collapsed: collapsed,
-            active: selected == NavTab.settings,
-            onTap: () => onSelect(NavTab.settings),
-          ),
         ],
       ),
     );
@@ -1213,14 +1212,14 @@ class _Sidebar extends StatelessWidget {
     final Widget coverWidget = matchingPlaylist != null
         ? PlaylistCoverWidget(
             playlist: matchingPlaylist,
-            size: 48,
+            size: 36,
             borderRadius: AppTheme.radiusXs,
           )
         : CoverArt(
             path: item.coverPath,
-            size: 48,
+            size: 36,
             borderRadius: AppTheme.radiusXs,
-            iconSize: 20,
+            iconSize: 16,
             fallbackIcon:
                 isAlbum ? AppIcons.albums : AppIcons.queue,
           );
@@ -1491,8 +1490,8 @@ class _SidebarLibraryRowState extends State<_SidebarLibraryRow> {
     final showPause = widget.isPlayingContext && widget.isGlobalPlaying;
 
     Widget coverWithOverlay = SizedBox(
-      width: 48,
-      height: 48,
+      width: 36,
+      height: 36,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -1512,7 +1511,7 @@ class _SidebarLibraryRowState extends State<_SidebarLibraryRow> {
                   alignment: Alignment.center,
                   child: Icon(
                     showPause ? AppIcons.pause : AppIcons.play,
-                    size: 24,
+                    size: 18,
                     color: Colors.white,
                   ),
                 ),
@@ -1531,7 +1530,7 @@ class _SidebarLibraryRowState extends State<_SidebarLibraryRow> {
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
         child: Container(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(AppTheme.radiusXs),
@@ -1541,7 +1540,7 @@ class _SidebarLibraryRowState extends State<_SidebarLibraryRow> {
               : Row(
                   children: [
                     coverWithOverlay,
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1552,24 +1551,24 @@ class _SidebarLibraryRowState extends State<_SidebarLibraryRow> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 15,
-                              height: 1.3,
+                              fontSize: 13.5,
+                              height: 1.25,
                               fontWeight: widget.isPlayingContext
-                                  ? FontWeight.w500
-                                  : FontWeight.w400,
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
                               color: widget.isPlayingContext
-                                  ? AppTheme.accent400
+                                  ? AppTheme.signalRec
                                   : AppTheme.zinc50,
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 1),
                           Row(
                             children: [
                               if (widget.isPinned) ...[
                                 const Icon(
                                   AppIcons.pin,
-                                  size: 14,
-                                  color: AppTheme.accent400,
+                                  size: 12,
+                                  color: AppTheme.zinc400,
                                 ),
                                 const SizedBox(width: 4),
                               ],
@@ -1579,8 +1578,8 @@ class _SidebarLibraryRowState extends State<_SidebarLibraryRow> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                    fontSize: 13,
-                                    height: 1.3,
+                                    fontSize: 11.5,
+                                    height: 1.25,
                                     color: AppTheme.zinc400,
                                   ),
                                 ),
@@ -1594,8 +1593,8 @@ class _SidebarLibraryRowState extends State<_SidebarLibraryRow> {
                       const SizedBox(width: 6),
                       const Icon(
                         AppIcons.volumeHigh,
-                        size: 16,
-                        color: AppTheme.accent400,
+                        size: 14,
+                        color: AppTheme.signalRec,
                       ),
                     ],
                   ],
@@ -1609,5 +1608,214 @@ class _SidebarLibraryRowState extends State<_SidebarLibraryRow> {
     }
 
     return row;
+  }
+}
+
+class _FooterIconButton extends StatefulWidget {
+  const _FooterIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.active,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  State<_FooterIconButton> createState() => _FooterIconButtonState();
+}
+
+class _FooterIconButtonState extends State<_FooterIconButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = widget.active
+        ? AppTheme.zinc800
+        : (_hovered ? AppTheme.zinc800.withValues(alpha: 0.7) : Colors.transparent);
+    final fg = widget.active || _hovered ? AppTheme.zinc50 : AppTheme.zinc400;
+    return Tooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
+              border: Border.all(
+                color: widget.active ? AppTheme.hairlineStrong : AppTheme.hairline,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: Icon(widget.icon, size: 15, color: fg),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Top sub-navigation bar shown inside desktop Library views so the left sidebar
+/// stays focused on 4 primary destinations + YOUR LIBRARY playlists.
+class _LibrarySubTabBar extends StatelessWidget {
+  const _LibrarySubTabBar({
+    required this.activeTab,
+    required this.controller,
+    required this.onSelect,
+  });
+
+  final NavTab activeTab;
+  final PlayerController controller;
+  final ValueChanged<NavTab> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <(NavTab, IconData, String, String?, Color?)>[
+      (
+        NavTab.songs,
+        AppIcons.songs,
+        t('Songs'),
+        controller.trackCount > 0 ? '${controller.trackCount}' : null,
+        null,
+      ),
+      (
+        NavTab.albums,
+        AppIcons.albums,
+        t('Albums'),
+        controller.albumCount > 0 ? '${controller.albumCount}' : null,
+        null,
+      ),
+      (NavTab.artists, AppIcons.artists, t('Artists'), null, null),
+      (NavTab.folders, AppIcons.folder, t('Folders'), null, null),
+      (NavTab.offlineCache, AppIcons.cloud, t('Offline'), null, null),
+      if (controller.downloads.isNotEmpty || activeTab == NavTab.downloads)
+        (
+          NavTab.downloads,
+          AppIcons.download,
+          t('Downloads'),
+          controller.failedDownloadCount > 0
+              ? '${controller.failedDownloadCount}'
+              : (controller.activeDownloadCount > 0
+                    ? '${controller.activeDownloadCount}'
+                    : null),
+          controller.failedDownloadCount > 0 ? AppTheme.danger : null,
+        ),
+      if (controller.hasEnabledSourceProviders || activeTab == NavTab.sources)
+        (NavTab.sources, AppIcons.sources, t('Sources'), null, null),
+    ];
+
+    return Container(
+      height: 42,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      decoration: const BoxDecoration(
+        color: AppTheme.zinc950,
+        border: Border(bottom: BorderSide(color: AppTheme.hairline)),
+      ),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 4),
+        itemBuilder: (_, i) {
+          final (tab, icon, label, badge, badgeColor) = items[i];
+          final active = activeTab == tab;
+          return _LibrarySubTabChip(
+            icon: icon,
+            label: label,
+            badge: badge,
+            badgeColor: badgeColor,
+            active: active,
+            onTap: () => onSelect(tab),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _LibrarySubTabChip extends StatefulWidget {
+  const _LibrarySubTabChip({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+    this.badge,
+    this.badgeColor,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+  final String? badge;
+  final Color? badgeColor;
+
+  @override
+  State<_LibrarySubTabChip> createState() => _LibrarySubTabChipState();
+}
+
+class _LibrarySubTabChipState extends State<_LibrarySubTabChip> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = widget.active
+        ? AppTheme.zinc50
+        : (_hovered ? AppTheme.zinc200 : AppTheme.zinc400);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: widget.active ? AppTheme.accent500 : Colors.transparent,
+                width: 2,
+              ),
+            ),
+          ),
+          alignment: Alignment.center,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(widget.icon, size: 14, color: fg),
+              const SizedBox(width: 6),
+              Text(
+                widget.label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: widget.active ? FontWeight.w600 : FontWeight.w500,
+                  color: fg,
+                ),
+              ),
+              if (widget.badge != null) ...[
+                const SizedBox(width: 6),
+                Text(
+                  widget.badge!,
+                  style: AppTheme.monoStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: widget.badgeColor ?? AppTheme.zinc500,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

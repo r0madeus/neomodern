@@ -1203,13 +1203,6 @@ class _ArtistAlbumShelfCardState extends State<_ArtistAlbumShelfCard> {
                   Container(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(AppTheme.radiusXs),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.30),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
                     ),
                     child: CoverArt(
                       path: album.cover,
@@ -1310,13 +1303,6 @@ class _OnlineAlbumShelfCardState extends State<_OnlineAlbumShelfCard> {
               Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(AppTheme.radiusXs),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.30),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
                 ),
                 child: _OnlineAlbumCover(
                   cover: album.cover,

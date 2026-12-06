@@ -807,7 +807,7 @@ class _Sidebar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
               decoration: BoxDecoration(
                 color: AppTheme.zinc800.withValues(alpha: 0.60),
-                borderRadius: BorderRadius.circular(3),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 border: Border.all(color: AppTheme.hairline),
               ),
               child: Text(
@@ -1169,7 +1169,7 @@ class _Sidebar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
               decoration: BoxDecoration(
                 color: AppTheme.zinc800.withValues(alpha: 0.60),
-                borderRadius: BorderRadius.circular(3),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 border: Border.all(color: AppTheme.hairline),
               ),
               child: Text(
@@ -1388,7 +1388,7 @@ class _NavItemState extends State<_NavItem> {
             color: bg,
             borderRadius: widget.active && !widget.collapsed
                 ? BorderRadius.zero
-                : BorderRadius.circular(3),
+                : BorderRadius.circular(AppTheme.radiusXs),
             border: widget.active && !widget.collapsed
                 ? const Border(
                     left: BorderSide(

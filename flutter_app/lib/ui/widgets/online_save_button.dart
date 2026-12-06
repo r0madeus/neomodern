@@ -111,13 +111,6 @@ class _OnlineSaveToLibraryButtonState extends State<OnlineSaveToLibraryButton> {
                           ? AppTheme.accent500.withAlpha(140)
                           : AppTheme.zinc700,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.45),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,

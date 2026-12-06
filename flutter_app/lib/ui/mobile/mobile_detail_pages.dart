@@ -444,13 +444,6 @@ class _MobileAlbumPageState extends State<MobileAlbumPage> {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(2),
                         border: Border.all(color: AppTheme.hairline),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.45),
-                            blurRadius: 24,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
                       ),
                       child: CoverArt(
                         path: detail.album.cover,

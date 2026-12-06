@@ -471,8 +471,6 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                           return const SizedBox.shrink();
                                         }
                                         final isCenterPanel = index == 1;
-                                        final coverPlaying =
-                                            isCenterPanel && ctrl.isPlaying && hasTrack;
                                         final disableAnim =
                                             MediaQuery.maybeDisableAnimationsOf(
                                                   context,
@@ -511,24 +509,6 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                                         BorderRadius.circular(
                                                       8,
                                                     ),
-                                                    boxShadow: [
-                                                      BoxShadow(
-                                                        color: Colors.black
-                                                            .withValues(
-                                                          alpha: coverPlaying
-                                                              ? 0.50
-                                                              : 0.28,
-                                                        ),
-                                                        blurRadius:
-                                                            coverPlaying
-                                                                ? 28
-                                                                : 14,
-                                                        offset: Offset(
-                                                          0,
-                                                          coverPlaying ? 12 : 6,
-                                                        ),
-                                                      ),
-                                                    ],
                                                   ),
                                                   child: CoverArt(
                                                     path: panelCover,

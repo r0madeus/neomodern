@@ -369,13 +369,6 @@ class _RecapViewState extends State<RecapView> {
                   AppTheme.zinc950,
                 ],
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2155,13 +2148,13 @@ class _RecentActivityRowState extends State<_RecentActivityRow> {
     final (statusLabel, statusBg, statusFg) = ev.completed
         ? (
             t('Completed'),
-            const Color(0x2610B981),
+            AppTheme.statusOk.withValues(alpha: 0.15),
             AppTheme.statusOk,
           )
         : ev.skipped
             ? (
                 t('Skipped'),
-                const Color(0x26F59E0B),
+                AppTheme.statusWarn.withValues(alpha: 0.15),
                 AppTheme.statusWarn,
               )
             : (

@@ -413,7 +413,7 @@ class _DownloadRowCard extends StatelessWidget {
     final fraction =
         total > 0 ? (job.doneTracks / total).clamp(0.0, 1.0) : null;
     final stateColor = switch (job.state) {
-      'done' => const Color(0xFF30A46C),
+      'done' => AppTheme.statusOk,
       'failed' => AppTheme.danger,
       'cancelled' => AppTheme.zinc500,
       _ => AppTheme.accent400,

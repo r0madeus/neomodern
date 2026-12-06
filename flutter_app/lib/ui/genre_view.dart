@@ -262,13 +262,6 @@ class _GenreViewState extends State<GenreView> {
                   Container(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.40),
-                          blurRadius: 24,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
                     ),
                     child: GenreCoverArt(
                       genreName: title,

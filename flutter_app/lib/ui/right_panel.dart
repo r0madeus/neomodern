@@ -253,13 +253,6 @@ class _NowPlayingSideState extends State<_NowPlayingSide> {
                 Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.40),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
           ),
           child: AspectRatio(
             aspectRatio: 1,
@@ -324,13 +317,6 @@ class _NowPlayingSideState extends State<_NowPlayingSide> {
             decoration: BoxDecoration(
               color: tint.surface,
               borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.20),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

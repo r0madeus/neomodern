@@ -551,16 +551,12 @@ class _QuickAccessCardState extends State<_QuickAccessCard> {
                   width: 56,
                   height: 56,
                   decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [AppTheme.accent400, Color(0xFF4F46E5)],
-                    ),
+                    gradient: AppTheme.favoritesGradient,
                   ),
                   alignment: Alignment.center,
                   child: const Icon(
                     Icons.star_rounded,
-                    color: Colors.white,
+                    color: AppTheme.signalRec,
                     size: 24,
                   ),
                 )
@@ -668,13 +664,6 @@ class _MixCardState extends State<_MixCard> {
                   Container(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.30),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
                     ),
                     child: MixCoverArt(
                       mix: mix,
@@ -787,13 +776,6 @@ class _HomeAlbumCardState extends State<_HomeAlbumCard> {
                   Container(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(AppTheme.radiusXs),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.30),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
                     ),
                     child: CoverArt(
                       path: album.cover,

@@ -79,17 +79,9 @@ class _StickyPlayButtonState extends State<StickyPlayButton> {
                 width: 56,
                 height: 56,
                 decoration: BoxDecoration(
-                  color: _pressed
-                      ? AppTheme.accent600
-                      : AppTheme.accent500,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.40),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  color: _pressed ? AppTheme.zinc300 : AppTheme.accent500,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
+                  border: Border.all(color: AppTheme.hairlineStrong),
                 ),
                 alignment: Alignment.center,
                 child: AnimatedPlayPauseIcon(

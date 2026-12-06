@@ -168,13 +168,6 @@ class _ErrorToastOverlayState extends State<ErrorToastOverlay> {
                             border: Border.all(
                               color: AppTheme.danger.withValues(alpha: 0.55),
                             ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.45),
-                                blurRadius: 18,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,

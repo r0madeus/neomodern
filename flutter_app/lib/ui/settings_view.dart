@@ -1894,7 +1894,7 @@ class _SettingsViewState extends State<SettingsView> {
                 size: 18,
                 color: info.updateAvailable
                     ? AppTheme.accent500
-                    : const Color(0xFF30A46C),
+                    : AppTheme.statusOk,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -2300,7 +2300,7 @@ class _ToolBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = available ? const Color(0xFF30A46C) : AppTheme.zinc500;
+    final color = available ? AppTheme.statusOk : AppTheme.zinc500;
     final suffix = available
         ? (managed ? ' · ${t('managed')}' : ' · ${t('ready')}')
         : ' · ${t('missing')}';
@@ -2309,10 +2309,10 @@ class _ToolBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: AppTheme.zinc950,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         border: Border.all(
           color: available
-              ? const Color(0xFF30A46C).withAlpha(110)
+              ? AppTheme.statusOk.withAlpha(110)
               : AppTheme.zinc800,
         ),
       ),
@@ -2357,7 +2357,7 @@ class _DownloadJobCard extends StatelessWidget {
     final fraction =
         total > 0 ? (job.doneTracks / total).clamp(0.0, 1.0) : null;
     final stateColor = switch (job.state) {
-      'done' => const Color(0xFF30A46C),
+      'done' => AppTheme.statusOk,
       'failed' => AppTheme.danger,
       'cancelled' => AppTheme.zinc500,
       _ => AppTheme.accent500,
@@ -2560,7 +2560,7 @@ class _MissingFoldersBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const amber = Color(0xFFE5A00D);
+    const amber = AppTheme.statusWarn;
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(12),

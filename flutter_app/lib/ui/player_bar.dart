@@ -877,7 +877,7 @@ class _SleepTimerPillState extends State<_SleepTimerPill> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: AppTheme.accent950.withValues(alpha: 0.60),
-          borderRadius: BorderRadius.circular(9999),
+          borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

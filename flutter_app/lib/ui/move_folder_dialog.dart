@@ -231,14 +231,14 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: (foundNone
-                            ? const Color(0xFFE5A00D)
-                            : const Color(0xFF30A46C))
+                            ? AppTheme.statusWarn
+                            : AppTheme.statusOk)
                         .withAlpha(24),
                     borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     border: Border.all(
                       color: (foundNone
-                              ? const Color(0xFFE5A00D)
-                              : const Color(0xFF30A46C))
+                              ? AppTheme.statusWarn
+                              : AppTheme.statusOk)
                           .withAlpha(90),
                     ),
                   ),
@@ -253,8 +253,8 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
                                 : AppIcons.saveChecked,
                             size: 16,
                             color: foundNone
-                                ? const Color(0xFFE5A00D)
-                                : const Color(0xFF30A46C),
+                                ? AppTheme.statusWarn
+                                : AppTheme.statusOk,
                           ),
                           const SizedBox(width: 8),
                           Expanded(

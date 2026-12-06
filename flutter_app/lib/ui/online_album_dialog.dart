@@ -302,7 +302,7 @@ class _OnlineAlbumModalBodyState extends State<_OnlineAlbumModalBody> {
                 height: 4,
                 decoration: BoxDecoration(
                   color: AppTheme.zinc700,
-                  borderRadius: BorderRadius.circular(9999),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 ),
               ),
             ),

@@ -328,10 +328,10 @@ class _QualityDuplicatesBodyState extends State<_QualityDuplicatesBody> {
     final unanalyzed = s.unanalyzedTracks.toInt();
 
     final tiers = [
-      (t('Hi-Res'), s.hiResCount.toInt(), const Color(0xFF4B9F78)),
+      (t('Hi-Res'), s.hiResCount.toInt(), AppTheme.statusOk),
       (t('Lossless'), s.losslessCount.toInt(), AppTheme.accent500),
-      (t('High'), s.highCount.toInt(), const Color(0xFF6B8FD4)),
-      (t('Standard'), s.standardCount.toInt(), const Color(0xFFD09A4F)),
+      (t('High'), s.highCount.toInt(), AppTheme.zinc200),
+      (t('Standard'), s.standardCount.toInt(), AppTheme.statusWarn),
       (t('Low'), s.lowCount.toInt(), AppTheme.danger),
     ];
 
@@ -664,13 +664,13 @@ class _QualityDuplicatesBodyState extends State<_QualityDuplicatesBody> {
   Color _tierColor(String tier) {
     switch (tier) {
       case 'hi_res':
-        return const Color(0xFF4B9F78);
+        return AppTheme.statusOk;
       case 'lossless':
         return AppTheme.accent500;
       case 'high':
-        return const Color(0xFF6B8FD4);
+        return AppTheme.zinc200;
       case 'standard':
-        return const Color(0xFFD09A4F);
+        return AppTheme.statusWarn;
       default:
         return AppTheme.danger;
     }

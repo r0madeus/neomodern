@@ -456,7 +456,7 @@ class _RecapViewState extends State<RecapView> {
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(9999),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                             ),
                             child: DropdownButtonHideUnderline(
                               child: DropdownButton<int>(
@@ -833,7 +833,7 @@ class _RecapViewState extends State<RecapView> {
                 trailing:
                     '${formatListeningDuration(s.topAlbums[i].listenedMs)} · ${t('{n} plays', {'n': s.topAlbums[i].playCount})}',
                 ratio: s.topAlbums[i].listenedMs.toDouble() / maxAlbumMs,
-                barColor: const Color(0xFF38BDF8),
+                barColor: AppTheme.accent500,
                 onTap: s.topAlbums[i].albumId != null
                     ? () => widget.onOpenAlbum(s.topAlbums[i].albumId!)
                     : null,
@@ -1450,7 +1450,7 @@ class _PeriodPillState extends State<_PeriodPill> {
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
           decoration: BoxDecoration(
             color: bg,
-            borderRadius: BorderRadius.circular(9999),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
           ),
           child: Text(
             widget.label,
@@ -2156,13 +2156,13 @@ class _RecentActivityRowState extends State<_RecentActivityRow> {
         ? (
             t('Completed'),
             const Color(0x2610B981),
-            const Color(0xFF6EE7B7),
+            AppTheme.statusOk,
           )
         : ev.skipped
             ? (
                 t('Skipped'),
                 const Color(0x26F59E0B),
-                const Color(0xFFFCD34D),
+                AppTheme.statusWarn,
               )
             : (
                 t('Partial'),
@@ -2229,7 +2229,7 @@ class _RecentActivityRowState extends State<_RecentActivityRow> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: const Color(0x260EA5E9),
+                    color: AppTheme.accentMuted,
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -2237,7 +2237,7 @@ class _RecentActivityRowState extends State<_RecentActivityRow> {
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFF38BDF8),
+                      color: AppTheme.accent500,
                     ),
                   ),
                 ),
@@ -2480,7 +2480,7 @@ class _AnimatedProgressBarState extends State<_AnimatedProgressBar>
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(9999),
+      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
       child: Container(
         height: widget.height,
         color: AppTheme.zinc800,

@@ -801,7 +801,7 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                             ),
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.10),
-                              borderRadius: BorderRadius.circular(9999),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                             ),
                             child: Text(
                               g,

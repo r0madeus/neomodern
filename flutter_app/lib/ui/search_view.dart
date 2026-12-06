@@ -407,7 +407,7 @@ class _SearchViewState extends State<SearchView> {
               height: 40,
               decoration: BoxDecoration(
                 color: AppTheme.zinc900,
-                borderRadius: BorderRadius.circular(9999),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 border: Border.all(
                   color: _focusNode.hasFocus
                       ? AppTheme.accent500
@@ -594,7 +594,7 @@ class _SearchViewState extends State<SearchView> {
                     Container(
                       decoration: BoxDecoration(
                         color: AppTheme.zinc900,
-                        borderRadius: BorderRadius.circular(9999),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                         border: Border.all(color: AppTheme.zinc800),
                       ),
                       child: Row(
@@ -1291,10 +1291,10 @@ class _SearchPlaylistCardState extends State<_SearchPlaylistCard> {
                           bottom: 6,
                           child: Material(
                             color: AppTheme.accent500,
-                            shape: const CircleBorder(),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusXs)),
                             elevation: 3,
                             child: InkWell(
-                              customBorder: const CircleBorder(),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                               onTap: widget.onPlay,
                               child: const Padding(
                                 padding: EdgeInsets.all(8),

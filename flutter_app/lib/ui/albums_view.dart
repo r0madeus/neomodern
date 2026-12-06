@@ -312,9 +312,9 @@ class _AlbumCardState extends State<_AlbumCard> {
                           right: 6,
                           child: Material(
                             color: AppTheme.zinc950.withValues(alpha: 0.78),
-                            shape: const CircleBorder(),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusXs)),
                             child: InkWell(
-                              customBorder: const CircleBorder(),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                               onTap: widget.onTogglePin,
                               child: Tooltip(
                                 message: widget.isPinned ? t('Unpin') : t('Pin'),

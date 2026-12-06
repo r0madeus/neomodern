@@ -872,7 +872,7 @@ class _RestartRequiredDialog extends StatelessWidget {
                   const Icon(
                     AppIcons.saveChecked,
                     size: 20,
-                    color: Color(0xFF30A46C),
+                    color: AppTheme.statusOk,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1012,7 +1012,7 @@ class _StatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isError ? AppTheme.danger : const Color(0xFF30A46C);
+    final color = isError ? AppTheme.danger : AppTheme.statusOk;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(

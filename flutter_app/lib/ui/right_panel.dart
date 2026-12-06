@@ -361,7 +361,7 @@ class _NowPlayingSideState extends State<_NowPlayingSide> {
                             color: _showLyricsHovered
                                 ? Colors.black.withValues(alpha: 0.40)
                                 : Colors.black.withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(9999),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                           ),
                           child: Text(
                             t('Show lyrics'),
@@ -1230,9 +1230,9 @@ class _LyricsSideState extends State<_LyricsSide> {
                         child: Material(
                           color: Colors.white,
                           elevation: 8,
-                          borderRadius: BorderRadius.circular(9999),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(9999),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                             onTap: () {
                               setState(() => _follow = true);
                               if (activeIdx >= 0) {

@@ -1385,9 +1385,9 @@ class _DarkCircleButton extends StatelessWidget {
       message: tooltip,
       child: Material(
         color: Colors.black.withValues(alpha: 0.25),
-        shape: const CircleBorder(),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusXs)),
         child: InkWell(
-          customBorder: const CircleBorder(),
+          borderRadius: BorderRadius.circular(AppTheme.radiusXs),
           onTap: onPressed,
           child: Padding(
             padding: const EdgeInsets.all(10),
@@ -1595,7 +1595,7 @@ class _MobileSleepTimerButtonState extends State<_MobileSleepTimerButton> {
     return Tooltip(
       message: t('Sleep Timer'),
       child: InkWell(
-        borderRadius: BorderRadius.circular(9999),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         onTap: _openPicker,
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -2132,10 +2132,10 @@ class _FullScreenLyricsPageState extends State<FullScreenLyricsPage> {
               child: Center(
                 child: Material(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(9999),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                   elevation: 6,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(9999),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     onTap: _resumeSync,
                     child: const Padding(
                       padding:
@@ -2233,7 +2233,7 @@ class _QueueSheetState extends State<QueueSheet> {
                       margin: const EdgeInsets.only(top: 10, bottom: 6),
                       decoration: BoxDecoration(
                         color: AppTheme.zinc600,
-                        borderRadius: BorderRadius.circular(9999),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                       ),
                     ),
                   ),
@@ -2595,9 +2595,9 @@ class _QueuePillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: active ? AppTheme.zinc100 : AppTheme.zinc800,
-      borderRadius: BorderRadius.circular(9999),
+      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
       child: InkWell(
-        borderRadius: BorderRadius.circular(9999),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),

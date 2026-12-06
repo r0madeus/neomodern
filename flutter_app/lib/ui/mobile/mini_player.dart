@@ -373,7 +373,7 @@ class _MiniPlayerState extends State<MiniPlayer>
                           ? math.min(math.max(pos / duration, 0.0), 1.0)
                           : 0.0;
                       return ClipRRect(
-                        borderRadius: BorderRadius.circular(9999),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                         child: Stack(
                           fit: StackFit.expand,
                           children: [

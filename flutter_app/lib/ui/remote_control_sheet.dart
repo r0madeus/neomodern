@@ -141,7 +141,7 @@ class _RemoteControlSheetState extends State<RemoteControlSheet> {
                     margin: const EdgeInsets.only(top: 10, bottom: 8),
                     decoration: BoxDecoration(
                       color: AppTheme.zinc600,
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     ),
                   ),
                 ),
@@ -296,7 +296,7 @@ class _RemoteControlSheetState extends State<RemoteControlSheet> {
                               style: FilledButton.styleFrom(
                                 backgroundColor: AppTheme.accent500,
                                 foregroundColor: AppTheme.zinc950,
-                                shape: const CircleBorder(),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusXs)),
                                 padding: const EdgeInsets.all(14),
                               ),
                               child: Icon(

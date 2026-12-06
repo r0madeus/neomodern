@@ -229,7 +229,7 @@ class _PartyGuestSheetState extends State<PartyGuestSheet> {
                     margin: const EdgeInsets.only(top: 10, bottom: 8),
                     decoration: BoxDecoration(
                       color: AppTheme.zinc600,
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     ),
                   ),
                 ),
@@ -641,7 +641,7 @@ class _PartyGuestSheetState extends State<PartyGuestSheet> {
                   ),
                   decoration: BoxDecoration(
                     color: AppTheme.zinc800,
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                   ),
                   child: Text(
                     item.addedBy!,
@@ -676,14 +676,14 @@ class _ModeChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: active ? AppTheme.accentMuted : AppTheme.zinc950,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
             border: Border.all(
               color: active ? AppTheme.accent500 : AppTheme.zinc800,
             ),

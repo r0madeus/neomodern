@@ -1381,9 +1381,9 @@ class _HomeChip extends StatelessWidget {
       color: active
           ? AppTheme.accent500
           : AppTheme.zinc800.withValues(alpha: 0.90),
-      borderRadius: BorderRadius.circular(9999),
+      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
       child: InkWell(
-        borderRadius: BorderRadius.circular(9999),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
@@ -1434,10 +1434,10 @@ class _CircularProfileButton extends StatelessWidget {
       message: name,
       child: Material(
         color: Colors.transparent,
-        shape: const CircleBorder(),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusXs)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          customBorder: const CircleBorder(),
+          borderRadius: BorderRadius.circular(AppTheme.radiusXs),
           onTap: onTap,
           child: ProfileAvatar(
             profileId: active?.id.toInt() ?? 0,
@@ -1955,9 +1955,9 @@ class _SearchTabState extends State<_SearchTab> {
               ),
               Material(
                 color: AppTheme.zinc900,
-                borderRadius: BorderRadius.circular(9999),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(9999),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                   onTap: widget.onOpenRecap,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -1965,7 +1965,7 @@ class _SearchTabState extends State<_SearchTab> {
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(9999),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                       border: Border.all(color: AppTheme.hairline),
                     ),
                     child: Row(
@@ -3378,7 +3378,7 @@ class _LibraryTabState extends State<_LibraryTab> {
                   height: 40,
                   decoration: BoxDecoration(
                     color: AppTheme.zinc800.withValues(alpha: 0.90),
-                    borderRadius: BorderRadius.circular(9999),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   child: Row(
@@ -3682,7 +3682,7 @@ class _LibraryQuickAction extends StatelessWidget {
                     color: badgeError
                         ? Colors.redAccent.withValues(alpha: 0.22)
                         : AppTheme.accent500.withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(9999),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                   ),
                   child: Text(
                     badgeError ? '$badgeCount!' : '$badgeCount',

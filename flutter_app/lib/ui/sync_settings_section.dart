@@ -798,7 +798,7 @@ class _SyncSettingsSectionState extends State<SyncSettingsSection> {
                           height: 8,
                           decoration: BoxDecoration(
                             color: g.connected
-                                ? const Color(0xFF30A46C)
+                                ? AppTheme.statusOk
                                 : AppTheme.zinc500,
                             shape: BoxShape.circle,
                           ),
@@ -1070,7 +1070,7 @@ class _PeerRow extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11.5,
                           color: peer.connected
-                              ? const Color(0xFF30A46C)
+                              ? AppTheme.statusOk
                               : AppTheme.zinc500,
                         ),
                       ),

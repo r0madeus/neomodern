@@ -892,7 +892,7 @@ class _Sidebar extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: AppTheme.danger.withAlpha(36),
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                         border: Border.all(
                           color: AppTheme.danger.withAlpha(110),
                         ),
@@ -914,7 +914,7 @@ class _Sidebar extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: AppTheme.accentMuted,
-                            borderRadius: BorderRadius.circular(999),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                           ),
                           child: Text(
                             '${controller.activeDownloadCount}',

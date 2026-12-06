@@ -105,7 +105,7 @@ class _OnlineSaveToLibraryButtonState extends State<OnlineSaveToLibraryButton> {
                   ),
                   decoration: BoxDecoration(
                     color: AppTheme.zinc900.withValues(alpha: 0.96),
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     border: Border.all(
                       color: success
                           ? AppTheme.accent500.withAlpha(140)

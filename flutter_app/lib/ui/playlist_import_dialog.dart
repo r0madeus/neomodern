@@ -1,55 +1,26 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
+import 'package:neomodern/state/playlist_zip_reader.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 
-/// Opens a file picker for M3U/M3U8 or CSV (Spotify/Exportify, YouTube Music,
-/// Google Takeout) and displays a local library match preview before importing.
+/// Opens the playlist importer supporting single M3U/CSV files, Exportify /
+/// Google Takeout `.zip` archives, and direct YouTube Music / Spotify / Deezer
+/// playlist URLs.
 Future<UiPlaylistInfo?> showPlaylistImportDialog({
   required BuildContext context,
   required PlayerController controller,
 }) async {
-  final files = await FilePicker.pickFiles(
-    dialogTitle: t('Import playlist (M3U / CSV)'),
-    type: Platform.isAndroid ? FileType.any : FileType.custom,
-    allowedExtensions: Platform.isAndroid ? null : const ['m3u', 'm3u8', 'csv'],
-  );
-  if (files.isEmpty) return null;
-  final file = files.first;
-
-  UiPlaylistImportPreview preview;
-  try {
-    final path = file.path;
-    if (path != null && path.isNotEmpty) {
-      preview = await playlistsPreviewImportFile(srcPath: path);
-    } else {
-      final bytes = await file.readAsBytes();
-      final text = utf8.decode(bytes, allowMalformed: true);
-      preview = await playlistsPreviewImportText(
-        filename: file.name,
-        content: text,
-      );
-    }
-  } catch (e) {
-    if (context.mounted) {
-      controller.reportError('$e');
-    }
-    return null;
-  }
-
-  if (!context.mounted) return null;
   return showDialog<UiPlaylistInfo>(
     context: context,
-    builder: (ctx) => _PlaylistImportPreviewDialog(
-      controller: controller,
-      preview: preview,
-    ),
+    builder: (ctx) => _PlaylistImportSourceDialog(controller: controller),
   );
 }
 
@@ -426,6 +397,548 @@ class _PlaylistImportPreviewDialogState
               : Text(
                   t('Import {n} tracks', {'n': '$_effectiveImportCount'}),
                 ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PlaylistImportSourceDialog extends StatefulWidget {
+  const _PlaylistImportSourceDialog({required this.controller});
+
+  final PlayerController controller;
+
+  @override
+  State<_PlaylistImportSourceDialog> createState() =>
+      _PlaylistImportSourceDialogState();
+}
+
+class _PlaylistImportSourceDialogState
+    extends State<_PlaylistImportSourceDialog> {
+  bool _pasteLinkMode = false;
+  bool _busy = false;
+  String? _error;
+  final TextEditingController _urlCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _urlCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickFile() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final files = await FilePicker.pickFiles(
+        dialogTitle: t('Import playlist (M3U / CSV / ZIP)'),
+        type: Platform.isAndroid ? FileType.any : FileType.custom,
+        allowedExtensions: Platform.isAndroid
+            ? null
+            : const ['m3u', 'm3u8', 'csv', 'zip'],
+      );
+      if (!mounted) return;
+      if (files.isEmpty) {
+        setState(() => _busy = false);
+        return;
+      }
+      final file = files.first;
+      final isZip = file.name.toLowerCase().endsWith('.zip') ||
+          (file.path?.toLowerCase().endsWith('.zip') ?? false);
+
+      if (isZip) {
+        final path = file.path;
+        final Uint8List bytes = (path != null && path.isNotEmpty)
+            ? await File(path).readAsBytes()
+            : await file.readAsBytes();
+        final entries = extractPlaylistFilesFromZip(bytes);
+        if (entries.isEmpty) {
+          throw Exception(t('No CSV or M3U playlists found inside this ZIP.'));
+        }
+        final items = <_BulkZipEntry>[];
+        for (final entry in entries) {
+          try {
+            final preview = await playlistsPreviewImportText(
+              filename: entry.name,
+              content: entry.content,
+            );
+            if (preview.totalEntries == 0) continue;
+            items.add(
+              _BulkZipEntry(
+                filename: entry.name,
+                preview: preview,
+                importToFavorites: isFavoritesPlaylistName(entry.name) ||
+                    isFavoritesPlaylistName(preview.suggestedName),
+              ),
+            );
+          } catch (_) {
+            // Skip malformed or unrelated CSV files in Takeout archives.
+          }
+        }
+        if (items.isEmpty) {
+          throw Exception(t('No CSV or M3U playlists found inside this ZIP.'));
+        }
+        if (!mounted) return;
+        final nav = Navigator.of(context);
+        final created = await showDialog<UiPlaylistInfo>(
+          context: context,
+          builder: (ctx) => _BulkZipImportDialog(
+            controller: widget.controller,
+            entries: items,
+          ),
+        );
+        if (mounted) nav.pop(created);
+        return;
+      }
+
+      UiPlaylistImportPreview preview;
+      final path = file.path;
+      if (path != null && path.isNotEmpty) {
+        preview = await playlistsPreviewImportFile(srcPath: path);
+      } else {
+        final bytes = await file.readAsBytes();
+        final text = utf8.decode(bytes, allowMalformed: true);
+        preview = await playlistsPreviewImportText(
+          filename: file.name,
+          content: text,
+        );
+      }
+      if (!mounted) return;
+      final nav = Navigator.of(context);
+      final created = await showDialog<UiPlaylistInfo>(
+        context: context,
+        builder: (ctx) => _PlaylistImportPreviewDialog(
+          controller: widget.controller,
+          preview: preview,
+        ),
+      );
+      if (mounted) nav.pop(created);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = '$e';
+      });
+    }
+  }
+
+  Future<void> _fetchFromUrl() async {
+    final url = _urlCtrl.text.trim();
+    if (url.isEmpty) return;
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      setState(() {
+        _error = t('Paste a valid http(s) playlist link.');
+      });
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final result = await widget.controller.searchOnline(url);
+      if (result.tracks.isEmpty) {
+        throw Exception(t('No tracks found at this link.'));
+      }
+      final title = result.albums.isNotEmpty &&
+              result.albums.first.title.trim().isNotEmpty
+          ? result.albums.first.title.trim()
+          : 'Imported Playlist';
+      final csv = onlineTracksToExportifyCsv(result.tracks);
+      final preview = await playlistsPreviewImportText(
+        filename: '$title.csv',
+        content: csv,
+      );
+      if (!mounted) return;
+      final nav = Navigator.of(context);
+      final created = await showDialog<UiPlaylistInfo>(
+        context: context,
+        builder: (ctx) => _PlaylistImportPreviewDialog(
+          controller: widget.controller,
+          preview: preview,
+        ),
+      );
+      if (mounted) nav.pop(created);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = '$e';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppTheme.zinc900,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: AppTheme.hairline),
+      ),
+      title: Row(
+        children: [
+          Icon(AppIcons.queue, size: 18, color: AppTheme.accent500),
+          const SizedBox(width: 8),
+          Text(
+            t('Import playlist'),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.zinc100,
+            ),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 440,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ChoiceChip(
+                  label: Text(t('File / ZIP')),
+                  selected: !_pasteLinkMode,
+                  onSelected: _busy
+                      ? null
+                      : (_) => setState(() {
+                            _pasteLinkMode = false;
+                            _error = null;
+                          }),
+                ),
+                ChoiceChip(
+                  label: Text(t('Paste link')),
+                  selected: _pasteLinkMode,
+                  onSelected: _busy
+                      ? null
+                      : (_) => setState(() {
+                            _pasteLinkMode = true;
+                            _error = null;
+                          }),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            if (!_pasteLinkMode) ...[
+              Text(
+                t(
+                  'Choose an M3U/CSV playlist file, or an Exportify / Google Takeout .zip archive to import all playlists at once.',
+                ),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppTheme.zinc400,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: _busy ? null : _pickFile,
+                icon: _busy
+                    ? const SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(AppIcons.folder, size: 16),
+                label: Text(t('Choose file or .zip')),
+              ),
+            ] else ...[
+              Text(
+                t(
+                  'Paste a public YouTube Music, YouTube, Spotify, or Deezer playlist link.',
+                ),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppTheme.zinc400,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _urlCtrl,
+                enabled: !_busy,
+                autofocus: true,
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _fetchFromUrl(),
+                decoration: InputDecoration(
+                  hintText: 'https://open.spotify.com/playlist/...',
+                  isDense: true,
+                ),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: const TextStyle(fontSize: 12, color: AppTheme.danger),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          child: Text(t('Cancel')),
+        ),
+        if (_pasteLinkMode)
+          FilledButton(
+            onPressed: (_busy || _urlCtrl.text.trim().isEmpty)
+                ? null
+                : _fetchFromUrl,
+            child: _busy
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(t('Fetch playlist')),
+          ),
+      ],
+    );
+  }
+}
+
+class _BulkZipEntry {
+  _BulkZipEntry({
+    required this.filename,
+    required this.preview,
+    required this.importToFavorites,
+  });
+
+  final String filename;
+  final UiPlaylistImportPreview preview;
+  bool selected = true;
+  bool importToFavorites;
+}
+
+class _BulkZipImportDialog extends StatefulWidget {
+  const _BulkZipImportDialog({
+    required this.controller,
+    required this.entries,
+  });
+
+  final PlayerController controller;
+  final List<_BulkZipEntry> entries;
+
+  @override
+  State<_BulkZipImportDialog> createState() => _BulkZipImportDialogState();
+}
+
+class _BulkZipImportDialogState extends State<_BulkZipImportDialog> {
+  bool _keepMissing = true;
+  bool _importing = false;
+  String? _error;
+
+  int get _selectedCount => widget.entries.where((e) => e.selected).length;
+
+  Future<void> _commitAll() async {
+    final chosen = widget.entries.where((e) => e.selected).toList();
+    if (chosen.isEmpty) return;
+
+    setState(() {
+      _importing = true;
+      _error = null;
+    });
+    int importedPlaylists = 0;
+    int totalMatched = 0;
+    int totalPending = 0;
+    UiPlaylistInfo? firstCreated;
+    bool touchedFavorites = false;
+
+    try {
+      for (final item in chosen) {
+        final pending = _keepMissing
+            ? item.preview.unmatchedEntries
+            : const <UiPendingTrackInput>[];
+        if (item.preview.matchedTrackIds.isEmpty && pending.isEmpty) continue;
+        if (item.importToFavorites) {
+          final res = await favoritesCommitImportWithPending(
+            trackIds: item.preview.matchedTrackIds,
+            pending: pending,
+          );
+          totalMatched += res.matchedAdded;
+          totalPending += res.pendingAdded;
+          touchedFavorites = true;
+        } else {
+          final created = await playlistsCommitImportWithPending(
+            name: item.preview.suggestedName,
+            trackIds: item.preview.matchedTrackIds,
+            pending: pending,
+          );
+          firstCreated ??= created;
+          importedPlaylists++;
+          totalMatched += item.preview.matchedTrackIds.length;
+          totalPending += pending.length;
+        }
+      }
+      if (touchedFavorites) {
+        await widget.controller.refreshFavorites();
+      }
+      if (importedPlaylists > 0) {
+        await widget.controller.refreshPlaylists();
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t(
+              'Imported {lists} playlists ({matched} local + {pending} cloud tracks)',
+              {
+                'lists': '${importedPlaylists + (touchedFavorites ? 1 : 0)}',
+                'matched': '$totalMatched',
+                'pending': '$totalPending',
+              },
+            ),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      Navigator.of(context).pop(firstCreated);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _importing = false;
+        _error = '$e';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppTheme.zinc900,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: AppTheme.hairline),
+      ),
+      title: Row(
+        children: [
+          Icon(AppIcons.queue, size: 18, color: AppTheme.accent500),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              t('Bulk ZIP import ({n} lists)', {
+                'n': '${widget.entries.length}',
+              }),
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.zinc100,
+              ),
+            ),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 480,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            CheckboxListTile(
+              value: _keepMissing,
+              onChanged: _importing
+                  ? null
+                  : (v) => setState(() => _keepMissing = v ?? true),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(
+                t('Keep missing tracks to stream & download on tap'),
+                style: const TextStyle(fontSize: 12.5, color: AppTheme.zinc200),
+              ),
+            ),
+            const SizedBox(height: 6),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 280),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppTheme.zinc950,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppTheme.hairline),
+                ),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: widget.entries.length,
+                  separatorBuilder: (_, _) =>
+                      Divider(height: 1, color: AppTheme.hairline),
+                  itemBuilder: (_, i) {
+                    final item = widget.entries[i];
+                    final p = item.preview;
+                    return CheckboxListTile(
+                      value: item.selected,
+                      onChanged: _importing
+                          ? null
+                          : (v) => setState(() => item.selected = v ?? false),
+                      dense: true,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(
+                        p.suggestedName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.zinc100,
+                        ),
+                      ),
+                      subtitle: Text(
+                        '${p.matchedCount}/${p.totalEntries} · ${item.importToFavorites ? t('Favorites') : t('New playlist')}',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppTheme.zinc400,
+                        ),
+                      ),
+                      secondary: TextButton(
+                        onPressed: _importing
+                            ? null
+                            : () => setState(
+                                  () => item.importToFavorites =
+                                      !item.importToFavorites,
+                                ),
+                        child: Text(
+                          item.importToFavorites
+                              ? t('Favorites')
+                              : t('Playlist'),
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                style: const TextStyle(fontSize: 12, color: AppTheme.danger),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _importing ? null : () => Navigator.of(context).pop(),
+          child: Text(t('Cancel')),
+        ),
+        FilledButton(
+          onPressed: (_importing || _selectedCount == 0) ? null : _commitAll,
+          child: _importing
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(t('Import {n} lists', {'n': '$_selectedCount'})),
         ),
       ],
     );

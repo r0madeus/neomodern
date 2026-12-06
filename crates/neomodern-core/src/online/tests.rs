@@ -1151,3 +1151,93 @@ fn ranks_and_deduplicates_online_albums_demoting_singles_and_noise() {
     assert_eq!(ranked.len(), 2);
     assert_eq!(ranked[1].title, "Discovery (Karaoke Tribute)");
 }
+
+#[test]
+fn extracts_and_parses_spotify_embed_playlist() {
+    assert_eq!(
+        extract_spotify_playlist_id(
+            "https://open.spotify.com/intl-tr/playlist/37i9dQZF1DXcBWIGoYBM5M?si=xyz"
+        )
+        .as_deref(),
+        Some("37i9dQZF1DXcBWIGoYBM5M")
+    );
+    assert_eq!(
+        extract_spotify_playlist_id("https://open.spotify.com/track/1234567890"),
+        None
+    );
+
+    let html = r#"<html><head><script id="__NEXT_DATA__" type="application/json">{
+        "props": {
+            "pageProps": {
+                "state": {
+                    "data": {
+                        "entity": {
+                            "name": "Night Drive",
+                            "subtitle": "Melih",
+                            "coverArt": { "sources": [{ "url": "https://i.scdn.co/cover.jpg" }] },
+                            "trackList": [
+                                { "uid": "t1", "title": "Nightcall", "subtitle": "Kavinsky", "duration": 258000 },
+                                { "uid": "t2", "title": "Resonance", "subtitle": "HOME", "duration": 212000 }
+                            ]
+                        }
+                    }
+                }
+            }
+        }
+    }</script></head></html>"#;
+    let detail = parse_spotify_embed_playlist(
+        html,
+        "37i9dQZF1DXcBWIGoYBM5M",
+        "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M",
+    )
+    .unwrap();
+    assert_eq!(detail.album.id, "spotify-playlist:37i9dQZF1DXcBWIGoYBM5M");
+    assert_eq!(detail.album.title, "Night Drive");
+    assert_eq!(detail.album.artist, "Melih");
+    assert_eq!(detail.tracks.len(), 2);
+    assert_eq!(detail.tracks[0].title, "Nightcall");
+    assert_eq!(detail.tracks[0].artist, "Kavinsky");
+    assert_eq!(detail.tracks[0].duration_seconds, Some(258.0));
+}
+
+#[test]
+fn extracts_and_parses_youtube_innertube_playlist() {
+    assert_eq!(
+        extract_youtube_playlist_id(
+            "https://music.youtube.com/playlist?list=PL1234567890_abc-XYZ&si=1"
+        )
+        .as_deref(),
+        Some("PL1234567890_abc-XYZ")
+    );
+    assert_eq!(
+        extract_youtube_playlist_id("https://example.com/playlist?list=PL1234567890"),
+        None
+    );
+
+    let json = r#"{
+        "metadata": { "playlistMetadataRenderer": { "title": "Turkish Indie" } },
+        "contents": {
+            "items": [
+                {
+                    "playlistVideoRenderer": {
+                        "videoId": "abc12345678",
+                        "title": { "runs": [{ "text": "Kış Güneşi" }] },
+                        "shortBylineText": { "runs": [{ "text": "Tarkan - Topic" }] },
+                        "lengthSeconds": "255",
+                        "thumbnail": { "thumbnails": [{ "url": "https://i.ytimg.com/1.jpg" }] }
+                    }
+                }
+            ]
+        }
+    }"#;
+    let detail = parse_innertube_playlist(
+        json,
+        "https://music.youtube.com/playlist?list=PL1234567890_abc-XYZ",
+    )
+    .unwrap();
+    assert_eq!(detail.album.title, "Turkish Indie");
+    assert_eq!(detail.tracks.len(), 1);
+    assert_eq!(detail.tracks[0].title, "Kış Güneşi");
+    assert_eq!(detail.tracks[0].artist, "Tarkan");
+    assert_eq!(detail.tracks[0].duration_seconds, Some(255.0));
+}

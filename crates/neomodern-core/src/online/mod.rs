@@ -652,8 +652,16 @@ impl OnlineService {
                 self.cache_search_covers(&mut results).await;
                 return Ok(results);
             }
+            if let Some(mut results) = resolve_spotify_playlist_url(&client, q).await? {
+                self.cache_search_covers(&mut results).await;
+                return Ok(results);
+            }
+            if let Some(mut results) = resolve_innertube_playlist_url(&client, q).await? {
+                self.cache_search_covers(&mut results).await;
+                return Ok(results);
+            }
             return Err(OnlineError::Message(
-                "Unsupported URL on Android; paste a Deezer album/playlist link or search by name."
+                "Unsupported URL on Android; paste a Spotify, YouTube Music, or Deezer playlist link."
                     .into(),
             ));
         }
@@ -743,15 +751,29 @@ impl OnlineService {
                 self.cache_search_covers(&mut results).await;
                 return Ok(results);
             }
+            if let Some(mut results) = resolve_spotify_playlist_url(&client, q).await? {
+                self.cache_search_covers(&mut results).await;
+                return Ok(results);
+            }
             let url = q.to_owned();
             let bin = ytdlp_bin.to_owned();
-            let mut results = tokio::task::spawn_blocking(move || {
+            let ytdlp_res = tokio::task::spawn_blocking(move || {
                 let raw =
                     run_ytdlp_json(&bin, &["--flat-playlist", "--dump-single-json", "--", &url])?;
                 parse_ytdlp_flat_json(&raw, Some(&url))
             })
             .await
-            .map_err(|e| OnlineError::Message(e.to_string()))??;
+            .map_err(|e| OnlineError::Message(e.to_string()))?;
+            let mut results = match ytdlp_res {
+                Ok(r) => r,
+                Err(e) => {
+                    if let Some(r) = resolve_innertube_playlist_url(&client, q).await? {
+                        r
+                    } else {
+                        return Err(e);
+                    }
+                }
+            };
             self.cache_search_covers(&mut results).await;
             return Ok(results);
         }
@@ -860,6 +882,12 @@ impl OnlineService {
             fetch_deezer_album_detail(client, did, album).await?
         } else if let Some(pid) = album.id.strip_prefix("deezer-playlist:") {
             fetch_deezer_playlist_detail(client, pid, album).await?
+        } else if let Some(spid) = album.id.strip_prefix("spotify-playlist:") {
+            let src = album
+                .source_url
+                .clone()
+                .unwrap_or_else(|| format!("https://open.spotify.com/playlist/{spid}"));
+            fetch_spotify_playlist(client, spid, &src).await?
         } else {
             #[cfg(target_os = "android")]
             {
@@ -3097,6 +3125,351 @@ async fn resolve_deezer_url(
     } else {
         fetch_deezer_album_detail(client, &id, &stub).await?
     };
+    Ok(Some(SearchResults {
+        artists: Vec::new(),
+        albums: vec![detail.album],
+        tracks: detail.tracks,
+    }))
+}
+
+/// Extracts the playlist id from a public Spotify playlist URL
+/// (e.g. `https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=...`).
+pub(crate) fn extract_spotify_playlist_id(url: &str) -> Option<String> {
+    let lower = url.to_ascii_lowercase();
+    if !lower.contains("spotify.com/") {
+        return None;
+    }
+    let path_only = url.split(['?', '#']).next().unwrap_or(url);
+    let segments: Vec<&str> = path_only.split('/').filter(|s| !s.is_empty()).collect();
+    for pair in segments.windows(2) {
+        if pair[0].eq_ignore_ascii_case("playlist")
+            && pair[1].len() >= 10
+            && pair[1].chars().all(|c| c.is_ascii_alphanumeric())
+        {
+            return Some(pair[1].to_owned());
+        }
+    }
+    None
+}
+
+/// Parses a public Spotify playlist from the `__NEXT_DATA__` JSON embedded in
+/// `https://open.spotify.com/embed/playlist/{id}` (no OAuth or API key needed).
+pub(crate) fn parse_spotify_embed_playlist(
+    html: &str,
+    playlist_id: &str,
+    source_url: &str,
+) -> Result<OnlineAlbumDetail, OnlineError> {
+    let marker = "id=\"__NEXT_DATA__\"";
+    let start_tag = html.find(marker).ok_or_else(|| {
+        OnlineError::Message("Spotify playlist data not found in embed page".into())
+    })?;
+    let after_tag = &html[start_tag + marker.len()..];
+    let gt = after_tag
+        .find('>')
+        .ok_or_else(|| OnlineError::Message("Malformed Spotify embed script tag".into()))?;
+    let body = &after_tag[gt + 1..];
+    let end = body
+        .find("</script>")
+        .ok_or_else(|| OnlineError::Message("Unterminated Spotify embed JSON".into()))?;
+    let json_str = body[..end].trim();
+
+    let root: serde_json::Value = serde_json::from_str(json_str)?;
+    let entity = root
+        .pointer("/props/pageProps/state/data/entity")
+        .ok_or_else(|| OnlineError::Message("Spotify playlist is private or unavailable".into()))?;
+
+    let title = entity
+        .get("name")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Spotify Playlist")
+        .to_owned();
+    let creator = entity
+        .get("subtitle")
+        .and_then(|v| v.as_str())
+        .or_else(|| {
+            entity
+                .pointer("/ownerV2/data/name")
+                .and_then(|v| v.as_str())
+        })
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Spotify")
+        .to_owned();
+    let cover_url = entity
+        .pointer("/coverArt/sources/0/url")
+        .or_else(|| entity.pointer("/visualIdentity/image/0/url"))
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned);
+
+    let mut tracks = Vec::new();
+    if let Some(list) = entity.get("trackList").and_then(|v| v.as_array()) {
+        for (idx, item) in list.iter().enumerate() {
+            let Some(track_title) = item
+                .get("title")
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            else {
+                continue;
+            };
+            let artist = item
+                .get("subtitle")
+                .and_then(|v| v.as_str())
+                .map(|s| s.replace('\u{00a0}', " ").trim().to_owned())
+                .unwrap_or_default();
+            let duration_seconds = item
+                .get("duration")
+                .and_then(|v| v.as_u64())
+                .map(|ms| ms as f64 / 1000.0);
+            let tid = item
+                .get("uid")
+                .or_else(|| item.get("uri"))
+                .and_then(|v| v.as_str())
+                .map(|s| format!("spotify:{s}"))
+                .unwrap_or_else(|| format!("spotify:{playlist_id}:{}", idx + 1));
+            tracks.push(OnlineTrack {
+                id: tid,
+                title: track_title.to_owned(),
+                artist: artist.clone(),
+                album: title.clone(),
+                album_artist: artist,
+                track_no: Some((idx + 1) as u32),
+                disc_no: None,
+                year: None,
+                duration_seconds,
+                source_url: None,
+                cover: None,
+                cover_url: cover_url.clone(),
+            });
+        }
+    }
+
+    let album = OnlineAlbum {
+        id: format!("spotify-playlist:{playlist_id}"),
+        title,
+        artist: creator,
+        year: None,
+        track_count: tracks.len() as u32,
+        cover: None,
+        cover_url,
+        source_url: Some(source_url.to_owned()),
+    };
+    Ok(OnlineAlbumDetail { album, tracks })
+}
+
+async fn fetch_spotify_playlist(
+    client: &reqwest::Client,
+    playlist_id: &str,
+    source_url: &str,
+) -> Result<OnlineAlbumDetail, OnlineError> {
+    let resp = client
+        .get(format!(
+            "https://open.spotify.com/embed/playlist/{playlist_id}"
+        ))
+        .header(reqwest::header::USER_AGENT, STREAM_USER_AGENT)
+        .send()
+        .await?;
+    if !resp.status().is_success() {
+        return Err(OnlineError::Message(format!(
+            "Spotify embed returned status {}",
+            resp.status()
+        )));
+    }
+    let html = crate::net::read_text_limited(resp, MAX_SEARCH_JSON_BYTES).await?;
+    parse_spotify_embed_playlist(&html, playlist_id, source_url)
+}
+
+async fn resolve_spotify_playlist_url(
+    client: &reqwest::Client,
+    url: &str,
+) -> Result<Option<SearchResults>, OnlineError> {
+    let Some(id) = extract_spotify_playlist_id(url) else {
+        return Ok(None);
+    };
+    let detail = fetch_spotify_playlist(client, &id, url).await?;
+    Ok(Some(SearchResults {
+        artists: Vec::new(),
+        albums: vec![detail.album],
+        tracks: detail.tracks,
+    }))
+}
+
+/// Extracts the `list=` playlist id from a YouTube or YouTube Music URL.
+pub(crate) fn extract_youtube_playlist_id(url: &str) -> Option<String> {
+    let lower = url.to_ascii_lowercase();
+    if !lower.contains("youtube.com/") && !lower.contains("youtu.be/") {
+        return None;
+    }
+    let query = url.split('?').nth(1)?.split('#').next()?;
+    for pair in query.split('&') {
+        if let Some(val) = pair.strip_prefix("list=") {
+            let trimmed = val.trim();
+            if trimmed.len() >= 10
+                && trimmed
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+            {
+                return Some(trimmed.to_owned());
+            }
+        }
+    }
+    None
+}
+
+fn collect_innertube_playlist_videos(
+    val: &serde_json::Value,
+    out: &mut Vec<OnlineTrack>,
+    seen: &mut HashSet<String>,
+    playlist_title: &str,
+) {
+    match val {
+        serde_json::Value::Object(map) => {
+            if let Some(vr) = map.get("playlistVideoRenderer")
+                && let Some(vid) = vr.get("videoId").and_then(|v| v.as_str())
+                && seen.insert(vid.to_owned())
+            {
+                let title = vr
+                    .get("title")
+                    .and_then(|t| {
+                        t.get("simpleText")
+                            .and_then(|s| s.as_str())
+                            .map(str::to_owned)
+                            .or_else(|| {
+                                t.get("runs").and_then(|r| r.as_array()).map(|runs| {
+                                    runs.iter()
+                                        .filter_map(|x| x.get("text").and_then(|s| s.as_str()))
+                                        .collect::<String>()
+                                })
+                            })
+                    })
+                    .unwrap_or_default();
+                let artist = vr
+                    .get("shortBylineText")
+                    .and_then(|t| t.get("runs"))
+                    .and_then(|r| r.as_array())
+                    .and_then(|runs| runs.first())
+                    .and_then(|x| x.get("text"))
+                    .and_then(|s| s.as_str())
+                    .unwrap_or("")
+                    .trim()
+                    .to_owned();
+                let duration_seconds = vr
+                    .get("lengthSeconds")
+                    .and_then(|v| v.as_str())
+                    .and_then(|s| s.parse::<f64>().ok());
+                let cover_url = vr
+                    .pointer("/thumbnail/thumbnails")
+                    .and_then(|v| v.as_array())
+                    .and_then(|arr| arr.last())
+                    .and_then(|t| t.get("url"))
+                    .and_then(|s| s.as_str())
+                    .map(str::to_owned);
+                let clean_title = title.trim();
+                if !clean_title.is_empty() {
+                    let clean_artist = artist
+                        .strip_suffix(" - Topic")
+                        .unwrap_or(&artist)
+                        .trim()
+                        .to_owned();
+                    out.push(OnlineTrack {
+                        id: format!("yt:{vid}"),
+                        title: clean_title.to_owned(),
+                        artist: clean_artist.clone(),
+                        album: playlist_title.to_owned(),
+                        album_artist: clean_artist,
+                        track_no: Some((out.len() + 1) as u32),
+                        disc_no: None,
+                        year: None,
+                        duration_seconds,
+                        source_url: Some(format!("https://www.youtube.com/watch?v={vid}")),
+                        cover: None,
+                        cover_url,
+                    });
+                }
+            }
+            for child in map.values() {
+                collect_innertube_playlist_videos(child, out, seen, playlist_title);
+            }
+        }
+        serde_json::Value::Array(arr) => {
+            for child in arr {
+                collect_innertube_playlist_videos(child, out, seen, playlist_title);
+            }
+        }
+        _ => {}
+    }
+}
+
+pub(crate) fn parse_innertube_playlist(
+    json: &str,
+    source_url: &str,
+) -> Result<OnlineAlbumDetail, OnlineError> {
+    let root: serde_json::Value = serde_json::from_str(json)?;
+    let title = root
+        .pointer("/metadata/playlistMetadataRenderer/title")
+        .or_else(|| root.pointer("/header/playlistHeaderRenderer/title/simpleText"))
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("YouTube Playlist")
+        .to_owned();
+    let mut tracks = Vec::new();
+    let mut seen = HashSet::new();
+    collect_innertube_playlist_videos(&root, &mut tracks, &mut seen, &title);
+    let cover_url = tracks.first().and_then(|t| t.cover_url.clone());
+    let album = OnlineAlbum {
+        id: format!("ytpl:{source_url}"),
+        title,
+        artist: "YouTube".into(),
+        year: None,
+        track_count: tracks.len() as u32,
+        cover: None,
+        cover_url,
+        source_url: Some(source_url.to_owned()),
+    };
+    Ok(OnlineAlbumDetail { album, tracks })
+}
+
+async fn resolve_innertube_playlist_url(
+    client: &reqwest::Client,
+    url: &str,
+) -> Result<Option<SearchResults>, OnlineError> {
+    let Some(list_id) = extract_youtube_playlist_id(url) else {
+        return Ok(None);
+    };
+    let browse_id = if list_id.starts_with("VL") {
+        list_id
+    } else {
+        format!("VL{list_id}")
+    };
+    let body = serde_json::json!({
+        "context": {
+            "client": {
+                "clientName": "WEB",
+                "clientVersion": "2.20241201.00.00",
+                "hl": "en",
+                "gl": "US"
+            }
+        },
+        "browseId": browse_id
+    });
+    let resp = client
+        .post("https://www.youtube.com/youtubei/v1/browse?prettyPrint=false")
+        .json(&body)
+        .send()
+        .await?;
+    if !resp.status().is_success() {
+        return Err(OnlineError::Message(format!(
+            "YouTube playlist lookup returned status {}",
+            resp.status()
+        )));
+    }
+    let text = crate::net::read_text_limited(resp, MAX_SEARCH_JSON_BYTES).await?;
+    let detail = parse_innertube_playlist(&text, url)?;
     Ok(Some(SearchResults {
         artists: Vec::new(),
         albums: vec![detail.album],

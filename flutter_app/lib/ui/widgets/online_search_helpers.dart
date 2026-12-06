@@ -11,6 +11,7 @@ enum SearchFilter { all, songs, albums, artists, playlists }
 /// YouTube playlist) rather than a studio album.
 bool isOnlinePlaylist(UiOnlineAlbum album) {
   return album.id.startsWith('deezer-playlist:') ||
+      album.id.startsWith('spotify-playlist:') ||
       album.id.startsWith('ytpl:');
 }
 

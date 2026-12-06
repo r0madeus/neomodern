@@ -1295,6 +1295,25 @@ class AppStrings {
         '{n} eksik parça indirme sırasına eklendi',
     'Online Artists': 'Çevrimiçi Sanatçılar',
     'In Library': 'Kütüphanede',
+    'Import playlist (M3U / CSV / ZIP)':
+        'Çalma listesi içe aktar (M3U / CSV / ZIP)',
+    'File / ZIP': 'Dosya / ZIP',
+    'Paste link': 'Link yapıştır',
+    'Choose an M3U/CSV playlist file, or an Exportify / Google Takeout .zip archive to import all playlists at once.':
+        'Tek bir M3U/CSV dosyası veya tüm listeleri tek seferde aktarmak için Exportify / Google Takeout .zip arşivi seç.',
+    'Choose file or .zip': 'Dosya veya .zip seç',
+    'Paste a public YouTube Music, YouTube, Spotify, or Deezer playlist link.':
+        'Herkese açık YouTube Music, YouTube, Spotify veya Deezer çalma listesi linkini yapıştır.',
+    'Fetch playlist': 'Listeyi çek',
+    'No CSV or M3U playlists found inside this ZIP.':
+        'Bu ZIP arşivinde CSV veya M3U çalma listesi bulunamadı.',
+    'Paste a valid http(s) playlist link.':
+        'Geçerli bir http(s) çalma listesi linki yapıştır.',
+    'No tracks found at this link.': 'Bu linkte parça bulunamadı.',
+    'Bulk ZIP import ({n} lists)': 'Toplu ZIP aktarımı ({n} liste)',
+    'Import {n} lists': '{n} listeyi aktar',
+    'Imported {lists} playlists ({matched} local + {pending} cloud tracks)':
+        '{lists} liste aktarıldı ({matched} yerel + {pending} bulut parça)',
   };
 }
 

@@ -327,17 +327,6 @@ class _HoverSeekBarState extends State<HoverSeekBar> {
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.20),
-                                    spreadRadius: 1,
-                                  ),
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.30),
-                                    blurRadius: 2,
-                                    offset: const Offset(0, 1),
-                                  ),
-                                ],
                               ),
                             ),
                           ),
@@ -474,7 +463,7 @@ class _AnimatedSaveButtonState extends State<AnimatedSaveButton>
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 color: _hovered ? hoverBg : Colors.transparent,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
               ),
               child: AnimatedBuilder(
                 animation: _popScale,
@@ -589,13 +578,6 @@ class _HoverPlayButtonState extends State<HoverPlayButton> {
                     border: Border.all(
                       color: Colors.black.withValues(alpha: 0.12),
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.28),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
                   ),
                   alignment: Alignment.center,
                   child: AnimatedPlayPauseIcon(
@@ -1030,13 +1012,6 @@ class MixCoverArt extends StatelessWidget {
                 height: 0.52 * w,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(0.03 * w),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.45),
-                      blurRadius: 0.10 * w,
-                      offset: Offset(0, 0.04 * w),
-                    ),
-                  ],
                 ),
                 child: CoverArt(
                   path: first,
@@ -1122,13 +1097,6 @@ class MixCoverArt extends StatelessWidget {
                 height: 0.52 * w,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(0.03 * w),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.50),
-                      blurRadius: 0.10 * w,
-                      offset: Offset(0, 0.04 * w),
-                    ),
-                  ],
                 ),
                 child: CoverArt(
                   path: first,
@@ -1212,13 +1180,6 @@ class MixCoverArt extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.80),
                   width: 0.016 * w,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.50),
-                    blurRadius: 0.10 * w,
-                    offset: Offset(0, 0.04 * w),
-                  ),
-                ],
               ),
               child: ClipOval(
                 child: CoverArt(
@@ -1343,13 +1304,6 @@ class MixCoverArt extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFFFAF0),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.40),
-                      blurRadius: 0.08 * w,
-                      offset: Offset(0, 0.04 * w),
-                    ),
-                  ],
                 ),
                 child: CoverArt(
                   path: first,
@@ -1420,13 +1374,6 @@ class MixCoverArt extends StatelessWidget {
                 color: Colors.white,
                 width: 0.014 * w,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.30),
-                  blurRadius: 0.07 * w,
-                  offset: Offset(0, 0.03 * w),
-                ),
-              ],
             ),
             child: ClipOval(
               child: photo != null
@@ -1498,13 +1445,6 @@ class MixCoverArt extends StatelessWidget {
                   height: 0.40 * w,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(0.025 * w),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.45),
-                        blurRadius: 0.08 * w,
-                        offset: Offset(0, 0.03 * w),
-                      ),
-                    ],
                   ),
                   child: CoverArt(
                     path: layers[i],

@@ -231,7 +231,7 @@ class _AlbumsViewState extends State<AlbumsView> {
                         return Container(
                           decoration: BoxDecoration(
                             color: AppTheme.zinc900,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                           ),
                         );
                       }
@@ -288,10 +288,10 @@ class _AlbumCardState extends State<_AlbumCard> {
         color: _hovered
             ? AppTheme.zinc800.withValues(alpha: 0.75)
             : AppTheme.zinc900.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         child: InkWell(
           onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Column(
@@ -303,7 +303,7 @@ class _AlbumCardState extends State<_AlbumCard> {
                     children: [
                       CoverArt(
                         path: album.cover,
-                        borderRadius: 8,
+                        borderRadius: AppTheme.radiusXs,
                         iconSize: 40,
                       ),
                       if (widget.isPinned || _hovered)
@@ -312,9 +312,9 @@ class _AlbumCardState extends State<_AlbumCard> {
                           right: 6,
                           child: Material(
                             color: AppTheme.zinc950.withValues(alpha: 0.78),
-                            shape: const CircleBorder(),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusXs)),
                             child: InkWell(
-                              customBorder: const CircleBorder(),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                               onTap: widget.onTogglePin,
                               child: Tooltip(
                                 message: widget.isPinned ? t('Unpin') : t('Pin'),
@@ -433,7 +433,7 @@ class _AlbumDetailView extends StatelessWidget {
             cover: CoverArt(
               path: album.cover,
               size: 208,
-              borderRadius: 6,
+              borderRadius: AppTheme.radiusXs,
               iconSize: 60,
             ),
             meta: Wrap(
@@ -486,7 +486,7 @@ class _AlbumDetailView extends StatelessWidget {
                 tooltip: t('More options'),
                 color: AppTheme.zinc900,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   side: const BorderSide(color: AppTheme.zinc700),
                 ),
                 icon: Icon(

@@ -631,6 +631,69 @@ fn search_filters_tracks_albums_and_escapes_wildcards() {
     assert_eq!(titles, ["Money", "Time"]);
 }
 
+#[test]
+fn search_handles_turkish_diacritics_and_ranks_album_relevance() {
+    let e = env();
+    tagged_wav(
+        &e.music.join("1.wav"),
+        &Meta {
+            title: "Can Kırıkları",
+            artist: "Şebnem Ferah",
+            album: "Can Kırıkları",
+            track: 1,
+            ..Default::default()
+        },
+    );
+    tagged_wav(
+        &e.music.join("2.wav"),
+        &Meta {
+            title: "İstanbul Hatırası",
+            artist: "Sezen Aksu",
+            album: "Aaa Track Match",
+            track: 1,
+            ..Default::default()
+        },
+    );
+    tagged_wav(
+        &e.music.join("3.wav"),
+        &Meta {
+            title: "Intro",
+            artist: "Büyük Ev Ablukada",
+            album: "İstanbul",
+            track: 1,
+            ..Default::default()
+        },
+    );
+    tagged_wav(
+        &e.music.join("4.wav"),
+        &Meta {
+            title: "Outro",
+            artist: "Mor ve Ötesi",
+            album: "İstanbul Geceleri",
+            track: 1,
+            ..Default::default()
+        },
+    );
+    e.scan();
+
+    // Turkish case + diacritic folding works on tracks, albums, and artists.
+    let ar = e.lib.search_artists_page(0, 10, "sebnem").unwrap();
+    assert_eq!(ar.total, 1);
+    assert_eq!(ar.items[0].name, "Şebnem Ferah");
+
+    let tr = e
+        .lib
+        .search_tracks_page(0, 10, SortOrder::Title, "kiriklari")
+        .unwrap();
+    assert_eq!(tr.total, 1);
+    assert_eq!(tr.items[0].title, "Can Kırıkları");
+
+    // Album search ranks exact title > prefix > track-only match despite alphabetical order.
+    let alb = e.lib.search_albums_page(0, 10, "istanbul").unwrap();
+    let titles: Vec<_> = alb.items.iter().map(|a| a.title.as_str()).collect();
+    assert_eq!(titles, ["İstanbul", "İstanbul Geceleri", "Aaa Track Match"]);
+}
+
 // ---------------------------------------------------------------------
 // Playlists
 // ---------------------------------------------------------------------

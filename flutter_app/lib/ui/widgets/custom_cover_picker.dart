@@ -37,7 +37,7 @@ Future<bool> confirmOverwriteCustomCover(BuildContext context) async {
     builder: (dialogCtx) => AlertDialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: const BorderSide(color: AppTheme.hairline),
       ),
       title: Text(

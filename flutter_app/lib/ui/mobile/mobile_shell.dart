@@ -221,7 +221,7 @@ class _MobileShellState extends State<MobileShell> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppTheme.zinc950,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 border: Border.all(color: AppTheme.zinc800),
               ),
               child: SelectableText(
@@ -437,6 +437,7 @@ class _MobileShellState extends State<MobileShell> {
                 initialQuery: _searchInitialQuery,
                 onOpenAlbum: _openAlbum,
                 onOpenArtist: _openArtist,
+                onOpenPlaylist: _openPlaylist,
                 onOpenGenre: _openGenre,
                 onOpenRecap: _openRecap,
               )
@@ -494,7 +495,7 @@ class _MobileShellState extends State<MobileShell> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: AppTheme.zinc900,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                         border: Border.all(
                           color: AppTheme.accent500.withAlpha(110),
                         ),
@@ -984,7 +985,7 @@ class _HomeTabState extends State<_HomeTab> {
                     height: 64,
                     decoration: BoxDecoration(
                       color: AppTheme.accent500.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     ),
                     alignment: Alignment.center,
                     child: const NeoModernLogo(
@@ -1380,9 +1381,9 @@ class _HomeChip extends StatelessWidget {
       color: active
           ? AppTheme.accent500
           : AppTheme.zinc800.withValues(alpha: 0.90),
-      borderRadius: BorderRadius.circular(9999),
+      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
       child: InkWell(
-        borderRadius: BorderRadius.circular(9999),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
@@ -1433,10 +1434,10 @@ class _CircularProfileButton extends StatelessWidget {
       message: name,
       child: Material(
         color: Colors.transparent,
-        shape: const CircleBorder(),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusXs)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          customBorder: const CircleBorder(),
+          borderRadius: BorderRadius.circular(AppTheme.radiusXs),
           onTap: onTap,
           child: ProfileAvatar(
             profileId: active?.id.toInt() ?? 0,
@@ -1602,6 +1603,7 @@ class _SearchTab extends StatefulWidget {
     required this.initialQuery,
     required this.onOpenAlbum,
     required this.onOpenArtist,
+    required this.onOpenPlaylist,
     required this.onOpenGenre,
     required this.onOpenRecap,
   });
@@ -1610,6 +1612,7 @@ class _SearchTab extends StatefulWidget {
   final String initialQuery;
   final ValueChanged<PlatformInt64> onOpenAlbum;
   final ValueChanged<String> onOpenArtist;
+  final ValueChanged<PlatformInt64> onOpenPlaylist;
   final ValueChanged<String> onOpenGenre;
   final VoidCallback onOpenRecap;
 
@@ -1952,9 +1955,9 @@ class _SearchTabState extends State<_SearchTab> {
               ),
               Material(
                 color: AppTheme.zinc900,
-                borderRadius: BorderRadius.circular(9999),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(9999),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                   onTap: widget.onOpenRecap,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -1962,7 +1965,7 @@ class _SearchTabState extends State<_SearchTab> {
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(9999),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                       border: Border.all(color: AppTheme.hairline),
                     ),
                     child: Row(
@@ -1997,7 +2000,7 @@ class _SearchTabState extends State<_SearchTab> {
             height: 46,
             decoration: BoxDecoration(
               color: AppTheme.zinc100,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
@@ -2172,7 +2175,7 @@ class _SearchTabState extends State<_SearchTab> {
                   const SizedBox(height: 6),
                   for (final q in history)
                     InkWell(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                       onTap: () {
                         _searchCtrl.text = q;
                         _searchCtrl.selection = TextSelection.collapsed(
@@ -2278,15 +2281,28 @@ class _SearchTabState extends State<_SearchTab> {
     PlayerController ctrl,
     String query,
   ) {
-    final hasAnyLocal =
-        _artists.isNotEmpty || _albums.isNotEmpty || _tracks.isNotEmpty;
-    final hasExternalSection = ctrl.hasEnabledSourceProviders ||
-        _externalTracks.isNotEmpty ||
-        _searchingExternal;
+    final matchingPlaylists = filterLocalPlaylists(ctrl.playlists, query);
+    final showArtists =
+        _filter == SearchFilter.all || _filter == SearchFilter.artists;
+    final showAlbums =
+        _filter == SearchFilter.all || _filter == SearchFilter.albums;
+    final showPlaylists =
+        _filter == SearchFilter.all || _filter == SearchFilter.playlists;
+    final showSongs =
+        _filter == SearchFilter.all || _filter == SearchFilter.songs;
+
+    final hasVisibleLocal = (showArtists && _artists.isNotEmpty) ||
+        (showAlbums && _albums.isNotEmpty) ||
+        (showPlaylists && matchingPlaylists.isNotEmpty) ||
+        (showSongs && _tracks.isNotEmpty);
+    final hasExternalSection = showSongs &&
+        (ctrl.hasEnabledSourceProviders ||
+            _externalTracks.isNotEmpty ||
+            _searchingExternal);
     final hasOnlineSection =
         _searchingOnline || _onlineError != null || _onlineQuery.isNotEmpty;
 
-    if (!hasAnyLocal &&
+    if (!hasVisibleLocal &&
         !hasExternalSection &&
         !hasOnlineSection &&
         _loadedQuery == query) {
@@ -2309,7 +2325,7 @@ class _SearchTabState extends State<_SearchTab> {
     return ListView(
       padding: EdgeInsets.only(bottom: mobileBottomClearance(context, ctrl)),
       children: [
-        if (!hasAnyLocal && _loadedQuery == query)
+        if (!hasVisibleLocal && _loadedQuery == query)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
             child: Text(
@@ -2320,7 +2336,7 @@ class _SearchTabState extends State<_SearchTab> {
               ),
             ),
           ),
-        if (_artists.isNotEmpty) ...[
+        if (showArtists && _artists.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: Text(
@@ -2377,7 +2393,7 @@ class _SearchTabState extends State<_SearchTab> {
           ),
           const SizedBox(height: 12),
         ],
-        if (_albums.isNotEmpty) ...[
+        if (showAlbums && _albums.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(
@@ -2408,7 +2424,7 @@ class _SearchTabState extends State<_SearchTab> {
                         CoverArt(
                           path: a.cover,
                           size: 112,
-                          borderRadius: 6,
+                          borderRadius: AppTheme.radiusXs,
                           iconSize: 32,
                         ),
                         const SizedBox(height: 6),
@@ -2440,7 +2456,74 @@ class _SearchTabState extends State<_SearchTab> {
           ),
           const SizedBox(height: 12),
         ],
-        if (_tracks.isNotEmpty) ...[
+        if (showPlaylists && matchingPlaylists.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              t('Playlists'),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.zinc50,
+              ),
+            ),
+          ),
+          SizedBox(
+            height: 158,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: matchingPlaylists.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, i) {
+                final pl = matchingPlaylists[i];
+                final subtitle = pl.trackCount == 1
+                    ? t('{n} track', {'n': pl.trackCount})
+                    : t('{n} tracks', {'n': pl.trackCount});
+                return GestureDetector(
+                  onTap: () => widget.onOpenPlaylist(pl.id),
+                  child: SizedBox(
+                    width: 112,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CoverArt(
+                          path: pl.cover,
+                          size: 112,
+                          borderRadius: AppTheme.radiusXs,
+                          iconSize: 32,
+                          fallbackIcon: AppIcons.queue,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          pl.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: AppTheme.zinc50,
+                          ),
+                        ),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppTheme.zinc400,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (showSongs && _tracks.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
             child: Text(
@@ -2504,7 +2587,7 @@ class _SearchTabState extends State<_SearchTab> {
                   height: 44,
                   decoration: BoxDecoration(
                     color: AppTheme.zinc900,
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     border: Border.all(color: AppTheme.zinc800),
                   ),
                   child: const Icon(
@@ -2607,9 +2690,11 @@ class _SearchTabState extends State<_SearchTab> {
                     : null,
               ),
             )
-          else if (_onlineArtists.isEmpty &&
-              _onlineAlbums.isEmpty &&
-              _onlineTracks.isEmpty)
+          else if (!((showArtists && _onlineArtists.isNotEmpty) ||
+              (showAlbums &&
+                  _onlineAlbums.any((a) => !isOnlinePlaylist(a))) ||
+              (showPlaylists && _onlineAlbums.any(isOnlinePlaylist)) ||
+              (showSongs && _onlineTracks.isNotEmpty)))
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Text(
@@ -2621,16 +2706,13 @@ class _SearchTabState extends State<_SearchTab> {
               ),
             )
           else ...[
-            if (_onlineArtists.isNotEmpty &&
-                (_filter == SearchFilter.all ||
-                    _filter == SearchFilter.artists))
+            if (showArtists && _onlineArtists.isNotEmpty)
               OnlineArtistsShelf(
                 artists: _onlineArtists,
                 onOpenArtist: widget.onOpenArtist,
               ),
-            if (_onlineAlbums.isNotEmpty &&
-                (_filter == SearchFilter.all ||
-                    _filter == SearchFilter.albums)) ...[
+            if (showAlbums &&
+                _onlineAlbums.any((a) => !isOnlinePlaylist(a))) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: Text(
@@ -2642,69 +2724,152 @@ class _SearchTabState extends State<_SearchTab> {
                   ),
                 ),
               ),
-              SizedBox(
-                height: 164,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: _onlineAlbums.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 12),
-                  itemBuilder: (context, i) {
-                    final album = _onlineAlbums[i];
-                    return GestureDetector(
-                      onTap: () => unawaited(
-                        showOnlineAlbumModal(
-                          context,
-                          controller: ctrl,
-                          album: album,
-                        ),
-                      ),
-                      child: SizedBox(
-                        width: 112,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            OnlineCoverArt(
-                              coverUrl: album.coverUrl,
-                              coverPath: album.cover,
-                              size: 112,
-                              borderRadius: 6,
-                              iconSize: 32,
+              Builder(
+                builder: (context) {
+                  final onlineAlbumsOnly = _onlineAlbums
+                      .where((a) => !isOnlinePlaylist(a))
+                      .toList();
+                  return SizedBox(
+                    height: 164,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: onlineAlbumsOnly.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 12),
+                      itemBuilder: (context, i) {
+                        final album = onlineAlbumsOnly[i];
+                        return GestureDetector(
+                          onTap: () => unawaited(
+                            showOnlineAlbumModal(
+                              context,
+                              controller: ctrl,
+                              album: album,
                             ),
-                            const SizedBox(height: 6),
-                            Text(
-                              album.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: AppTheme.zinc50,
-                              ),
+                          ),
+                          child: SizedBox(
+                            width: 112,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                OnlineCoverArt(
+                                  coverUrl: album.coverUrl,
+                                  coverPath: album.cover,
+                                  size: 112,
+                                  borderRadius: AppTheme.radiusXs,
+                                  iconSize: 32,
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  album.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppTheme.zinc50,
+                                  ),
+                                ),
+                                Text(
+                                  album.artist.isNotEmpty
+                                      ? album.artist
+                                      : t('Unknown Artist'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppTheme.zinc400,
+                                  ),
+                                ),
+                              ],
                             ),
-                            Text(
-                              album.artist.isNotEmpty
-                                  ? album.artist
-                                  : t('Unknown Artist'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                color: AppTheme.zinc400,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 14),
             ],
-            if (_onlineTracks.isNotEmpty &&
-                (_filter == SearchFilter.all ||
-                    _filter == SearchFilter.songs)) ...[
+            if (showPlaylists && _onlineAlbums.any(isOnlinePlaylist)) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Text(
+                  t('Online Playlists'),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.zinc200,
+                  ),
+                ),
+              ),
+              Builder(
+                builder: (context) {
+                  final onlinePlaylistsOnly =
+                      _onlineAlbums.where(isOnlinePlaylist).toList();
+                  return SizedBox(
+                    height: 164,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: onlinePlaylistsOnly.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 12),
+                      itemBuilder: (context, i) {
+                        final pl = onlinePlaylistsOnly[i];
+                        return GestureDetector(
+                          onTap: () => unawaited(
+                            showOnlineAlbumModal(
+                              context,
+                              controller: ctrl,
+                              album: pl,
+                            ),
+                          ),
+                          child: SizedBox(
+                            width: 112,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                OnlineCoverArt(
+                                  coverUrl: pl.coverUrl,
+                                  coverPath: pl.cover,
+                                  size: 112,
+                                  borderRadius: AppTheme.radiusXs,
+                                  iconSize: 32,
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  pl.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppTheme.zinc50,
+                                  ),
+                                ),
+                                Text(
+                                  pl.artist.isNotEmpty
+                                      ? pl.artist
+                                      : t('Playlists'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppTheme.zinc400,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 14),
+            ],
+            if (showSongs && _onlineTracks.isNotEmpty) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                 child: Text(
@@ -2738,7 +2903,7 @@ class _SearchTabState extends State<_SearchTab> {
                         coverUrl: track.coverUrl,
                         coverPath: track.cover,
                         size: 44,
-                        borderRadius: 6,
+                        borderRadius: AppTheme.radiusXs,
                         iconSize: 20,
                         fallbackIcon: AppIcons.songs,
                       ),
@@ -2906,7 +3071,7 @@ class _LibraryTabState extends State<_LibraryTab> {
       useRootNavigator: true,
       backgroundColor: AppTheme.zinc900,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSm)),
       ),
       builder: (sheetCtx) => SafeArea(
         child: Padding(
@@ -3213,7 +3378,7 @@ class _LibraryTabState extends State<_LibraryTab> {
                   height: 40,
                   decoration: BoxDecoration(
                     color: AppTheme.zinc800.withValues(alpha: 0.90),
-                    borderRadius: BorderRadius.circular(9999),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   child: Row(
@@ -3487,12 +3652,12 @@ class _LibraryQuickAction extends StatelessWidget {
     return Material(
       color: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: const BorderSide(color: AppTheme.hairline),
       ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           child: Row(
@@ -3517,7 +3682,7 @@ class _LibraryQuickAction extends StatelessWidget {
                     color: badgeError
                         ? Colors.redAccent.withValues(alpha: 0.22)
                         : AppTheme.accent500.withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(9999),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                   ),
                   child: Text(
                     badgeError ? '$badgeCount!' : '$badgeCount',
@@ -3569,7 +3734,7 @@ class _LibraryGridTile extends StatelessWidget {
         aspectRatio: 1,
         child: PlaylistCoverWidget(
           playlist: entry.playlist!,
-          borderRadius: 6,
+          borderRadius: AppTheme.radiusXs,
         ),
       );
     } else if (entry.kind == 'artist') {
@@ -3589,7 +3754,7 @@ class _LibraryGridTile extends StatelessWidget {
         aspectRatio: 1,
         child: CoverArt(
           path: entry.cover,
-          borderRadius: 6,
+          borderRadius: AppTheme.radiusXs,
           iconSize: 28,
         ),
       );
@@ -3657,7 +3822,7 @@ class _LibraryListTile extends StatelessWidget {
       leading = PlaylistCoverWidget(
         playlist: entry.playlist!,
         size: 52,
-        borderRadius: 6,
+        borderRadius: AppTheme.radiusXs,
       );
     } else if (entry.kind == 'artist') {
       leading = ClipOval(
@@ -3673,7 +3838,7 @@ class _LibraryListTile extends StatelessWidget {
       leading = CoverArt(
         path: entry.cover,
         size: 52,
-        borderRadius: 6,
+        borderRadius: AppTheme.radiusXs,
         iconSize: 22,
       );
     }

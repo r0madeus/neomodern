@@ -368,14 +368,14 @@ class _FilterChip extends StatelessWidget {
 
     return Material(
       color: bgColor,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
       child: InkWell(
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
             border: Border.all(color: borderColor),
           ),
           child: Text(
@@ -413,7 +413,7 @@ class _DownloadRowCard extends StatelessWidget {
     final fraction =
         total > 0 ? (job.doneTracks / total).clamp(0.0, 1.0) : null;
     final stateColor = switch (job.state) {
-      'done' => const Color(0xFF30A46C),
+      'done' => AppTheme.statusOk,
       'failed' => AppTheme.danger,
       'cancelled' => AppTheme.zinc500,
       _ => AppTheme.accent400,
@@ -423,7 +423,7 @@ class _DownloadRowCard extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppTheme.zinc900,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         border: Border.all(
           color: isFailed
               ? AppTheme.danger.withAlpha(120)
@@ -438,7 +438,7 @@ class _DownloadRowCard extends StatelessWidget {
               CoverArt(
                 path: job.cover,
                 size: 42,
-                borderRadius: 6,
+                borderRadius: AppTheme.radiusXs,
                 iconSize: 18,
                 fallbackIcon: AppIcons.download,
               ),
@@ -478,7 +478,7 @@ class _DownloadRowCard extends StatelessWidget {
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: AppTheme.zinc950,
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                   border: Border.all(color: stateColor.withAlpha(90)),
                 ),
                 child: Text(
@@ -522,7 +522,7 @@ class _DownloadRowCard extends StatelessWidget {
             ],
             const SizedBox(height: 8),
             ClipRRect(
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
               child: LinearProgressIndicator(
                 minHeight: 4,
                 value: job.state == 'downloading' && total > 1
@@ -540,7 +540,7 @@ class _DownloadRowCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
               decoration: BoxDecoration(
                 color: AppTheme.danger.withAlpha(18),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 border: Border.all(color: AppTheme.danger.withAlpha(75)),
               ),
               child: Row(

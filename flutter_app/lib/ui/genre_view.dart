@@ -240,11 +240,11 @@ class _GenreViewState extends State<GenreView> {
           ],
           Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               border: Border.all(color: AppTheme.hairline),
             ),
             child: TintedBackdrop.gradient(
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               padding: EdgeInsets.all(widget.compact ? 16 : 24),
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
@@ -261,14 +261,7 @@ class _GenreViewState extends State<GenreView> {
                 children: [
                   Container(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.40),
-                          blurRadius: 24,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     ),
                     child: GenreCoverArt(
                       genreName: title,
@@ -279,7 +272,7 @@ class _GenreViewState extends State<GenreView> {
                             if (a.cover != null && a.cover!.isNotEmpty) a.cover!,
                       ],
                       size: coverSize,
-                      borderRadius: 10,
+                      borderRadius: AppTheme.radiusXs,
                     ),
                   ),
                   ConstrainedBox(
@@ -570,10 +563,10 @@ class _GenreAlbumCardState extends State<_GenreAlbumCard> {
         color: _hovered
             ? AppTheme.zinc800.withValues(alpha: 0.70)
             : AppTheme.zinc900.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         child: InkWell(
           onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Column(
@@ -585,7 +578,7 @@ class _GenreAlbumCardState extends State<_GenreAlbumCard> {
                     children: [
                       CoverArt(
                         path: album.cover,
-                        borderRadius: 8,
+                        borderRadius: AppTheme.radiusXs,
                         iconSize: 36,
                       ),
                       Positioned(

@@ -294,7 +294,7 @@ class _BatchMetadataDialogState extends State<BatchMetadataDialog> {
     return Dialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: const BorderSide(color: AppTheme.hairline),
       ),
       child: ConstrainedBox(
@@ -342,7 +342,7 @@ class _BatchMetadataDialogState extends State<BatchMetadataDialog> {
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: AppTheme.danger.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     border: Border.all(
                       color: AppTheme.danger.withValues(alpha: 0.35),
                     ),

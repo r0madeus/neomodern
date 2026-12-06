@@ -196,7 +196,7 @@ class MobileTrackTile extends StatelessWidget {
                 child: isCurrent
                     ? Center(
                         child: EqualizerIndicator(
-                          color: AppTheme.accent400,
+                          color: AppTheme.signalRec,
                           height: 14,
                           playing: controller.isPlaying,
                         ),
@@ -230,7 +230,7 @@ class MobileTrackTile extends StatelessWidget {
                       ),
                       alignment: Alignment.center,
                       child: EqualizerIndicator(
-                        color: AppTheme.accent400,
+                        color: AppTheme.signalRec,
                         height: 14,
                         playing: controller.isPlaying,
                       ),
@@ -444,13 +444,6 @@ class _MobileAlbumPageState extends State<MobileAlbumPage> {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(2),
                         border: Border.all(color: AppTheme.hairline),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.45),
-                            blurRadius: 24,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
                       ),
                       child: CoverArt(
                         path: detail.album.cover,
@@ -821,7 +814,7 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: AppTheme.zinc900,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               border: Border.all(color: AppTheme.zinc800),
             ),
             child: LayoutBuilder(
@@ -1072,7 +1065,7 @@ class _MobileArtistPageState extends State<MobileArtistPage> {
                                 CoverArt(
                                   path: a.cover,
                                   size: 132,
-                                  borderRadius: 8,
+                                  borderRadius: AppTheme.radiusXs,
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
@@ -1361,7 +1354,7 @@ class _MobileOnlineAlbumCover extends StatelessWidget {
       return CoverArt(
         path: localOrPath,
         size: size,
-        borderRadius: 8,
+        borderRadius: AppTheme.radiusXs,
         iconSize: 34,
       );
     }
@@ -1373,7 +1366,7 @@ class _MobileOnlineAlbumCover extends StatelessWidget {
         : remote;
     if (url != null && url.isNotEmpty) {
       return ClipRRect(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         child: Image.network(
           url,
           width: size,
@@ -1387,7 +1380,7 @@ class _MobileOnlineAlbumCover extends StatelessWidget {
     }
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
       child: _placeholder(),
     );
   }

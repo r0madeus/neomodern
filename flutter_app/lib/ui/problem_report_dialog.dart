@@ -100,7 +100,7 @@ class _ProblemReportDialogState extends State<ProblemReportDialog> {
     return Dialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: const BorderSide(color: AppTheme.zinc800),
       ),
       child: ConstrainedBox(
@@ -146,7 +146,7 @@ class _ProblemReportDialogState extends State<ProblemReportDialog> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: AppTheme.zinc950,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     border: Border.all(color: AppTheme.zinc800),
                   ),
                   child: _loading

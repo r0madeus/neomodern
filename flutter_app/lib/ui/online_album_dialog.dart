@@ -24,7 +24,7 @@ Future<void> showOnlineAlbumModal(
       builder: (ctx) => Dialog(
         backgroundColor: AppTheme.zinc900,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           side: const BorderSide(color: AppTheme.zinc800),
         ),
         clipBehavior: Clip.antiAlias,
@@ -46,7 +46,7 @@ Future<void> showOnlineAlbumModal(
     useSafeArea: true,
     backgroundColor: AppTheme.zinc900,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSm)),
     ),
     clipBehavior: Clip.antiAlias,
     builder: (ctx) => FractionallySizedBox(
@@ -135,7 +135,7 @@ class OnlineErrorBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: AppTheme.danger.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         border: Border.all(
           color: AppTheme.danger.withValues(alpha: 0.35),
         ),
@@ -302,7 +302,7 @@ class _OnlineAlbumModalBodyState extends State<_OnlineAlbumModalBody> {
                 height: 4,
                 decoration: BoxDecoration(
                   color: AppTheme.zinc700,
-                  borderRadius: BorderRadius.circular(9999),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 ),
               ),
             ),
@@ -324,7 +324,7 @@ class _OnlineAlbumModalBodyState extends State<_OnlineAlbumModalBody> {
                     coverUrl: activeAlbum.coverUrl,
                     coverPath: activeAlbum.cover,
                     size: coverSize,
-                    borderRadius: 10,
+                    borderRadius: AppTheme.radiusXs,
                     iconSize: 36,
                   ),
                   const SizedBox(width: 16),

@@ -33,11 +33,11 @@ class TrackSelectionBar extends StatelessWidget {
         child: Material(
           color: AppTheme.zinc900,
           elevation: 10,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               border: Border.all(color: AppTheme.accent500.withAlpha(110)),
             ),
             child: Wrap(
@@ -52,7 +52,7 @@ class TrackSelectionBar extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: AppTheme.accentMuted,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   ),
                   child: Text(
                     t('{n} selected', {'n': selectedCount}),

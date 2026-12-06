@@ -159,7 +159,7 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
     return Dialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: const BorderSide(color: AppTheme.zinc800),
       ),
       child: ConstrainedBox(
@@ -230,7 +230,7 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
                   ),
                   decoration: BoxDecoration(
                     color: AppTheme.danger.withAlpha(32),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     border: Border.all(color: AppTheme.danger.withAlpha(90)),
                   ),
                   child: Text(
@@ -307,10 +307,10 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
                                                 ? AppTheme.accentMuted
                                                 : AppTheme.zinc950,
                                             borderRadius:
-                                                BorderRadius.circular(8),
+                                                BorderRadius.circular(AppTheme.radiusXs),
                                             child: InkWell(
                                               borderRadius:
-                                                  BorderRadius.circular(8),
+                                                  BorderRadius.circular(AppTheme.radiusXs),
                                               onTap: busy
                                                   ? null
                                                   : () => setState(
@@ -322,7 +322,7 @@ class _MetadataMatchDialogState extends State<MetadataMatchDialog> {
                                                     const EdgeInsets.all(10),
                                                 decoration: BoxDecoration(
                                                   borderRadius:
-                                                      BorderRadius.circular(8),
+                                                      BorderRadius.circular(AppTheme.radiusXs),
                                                   border: Border.all(
                                                     color: isSel
                                                         ? AppTheme.accent500
@@ -534,7 +534,7 @@ class _CandidateDiffPane extends StatelessWidget {
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: AppTheme.zinc950,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
               border: Border.all(color: AppTheme.zinc800),
             ),
             child: Column(

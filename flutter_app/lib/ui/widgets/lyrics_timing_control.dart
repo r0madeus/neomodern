@@ -49,9 +49,9 @@ class LyricsTimingTrigger extends StatelessWidget {
       message: t('Lyrics timing'),
       child: Material(
         color: Colors.white.withValues(alpha: expanded ? 0.22 : 0.14),
-        borderRadius: BorderRadius.circular(9999),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         child: InkWell(
-          borderRadius: BorderRadius.circular(9999),
+          borderRadius: BorderRadius.circular(AppTheme.radiusXs),
           onTap: onTap,
           child: Padding(
             padding: EdgeInsets.symmetric(
@@ -123,7 +123,7 @@ class LyricsTimingPill extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.28),
-                    borderRadius: BorderRadius.circular(9999),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     border: Border.all(
                       color: Colors.white.withValues(alpha: 0.14),
                     ),
@@ -139,7 +139,7 @@ class LyricsTimingPill extends StatelessWidget {
                       Tooltip(
                         message: t('Reset timing'),
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(9999),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                           onTap: offsetMs != 0 ? onReset : null,
                           child: Container(
                             constraints: const BoxConstraints(minWidth: 62),
@@ -192,7 +192,7 @@ class _StepButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: InkWell(
-        borderRadius: BorderRadius.circular(9999),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         onTap: onTap,
         child: SizedBox(
           width: 28,

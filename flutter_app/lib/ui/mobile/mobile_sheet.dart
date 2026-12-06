@@ -84,13 +84,6 @@ class MobileSheetRoute<T> extends PageRoute<T> {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: AppTheme.zinc950,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.50),
-              blurRadius: 24,
-              offset: const Offset(-6, 0),
-            ),
-          ],
         ),
         child: child,
       ),

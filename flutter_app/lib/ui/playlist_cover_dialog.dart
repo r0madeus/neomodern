@@ -118,7 +118,7 @@ class _PlaylistCoverDialogState extends State<PlaylistCoverDialog> {
     return Dialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: const BorderSide(color: AppTheme.zinc800),
       ),
       child: ConstrainedBox(
@@ -153,7 +153,7 @@ class _PlaylistCoverDialogState extends State<PlaylistCoverDialog> {
                   PlaylistCoverWidget(
                     playlist: previewPlaylist,
                     size: 96,
-                    borderRadius: 10,
+                    borderRadius: AppTheme.radiusXs,
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -325,14 +325,14 @@ class _ModeChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: selected ? AppTheme.accentMuted : AppTheme.zinc950,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
             border: Border.all(
               color: selected ? AppTheme.accent500 : AppTheme.zinc800,
             ),

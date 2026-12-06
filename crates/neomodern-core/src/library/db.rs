@@ -505,11 +505,53 @@ pub fn init(conn: &Connection) -> Result<()> {
     init_with_first_profile(conn, DEFAULT_FIRST_PROFILE_NAME)
 }
 
+/// Fold text for case- and diacritic-insensitive local search, including
+/// Turkish dotted/dotless I (`İ/i/I/ı`) and `ş/ğ/ü/ö/ç`.
+pub(crate) fn fold_search_text(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for ch in input.chars() {
+        match ch {
+            'İ' | 'I' | 'ı' | 'i' | 'Í' | 'Ì' | 'Î' | 'Ï' | 'í' | 'ì' | 'î' | 'ï' => {
+                out.push('i')
+            }
+            'Ş' | 'ş' | 'Ś' | 'ś' | 'Š' | 'š' => out.push('s'),
+            'Ğ' | 'ğ' => out.push('g'),
+            'Ü' | 'ü' | 'Ú' | 'Ù' | 'Û' | 'ú' | 'ù' | 'û' => out.push('u'),
+            'Ö' | 'ö' | 'Ó' | 'Ò' | 'Ô' | 'Õ' | 'ó' | 'ò' | 'ô' | 'õ' => out.push('o'),
+            'Ç' | 'ç' | 'Ć' | 'ć' | 'Č' | 'č' => out.push('c'),
+            'Á' | 'À' | 'Â' | 'Ä' | 'Ã' | 'Å' | 'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' => {
+                out.push('a')
+            }
+            'É' | 'È' | 'Ê' | 'Ë' | 'é' | 'è' | 'ê' | 'ë' => out.push('e'),
+            'Ñ' | 'ñ' => out.push('n'),
+            'Ý' | 'ý' | 'ÿ' => out.push('y'),
+            'Ź' | 'ź' | 'Ż' | 'ż' | 'Ž' | 'ž' => out.push('z'),
+            'Ł' | 'ł' => out.push('l'),
+            _ => {
+                for lower in ch.to_lowercase() {
+                    out.push(lower);
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Album, artist and song lists sort A to Z with the Turkish letters in their
 /// places (`library::alpha`), and indexes are built with that collation, so
 /// every connection registers it before it reads the file.
 pub fn register_collation(conn: &Connection) -> Result<()> {
     conn.create_collation(super::alpha::COLLATION, super::alpha::compare)?;
+    conn.create_scalar_function(
+        "neofold",
+        1,
+        rusqlite::functions::FunctionFlags::SQLITE_UTF8
+            | rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
+        |ctx| {
+            let val: Option<String> = ctx.get(0)?;
+            Ok(val.map(|s| fold_search_text(&s)).unwrap_or_default())
+        },
+    )?;
     Ok(())
 }
 
@@ -1089,17 +1131,18 @@ struct Filter {
     params: Vec<String>,
 }
 
+fn escape_like(input: &str) -> String {
+    input
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
+
 fn build_filter(query: &str, clause_for_param: impl Fn(usize) -> String) -> Filter {
     let params: Vec<String> = query
         .split_whitespace()
         .take(8)
-        .map(|tok| {
-            let escaped = tok
-                .replace('\\', "\\\\")
-                .replace('%', "\\%")
-                .replace('_', "\\_");
-            format!("%{escaped}%")
-        })
+        .map(|tok| format!("%{}%", escape_like(&fold_search_text(tok))))
         .collect();
     if params.is_empty() {
         return Filter {
@@ -1117,8 +1160,8 @@ fn build_filter(query: &str, clause_for_param: impl Fn(usize) -> String) -> Filt
 fn track_filter(query: &str) -> Filter {
     let mut f = build_filter(query, |i| {
         format!(
-            "(t.title LIKE ?{i} ESCAPE '\\' OR t.artist LIKE ?{i} ESCAPE '\\' \
-             OR COALESCE(a.title, '') LIKE ?{i} ESCAPE '\\')"
+            "(neofold(t.title) LIKE ?{i} ESCAPE '\\' OR neofold(t.artist) LIKE ?{i} ESCAPE '\\' \
+             OR neofold(COALESCE(a.title, '')) LIKE ?{i} ESCAPE '\\')"
         )
     });
     if f.where_sql.is_empty() {
@@ -1132,9 +1175,10 @@ fn track_filter(query: &str) -> Filter {
 fn album_filter(query: &str) -> Filter {
     build_filter(query, |i| {
         format!(
-            "(a.title LIKE ?{i} ESCAPE '\\' OR a.album_artist LIKE ?{i} ESCAPE '\\' \
+            "(neofold(a.title) LIKE ?{i} ESCAPE '\\' OR neofold(a.album_artist) LIKE ?{i} ESCAPE '\\' \
              OR EXISTS (SELECT 1 FROM tracks t WHERE t.album_id = a.id \
-             AND (t.title LIKE ?{i} ESCAPE '\\' OR t.artist LIKE ?{i} ESCAPE '\\')))"
+             AND COALESCE(t.hidden, 0) = 0 \
+             AND (neofold(t.title) LIKE ?{i} ESCAPE '\\' OR neofold(t.artist) LIKE ?{i} ESCAPE '\\')))"
         )
     })
 }
@@ -1336,15 +1380,57 @@ pub fn search_albums_page(
     let f = album_filter(query);
     let n = f.params.len();
     let count_sql = format!("SELECT COUNT(*) FROM albums a {}", f.where_sql);
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
+        let page_sql = format!(
+            "{ALBUM_SELECT} {} ORDER BY a.title COLLATE neoalpha, a.album_artist, a.year, a.id LIMIT ?{} OFFSET ?{}",
+            f.where_sql,
+            n + 1,
+            n + 2
+        );
+        return query_page(
+            conn, &count_sql, &page_sql, f.params, offset, limit, album_row,
+        );
+    }
+
+    let folded = fold_search_text(trimmed);
+    let escaped = escape_like(&folded);
+    let exact_idx = n + 1;
+    let prefix_idx = n + 2;
+    let sub_idx = n + 3;
+    let limit_idx = n + 4;
+    let offset_idx = n + 5;
     let page_sql = format!(
-        "{ALBUM_SELECT} {} ORDER BY a.title COLLATE neoalpha, a.album_artist, a.year, a.id LIMIT ?{} OFFSET ?{}",
-        f.where_sql,
-        n + 1,
-        n + 2
+        "{ALBUM_SELECT} {} \
+         ORDER BY CASE \
+             WHEN neofold(a.title) = ?{exact_idx} THEN 0 \
+             WHEN neofold(a.title) LIKE ?{prefix_idx} ESCAPE '\\' THEN 1 \
+             WHEN neofold(a.title) LIKE ?{sub_idx} ESCAPE '\\' THEN 2 \
+             WHEN neofold(a.album_artist) LIKE ?{sub_idx} ESCAPE '\\' THEN 3 \
+             ELSE 4 \
+         END, a.title COLLATE neoalpha, a.album_artist, a.year, a.id \
+         LIMIT ?{limit_idx} OFFSET ?{offset_idx}",
+        f.where_sql
     );
-    query_page(
-        conn, &count_sql, &page_sql, f.params, offset, limit, album_row,
-    )
+
+    let count_values: Vec<Value> = f.params.iter().cloned().map(Value::Text).collect();
+    let total: i64 = conn.query_row(&count_sql, params_from_iter(count_values.iter()), |r| {
+        r.get(0)
+    })?;
+
+    let mut page_values: Vec<Value> = f.params.into_iter().map(Value::Text).collect();
+    page_values.push(Value::Text(folded));
+    page_values.push(Value::Text(format!("{escaped}%")));
+    page_values.push(Value::Text(format!("%{escaped}%")));
+    page_values.push(Value::Integer(limit as i64));
+    page_values.push(Value::Integer(offset as i64));
+    let mut st = conn.prepare(&page_sql)?;
+    let rows = st.query_map(params_from_iter(page_values.iter()), album_row)?;
+    let items = rows.collect::<std::result::Result<_, _>>()?;
+    Ok(Page {
+        total: total.max(0) as u64,
+        items,
+    })
 }
 
 const ALBUM_TRACK_ORDER: &str = "t.disc_no, t.track_no, t.title, t.id";
@@ -2976,7 +3062,9 @@ pub fn search_artists_page(
     limit: u64,
     query: &str,
 ) -> Result<Page<ArtistRow>> {
-    let f = build_filter(query, |i| format!("ta.artist LIKE ?{i} ESCAPE '\\'"));
+    let f = build_filter(query, |i| {
+        format!("neofold(ta.artist) LIKE ?{i} ESCAPE '\\'")
+    });
     let n = f.params.len();
     let count_sql = format!(
         "SELECT COUNT(DISTINCT ta.artist) FROM track_artists ta {}",

@@ -142,7 +142,7 @@ class TrackMenu {
         position: position,
         color: AppTheme.zinc900,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           side: const BorderSide(color: AppTheme.zinc800),
         ),
         items: [
@@ -414,7 +414,7 @@ class TrackMenu {
       isScrollControlled: true,
       backgroundColor: AppTheme.zinc900,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSm)),
         side: BorderSide(color: AppTheme.hairline),
       ),
       builder: (sheetCtx) => SafeArea(
@@ -434,7 +434,7 @@ class TrackMenu {
                   margin: const EdgeInsets.only(bottom: 12),
                   decoration: BoxDecoration(
                     color: AppTheme.zinc700,
-                    borderRadius: BorderRadius.circular(9999),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                   ),
                 ),
                 Padding(
@@ -685,7 +685,7 @@ Future<String?> showTextPromptDialog({
     builder: (ctx) => AlertDialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: const BorderSide(color: AppTheme.zinc800),
       ),
       title: Text(title, style: const TextStyle(fontSize: 16)),
@@ -739,7 +739,7 @@ Future<void> showAddToPlaylistDialog({
     builder: (ctx) => AlertDialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: const BorderSide(color: AppTheme.zinc800),
       ),
       title: Text(t('Add to Playlist'), style: const TextStyle(fontSize: 16)),
@@ -796,7 +796,7 @@ Future<void> showAddToPlaylistDialog({
                     return ListTile(
                       dense: true,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                       ),
                       leading: const Icon(
                         AppIcons.queue,

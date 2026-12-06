@@ -618,7 +618,7 @@ class _SettingsViewState extends State<SettingsView> {
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: AppTheme.accentMuted,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 ),
                 child: Row(
                   children: [
@@ -1894,7 +1894,7 @@ class _SettingsViewState extends State<SettingsView> {
                 size: 18,
                 color: info.updateAvailable
                     ? AppTheme.accent500
-                    : const Color(0xFF30A46C),
+                    : AppTheme.statusOk,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -2008,7 +2008,7 @@ class _SettingsViewState extends State<SettingsView> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
                 color: AppTheme.zinc950,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 border: Border.all(color: AppTheme.zinc800),
               ),
               child: Row(
@@ -2118,7 +2118,7 @@ class _SettingsCategoryPillState extends State<_SettingsCategoryPill> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
             color: widget.selected ? AppTheme.accent500 : AppTheme.zinc900,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
             border: Border.all(
               color: widget.selected ? AppTheme.accent500 : AppTheme.hairline,
             ),
@@ -2158,7 +2158,7 @@ class _SettingsSection extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppTheme.zinc900,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         border: Border.all(color: AppTheme.hairline),
       ),
       child: Column(
@@ -2300,7 +2300,7 @@ class _ToolBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = available ? const Color(0xFF30A46C) : AppTheme.zinc500;
+    final color = available ? AppTheme.statusOk : AppTheme.zinc500;
     final suffix = available
         ? (managed ? ' · ${t('managed')}' : ' · ${t('ready')}')
         : ' · ${t('missing')}';
@@ -2309,10 +2309,10 @@ class _ToolBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: AppTheme.zinc950,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         border: Border.all(
           color: available
-              ? const Color(0xFF30A46C).withAlpha(110)
+              ? AppTheme.statusOk.withAlpha(110)
               : AppTheme.zinc800,
         ),
       ),
@@ -2357,7 +2357,7 @@ class _DownloadJobCard extends StatelessWidget {
     final fraction =
         total > 0 ? (job.doneTracks / total).clamp(0.0, 1.0) : null;
     final stateColor = switch (job.state) {
-      'done' => const Color(0xFF30A46C),
+      'done' => AppTheme.statusOk,
       'failed' => AppTheme.danger,
       'cancelled' => AppTheme.zinc500,
       _ => AppTheme.accent500,
@@ -2367,7 +2367,7 @@ class _DownloadJobCard extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: AppTheme.zinc950,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         border: Border.all(color: AppTheme.zinc800),
       ),
       child: Column(
@@ -2488,7 +2488,7 @@ class _CoverageChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: AppTheme.zinc950,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         border: Border.all(
           color: accent ? AppTheme.accent500.withAlpha(90) : AppTheme.zinc800,
         ),
@@ -2560,13 +2560,13 @@ class _MissingFoldersBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const amber = Color(0xFFE5A00D);
+    const amber = AppTheme.statusWarn;
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: amber.withAlpha(22),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         border: Border.all(color: amber.withAlpha(90)),
       ),
       child: Column(
@@ -2725,7 +2725,7 @@ class _AppIconTile extends StatelessWidget {
                 height: 54,
                 decoration: BoxDecoration(
                   color: option.background,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   border: Border.all(
                     color: selected
                         ? AppTheme.accent500

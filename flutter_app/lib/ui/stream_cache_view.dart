@@ -31,7 +31,7 @@ Future<void> showStreamCacheView({
     builder: (ctx) => Dialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: BorderSide(color: AppTheme.hairline),
       ),
       child: ConstrainedBox(
@@ -250,7 +250,7 @@ class _StreamCacheBodyState extends State<_StreamCacheBody> {
             margin: const EdgeInsets.only(bottom: 12),
             decoration: BoxDecoration(
               color: AppTheme.danger.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               border: Border.all(color: AppTheme.danger.withValues(alpha: 0.35)),
             ),
             child: Text(
@@ -265,7 +265,7 @@ class _StreamCacheBodyState extends State<_StreamCacheBody> {
             margin: const EdgeInsets.only(bottom: 12),
             decoration: BoxDecoration(
               color: AppTheme.accent500.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               border: Border.all(color: AppTheme.accent500.withValues(alpha: 0.35)),
             ),
             child: Text(
@@ -278,7 +278,7 @@ class _StreamCacheBodyState extends State<_StreamCacheBody> {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: AppTheme.zinc800,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             border: Border.all(color: AppTheme.hairline),
           ),
           child: Column(
@@ -396,7 +396,7 @@ class _StreamCacheBodyState extends State<_StreamCacheBody> {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: AppTheme.zinc800,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               border: Border.all(color: AppTheme.hairline),
             ),
             child: Text(
@@ -411,7 +411,7 @@ class _StreamCacheBodyState extends State<_StreamCacheBody> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: AppTheme.zinc800,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 border: Border.all(color: AppTheme.hairline),
               ),
               child: Row(

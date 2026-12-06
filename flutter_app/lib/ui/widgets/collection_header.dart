@@ -409,7 +409,7 @@ class _EditorialPlayPillState extends State<_EditorialPlayPill> {
                 color: _hovered && enabled
                     ? Colors.white
                     : AppTheme.editorialPaper,
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,

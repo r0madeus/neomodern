@@ -3,26 +3,27 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 /// Legacy color aliases preserved for existing views while adopting the
-/// Editorial Catalog warm-neutral ink & paper palette (K30).
+/// Sharp High-Contrast Tool (Monochrome + REC) palette.
 class AppColors {
   AppColors._();
 
   static const Color canvas = AppTheme.zinc950;
-  static const Color sidebar = Color(0xFF131315);
+  static const Color sidebar = AppTheme.sidebar;
   static const Color surface = AppTheme.zinc900;
   static const Color surfaceHover = AppTheme.zinc800;
-  static const Color border = AppTheme.zinc800;
+  static const Color border = AppTheme.zinc700;
 
   static const Color accent = AppTheme.accent500;
-  static const Color accentMuted = Color(0x24A3C4A8);
+  static const Color accentMuted = AppTheme.accentMuted;
 
   static const Color textPrimary = AppTheme.zinc100;
   static const Color textSecondary = AppTheme.zinc400;
   static const Color textMuted = AppTheme.zinc500;
-  static const Color danger = Color(0xFFD96B70);
+  static const Color danger = AppTheme.signalRec;
 }
 
-/// Cover-derived tint colors with restrained editorial ink-wash saturation.
+/// Cover-derived tint colors with restrained dark-graphite wash so cover art
+/// adds subtle depth without breaking the Monochrome + REC instrument contrast.
 @immutable
 class CoverTint {
   const CoverTint({
@@ -41,9 +42,9 @@ class CoverTint {
   final Color dim;
 
   static const CoverTint neutral = CoverTint(
-    top: Color(0xFF232327),
-    surface: Color(0xFF17171A),
-    dim: Color(0xFFA7A49C),
+    top: Color(0xFF141418),
+    surface: Color(0xFF111114),
+    dim: Color(0xFF9A9AA3),
   );
 
   @override
@@ -59,8 +60,8 @@ class CoverTint {
   int get hashCode => Object.hash(top, surface, dim);
 }
 
-/// Converts a 32-bit ARGB color integer into restrained editorial ink-wash
-/// HSL cover tint colors so cover art colors the atmosphere without harsh blocks.
+/// Converts a 32-bit ARGB color integer into ultra-restrained graphite wash
+/// cover tint colors so album art never muddies the high-contrast UI.
 CoverTint tintFromArgb(int? argb) {
   if (argb == null) return CoverTint.neutral;
 
@@ -90,13 +91,13 @@ CoverTint tintFromArgb(int? argb) {
     h = (h * 60.0 + 360.0) % 360.0;
   }
 
-  final sat = math.min(s, 0.28);
-  if (sat < 0.06) return CoverTint.neutral;
+  final sat = math.min(s, 0.16);
+  if (sat < 0.05) return CoverTint.neutral;
 
   return CoverTint(
-    top: HSLColor.fromAHSL(1.0, h, sat, 0.19).toColor(),
-    surface: HSLColor.fromAHSL(1.0, h, sat * 0.85, 0.14).toColor(),
-    dim: HSLColor.fromAHSL(1.0, h, math.min(sat + 0.08, 0.36), 0.70).toColor(),
+    top: HSLColor.fromAHSL(1.0, h, sat, 0.12).toColor(),
+    surface: HSLColor.fromAHSL(1.0, h, sat * 0.75, 0.09).toColor(),
+    dim: HSLColor.fromAHSL(1.0, h, math.min(sat, 0.20), 0.68).toColor(),
   );
 }
 
@@ -105,21 +106,21 @@ CoverTint tintFromColor(Color? color) =>
     color == null ? CoverTint.neutral : tintFromArgb(color.toARGB32());
 
 const List<Color> kGenrePalette = [
-  Color(0xFF1F4E46),
-  Color(0xFF6E2D3A),
-  Color(0xFF343B6E),
-  Color(0xFF6B4626),
-  Color(0xFF214E58),
-  Color(0xFF4F2F5E),
-  Color(0xFF244566),
-  Color(0xFF6B2B47),
-  Color(0xFF39522B),
-  Color(0xFF2E4254),
-  Color(0xFF73392A),
-  Color(0xFF42316E),
+  Color(0xFF141418),
+  Color(0xFF16161B),
+  Color(0xFF131418),
+  Color(0xFF17161A),
+  Color(0xFF14171A),
+  Color(0xFF18161B),
+  Color(0xFF13161A),
+  Color(0xFF181518),
+  Color(0xFF151816),
+  Color(0xFF141619),
+  Color(0xFF191615),
+  Color(0xFF15141A),
 ];
 
-/// Deterministic editorial card background color for a genre or mix label,
+/// Deterministic dark-graphite surface tone for a genre or mix label,
 /// matching `genreColor` in `src/lib/genreColor.ts` using 32-bit FNV-1a.
 Color genreColor(String name) {
   final key = name.trim().toLowerCase();
@@ -137,76 +138,87 @@ Color genreColor(String name) {
 class AppTheme {
   AppTheme._();
 
-  // Bundled offline SIL OFL font families (K30 Editorial Catalog)
+  // Bundled offline SIL OFL font families
   static const String fontSans = 'EditorialSans';
   static const String fontSerif = 'EditorialSerif';
   static const String fontMono = 'EditorialMono';
 
-  // Editorial paper & ink signature tones
-  static const Color editorialPaper = Color(0xFFF5F3EE);
-  static const Color editorialInk = Color(0xFF101012);
-  static const Color hairline = Color(0x1CFFFFFF);
-  static const Color hairlineStrong = Color(0x36FFFFFF);
+  // Sharp High-Contrast Tool geometry tokens (Monochrome + REC)
+  static const double radiusXs = 2.0;
+  static const double radiusSm = 4.0;
+  static const double radiusFull = 9999.0;
 
-  // Restrained sage-mineral accent scale (distinct from Spotify green & SaaS blue)
-  static const Color accent50 = Color(0xFFF3F6F3);
-  static const Color accent100 = Color(0xFFE3EBE4);
-  static const Color accent200 = Color(0xFFC8D7CA);
-  static const Color accent300 = Color(0xFFB3CBB7);
-  static const Color accent400 = Color(0xFFBDD4C0);
-  static const Color accent500 = Color(0xFFA3C4A8);
-  static const Color accent600 = Color(0xFF2D4F3E);
-  static const Color accent700 = Color(0xFF244032);
-  static const Color accent800 = Color(0xFF1C3227);
-  static const Color accent900 = Color(0xFF17261F);
-  static const Color accent950 = Color(0xFF121A16);
+  // Signature monochrome & signal tones
+  static const Color editorialPaper = Color(0xFFFAFAFA);
+  static const Color editorialInk = Color(0xFF09090B);
+  static const Color hairline = Color(0xFF27272C);
+  static const Color hairlineStrong = Color(0xFF3A3A42);
 
-  // Warm-neutral editorial ink & paper neutral scale
-  static const Color zinc50 = Color(0xFFF7F5F0);
-  static const Color zinc100 = Color(0xFFF5F3EE);
-  static const Color zinc200 = Color(0xFFE5E1D8);
-  static const Color zinc300 = Color(0xFFD5D2CA);
-  static const Color zinc400 = Color(0xFFA7A49C);
-  static const Color zinc500 = Color(0xFF75726B);
-  static const Color zinc600 = Color(0xFF55534E);
-  static const Color zinc700 = Color(0xFF333338);
-  static const Color zinc800 = Color(0xFF232327);
-  static const Color zinc900 = Color(0xFF17171A);
-  static const Color zinc950 = Color(0xFF101012);
+  // Analog REC signal & semantic status tokens
+  static const Color signalRec = Color(0xFFE5484D);
+  static const Color signalRecMuted = Color(0x26E5484D);
+  static const Color statusOk = Color(0xFF4ADE80);
+  static const Color statusWarn = Color(0xFFF59E0B);
 
-  static const Color sidebar = Color(0xFF131315);
-  static const Color accentMuted = Color(0x24A3C4A8);
-  static const Color danger = Color(0xFFD96B70);
+  // High-contrast monochrome accent scale (bone white primary, dark graphite fills)
+  static const Color accent50 = Color(0xFFFAFAFA);
+  static const Color accent100 = Color(0xFFF4F4F5);
+  static const Color accent200 = Color(0xFFE4E4E7);
+  static const Color accent300 = Color(0xFFD4D4D8);
+  static const Color accent400 = Color(0xFFE4E4E7);
+  static const Color accent500 = Color(0xFFFAFAFA);
+  static const Color accent600 = Color(0xFF27272C);
+  static const Color accent700 = Color(0xFF1E1E24);
+  static const Color accent800 = Color(0xFF18181D);
+  static const Color accent900 = Color(0xFF111114);
+  static const Color accent950 = Color(0xFF09090B);
 
-  /// Shared K30 Editorial Catalog sage-mineral gradient for Favorites artwork
-  /// tiles across desktop sidebar, detail header, and mobile views.
+  // Pure graphite & bone-white neutral scale
+  static const Color zinc50 = Color(0xFFF8F8FA);
+  static const Color zinc100 = Color(0xFFFAFAFA);
+  static const Color zinc200 = Color(0xFFE4E4E7);
+  static const Color zinc300 = Color(0xFFC4C4CC);
+  static const Color zinc400 = Color(0xFF9A9AA3);
+  static const Color zinc500 = Color(0xFF63636B);
+  static const Color zinc600 = Color(0xFF3A3A42);
+  static const Color zinc700 = Color(0xFF27272C);
+  static const Color zinc800 = Color(0xFF18181D);
+  static const Color zinc900 = Color(0xFF111114);
+  static const Color zinc950 = Color(0xFF09090B);
+
+  static const Color sidebar = Color(0xFF0D0D10);
+  static const Color accentMuted = Color(0x1EFFFFFF);
+  static const Color danger = signalRec;
+
+  /// Monochrome dark-graphite gradient for Favorites artwork tiles (paired
+  /// with a REC signal accent icon).
   static const LinearGradient favoritesGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [
-      accent600,
-      accent800,
+      Color(0xFF1C1C22),
+      Color(0xFF111114),
     ],
   );
 
   /// Shared cover tint for Favorites views.
   static const CoverTint favoritesTint = CoverTint(
-    top: accent700,
-    surface: accent900,
-    dim: accent200,
+    top: Color(0xFF1A1214),
+    surface: Color(0xFF111114),
+    dim: Color(0xFF9A9AA3),
   );
 
-  /// Editorial serif style for display titles, section headers, and active lyrics.
+  /// Sharp geometric display style for page titles, section headers, and active lyrics.
   static TextStyle displayStyle({
     double fontSize = 24,
-    FontWeight fontWeight = FontWeight.w400,
+    FontWeight fontWeight = FontWeight.w700,
     FontStyle fontStyle = FontStyle.normal,
     Color color = zinc100,
     double? height,
-    double letterSpacing = -0.2,
+    double letterSpacing = -0.4,
   }) {
     return TextStyle(
-      fontFamily: fontSerif,
+      fontFamily: fontSans,
       fontSize: fontSize,
       fontWeight: fontWeight,
       fontStyle: fontStyle,
@@ -235,11 +247,11 @@ class AppTheme {
     );
   }
 
-  /// Uppercase tracked catalog kicker label (e.g. `ALBUM · 2018`, `LIBRARY`).
+  /// Uppercase tracked technical kicker label (e.g. `ALBUM · 2018`, `LIBRARY`).
   static TextStyle kickerStyle({
     double fontSize = 10.5,
     Color color = zinc500,
-    FontWeight fontWeight = FontWeight.w500,
+    FontWeight fontWeight = FontWeight.w600,
   }) {
     return TextStyle(
       fontFamily: fontMono,
@@ -257,13 +269,21 @@ class AppTheme {
     const colorScheme = ColorScheme.dark(
       primary: editorialPaper,
       onPrimary: editorialInk,
-      secondary: accent500,
-      onSecondary: editorialInk,
+      secondary: signalRec,
+      onSecondary: editorialPaper,
       surface: zinc900,
       onSurface: zinc100,
-      outline: zinc800,
-      error: danger,
-      onError: zinc950,
+      outline: zinc700,
+      error: signalRec,
+      onError: editorialPaper,
+    );
+
+    final sharpSm = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radiusSm),
+      side: const BorderSide(color: hairline),
+    );
+    final sharpXs = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radiusXs),
     );
 
     return ThemeData(
@@ -273,16 +293,95 @@ class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: zinc950,
       cardColor: zinc900,
-      dividerColor: zinc800,
+      dividerColor: hairline,
       splashFactory: NoSplash.splashFactory,
       highlightColor: Colors.transparent,
+      cardTheme: CardThemeData(
+        color: zinc900,
+        elevation: 0,
+        shape: sharpSm,
+        margin: EdgeInsets.zero,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: zinc900,
+        elevation: 0,
+        shape: sharpSm,
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: zinc900,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(radiusSm)),
+          side: BorderSide(color: hairline),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: const Color(0xFF141418),
+        elevation: 0,
+        shape: sharpSm,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: editorialPaper,
+          foregroundColor: editorialInk,
+          elevation: 0,
+          shape: sharpXs,
+          textStyle: const TextStyle(
+            fontFamily: fontSans,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: zinc100,
+          side: const BorderSide(color: hairline),
+          shape: sharpXs,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: zinc200,
+          shape: sharpXs,
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: zinc900,
+        selectedColor: editorialPaper,
+        disabledColor: zinc900,
+        labelStyle: const TextStyle(
+          fontFamily: fontSans,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: zinc200,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          fontFamily: fontSans,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: editorialInk,
+        ),
+        side: const BorderSide(color: hairline),
+        shape: sharpXs,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: const Color(0xFF141418),
+        contentTextStyle: const TextStyle(
+          fontFamily: fontSans,
+          fontSize: 13,
+          color: zinc100,
+        ),
+        elevation: 0,
+        shape: sharpSm,
+      ),
       textTheme: const TextTheme(
         headlineSmall: TextStyle(
-          fontFamily: fontSerif,
-          fontSize: 25,
-          fontWeight: FontWeight.w400,
+          fontFamily: fontSans,
+          fontSize: 22,
+          fontWeight: FontWeight.w700,
           color: zinc100,
-          letterSpacing: -0.2,
+          letterSpacing: -0.4,
         ),
         titleMedium: TextStyle(
           fontFamily: fontSans,
@@ -292,7 +391,7 @@ class AppTheme {
         ),
         bodyMedium: TextStyle(
           fontFamily: fontSans,
-          fontSize: 13.5,
+          fontSize: 13,
           color: zinc100,
         ),
         bodySmall: TextStyle(
@@ -309,39 +408,39 @@ class AppTheme {
             const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         hintStyle: const TextStyle(color: zinc500, fontSize: 13),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: const BorderSide(color: zinc800),
+          borderRadius: BorderRadius.circular(radiusXs),
+          borderSide: const BorderSide(color: hairline),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: const BorderSide(color: zinc800),
+          borderRadius: BorderRadius.circular(radiusXs),
+          borderSide: const BorderSide(color: hairline),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: const BorderSide(color: zinc400),
+          borderRadius: BorderRadius.circular(radiusXs),
+          borderSide: const BorderSide(color: editorialPaper),
         ),
       ),
       sliderTheme: SliderThemeData(
-        trackHeight: 3.5,
-        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
-        overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+        trackHeight: 3.0,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.0),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
         activeTrackColor: editorialPaper,
         inactiveTrackColor: zinc700,
         thumbColor: editorialPaper,
-        overlayColor: editorialPaper.withValues(alpha: 0.16),
+        overlayColor: editorialPaper.withValues(alpha: 0.14),
       ),
       scrollbarTheme: ScrollbarThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.hovered) ||
               states.contains(WidgetState.dragged)) {
-            return const Color(0x5CEAE6DC);
+            return const Color(0x66FAFAFA);
           }
-          return const Color(0x2CEAE6DC);
+          return const Color(0x2EFAFAFA);
         }),
         trackColor: WidgetStateProperty.all(Colors.transparent),
         trackBorderColor: WidgetStateProperty.all(Colors.transparent),
-        radius: const Radius.circular(9999),
-        thickness: WidgetStateProperty.all(3.5),
+        radius: const Radius.circular(radiusXs),
+        thickness: WidgetStateProperty.all(3.0),
       ),
     );
   }
@@ -350,14 +449,22 @@ class AppTheme {
     const colorScheme = ColorScheme.light(
       primary: editorialInk,
       onPrimary: editorialPaper,
-      secondary: accent600,
+      secondary: Color(0xFFDC2626),
       onSecondary: Colors.white,
       surface: Colors.white,
       onSurface: zinc950,
-      surfaceContainerHighest: zinc100,
+      surfaceContainerHighest: zinc200,
       outline: zinc200,
-      error: Color(0xFFB9383E),
+      error: Color(0xFFDC2626),
       onError: Colors.white,
+    );
+
+    final sharpSm = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radiusSm),
+      side: const BorderSide(color: zinc200),
+    );
+    final sharpXs = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radiusXs),
     );
 
     return ThemeData(
@@ -370,13 +477,57 @@ class AppTheme {
       dividerColor: zinc200,
       splashFactory: NoSplash.splashFactory,
       highlightColor: Colors.transparent,
+      cardTheme: CardThemeData(
+        color: Colors.white,
+        elevation: 0,
+        shape: sharpSm,
+        margin: EdgeInsets.zero,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        shape: sharpSm,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: editorialInk,
+          foregroundColor: editorialPaper,
+          elevation: 0,
+          shape: sharpXs,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: zinc950,
+          side: const BorderSide(color: zinc200),
+          shape: sharpXs,
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: Colors.white,
+        selectedColor: editorialInk,
+        labelStyle: const TextStyle(
+          fontFamily: fontSans,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: zinc950,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          fontFamily: fontSans,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: editorialPaper,
+        ),
+        side: const BorderSide(color: zinc200),
+        shape: sharpXs,
+      ),
       textTheme: const TextTheme(
         headlineSmall: TextStyle(
-          fontFamily: fontSerif,
-          fontSize: 25,
-          fontWeight: FontWeight.w400,
+          fontFamily: fontSans,
+          fontSize: 22,
+          fontWeight: FontWeight.w700,
           color: zinc950,
-          letterSpacing: -0.2,
+          letterSpacing: -0.4,
         ),
         titleMedium: TextStyle(
           fontFamily: fontSans,
@@ -386,13 +537,13 @@ class AppTheme {
         ),
         bodyMedium: TextStyle(
           fontFamily: fontSans,
-          fontSize: 13.5,
+          fontSize: 13,
           color: zinc950,
         ),
         bodySmall: TextStyle(
           fontFamily: fontSans,
           fontSize: 12,
-          color: zinc600,
+          color: zinc500,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -403,22 +554,22 @@ class AppTheme {
             const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         hintStyle: const TextStyle(color: zinc500, fontSize: 13),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(radiusXs),
           borderSide: const BorderSide(color: zinc200),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(radiusXs),
           borderSide: const BorderSide(color: zinc200),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(radiusXs),
           borderSide: const BorderSide(color: editorialInk),
         ),
       ),
       sliderTheme: SliderThemeData(
-        trackHeight: 3.5,
-        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
-        overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+        trackHeight: 3.0,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.0),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
         activeTrackColor: editorialInk,
         inactiveTrackColor: zinc300,
         thumbColor: editorialInk,
@@ -428,14 +579,14 @@ class AppTheme {
         thumbColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.hovered) ||
               states.contains(WidgetState.dragged)) {
-            return const Color(0x6B18181B);
+            return const Color(0x6B09090B);
           }
-          return const Color(0x3818181B);
+          return const Color(0x3809090B);
         }),
         trackColor: WidgetStateProperty.all(Colors.transparent),
         trackBorderColor: WidgetStateProperty.all(Colors.transparent),
-        radius: const Radius.circular(9999),
-        thickness: WidgetStateProperty.all(3.5),
+        radius: const Radius.circular(radiusXs),
+        thickness: WidgetStateProperty.all(3.0),
       ),
     );
   }

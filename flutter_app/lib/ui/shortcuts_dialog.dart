@@ -20,7 +20,7 @@ class ShortcutsDialog extends StatelessWidget {
     return Dialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: const BorderSide(color: AppTheme.hairline),
       ),
       child: ConstrainedBox(
@@ -156,7 +156,7 @@ class _ShortcutRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
               color: AppTheme.zinc950,
-              borderRadius: BorderRadius.circular(5),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
               border: Border.all(color: AppTheme.hairline),
             ),
             child: Text(

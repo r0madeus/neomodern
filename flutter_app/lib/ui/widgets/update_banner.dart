@@ -102,7 +102,7 @@ class UpdateBanner extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: AppTheme.accentMuted,
-                                borderRadius: BorderRadius.circular(3),
+                                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                                 border: Border.all(
                                   color: AppTheme.accent500.withAlpha(80),
                                 ),

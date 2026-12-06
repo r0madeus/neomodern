@@ -5,10 +5,84 @@ import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/online_album_dialog.dart';
 
-enum SearchFilter { all, songs, albums, artists }
+enum SearchFilter { all, songs, albums, artists, playlists }
 
-/// Spotify-style filter chip bar (`All · Songs · Albums · Artists`) shared by
-/// Desktop `SearchView` and Mobile `_SearchTab`.
+/// Returns true when an online album/collection item is a playlist (Deezer or
+/// YouTube playlist) rather than a studio album.
+bool isOnlinePlaylist(UiOnlineAlbum album) {
+  return album.id.startsWith('deezer-playlist:') ||
+      album.id.startsWith('spotify-playlist:') ||
+      album.id.startsWith('ytpl:');
+}
+
+/// Folds Turkish and common Latin diacritics to lowercase ASCII for local
+/// playlist search matching.
+String foldTurkishSearch(String input) {
+  final sb = StringBuffer();
+  for (final rune in input.runes) {
+    final ch = String.fromCharCode(rune);
+    switch (ch) {
+      case 'İ' || 'I' || 'ı' || 'i' || 'Í' || 'Ì' || 'Î' || 'Ï' || 'í' || 'ì' || 'î' || 'ï':
+        sb.write('i');
+      case 'Ş' || 'ş' || 'Ś' || 'ś' || 'Š' || 'š':
+        sb.write('s');
+      case 'Ğ' || 'ğ':
+        sb.write('g');
+      case 'Ü' || 'ü' || 'Ú' || 'Ù' || 'Û' || 'ú' || 'ù' || 'û':
+        sb.write('u');
+      case 'Ö' || 'ö' || 'Ó' || 'Ò' || 'Ô' || 'Õ' || 'ó' || 'ò' || 'ô' || 'õ':
+        sb.write('o');
+      case 'Ç' || 'ç' || 'Ć' || 'ć' || 'Č' || 'č':
+        sb.write('c');
+      case 'Á' || 'À' || 'Â' || 'Ä' || 'Ã' || 'Å' || 'á' || 'à' || 'â' || 'ä' || 'ã' || 'å':
+        sb.write('a');
+      case 'É' || 'È' || 'Ê' || 'Ë' || 'é' || 'è' || 'ê' || 'ë':
+        sb.write('e');
+      case 'Ñ' || 'ñ':
+        sb.write('n');
+      default:
+        sb.write(ch.toLowerCase());
+    }
+  }
+  return sb.toString();
+}
+
+/// Filters and relevance-ranks local playlists against [query] with Turkish
+/// case and diacritic folding.
+List<UiPlaylistInfo> filterLocalPlaylists(
+  List<UiPlaylistInfo> playlists,
+  String query,
+) {
+  final trimmed = query.trim();
+  if (trimmed.isEmpty || playlists.isEmpty) return const [];
+  final foldedQuery = foldTurkishSearch(trimmed);
+  final tokens = foldedQuery
+      .split(RegExp(r'\s+'))
+      .where((tok) => tok.isNotEmpty)
+      .toList();
+  if (tokens.isEmpty) return const [];
+
+  final matches = <(int, UiPlaylistInfo)>[];
+  for (final pl in playlists) {
+    final name = foldTurkishSearch(pl.name);
+    if (!tokens.every(name.contains)) continue;
+    final rank = name == foldedQuery
+        ? 0
+        : name.startsWith(foldedQuery)
+            ? 1
+            : 2;
+    matches.add((rank, pl));
+  }
+  matches.sort((a, b) {
+    final cmp = a.$1.compareTo(b.$1);
+    if (cmp != 0) return cmp;
+    return a.$2.name.toLowerCase().compareTo(b.$2.name.toLowerCase());
+  });
+  return [for (final m in matches) m.$2];
+}
+
+/// Spotify-style filter chip bar (`All · Songs · Albums · Artists · Playlists`)
+/// shared by Desktop `SearchView` and Mobile `_SearchTab`.
 class SearchFilterBar extends StatelessWidget {
   const SearchFilterBar({
     super.key,
@@ -28,6 +102,7 @@ class SearchFilterBar extends StatelessWidget {
       (SearchFilter.songs, t('Songs')),
       (SearchFilter.albums, t('Albums')),
       (SearchFilter.artists, t('Artists')),
+      (SearchFilter.playlists, t('Playlists')),
     ];
     return Padding(
       padding: padding,
@@ -65,22 +140,22 @@ class _FilterPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: selected ? AppTheme.accent500 : AppTheme.zinc900,
-      borderRadius: BorderRadius.circular(9999),
+      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
       child: InkWell(
-        borderRadius: BorderRadius.circular(9999),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(9999),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
             border: Border.all(
-              color: selected ? AppTheme.accent500 : AppTheme.zinc800,
+              color: selected ? AppTheme.accent500 : AppTheme.hairline,
             ),
           ),
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: selected ? AppTheme.zinc950 : AppTheme.zinc200,
             ),
@@ -91,7 +166,7 @@ class _FilterPill extends StatelessWidget {
   }
 }
 
-/// Compact horizontal autocomplete suggestion pills shown below the search bar.
+/// Compact horizontal autocomplete suggestion tabs shown below the search bar.
 class SearchSuggestionsBar extends StatelessWidget {
   const SearchSuggestionsBar({
     super.key,
@@ -110,7 +185,7 @@ class SearchSuggestionsBar extends StatelessWidget {
     return Padding(
       padding: padding,
       child: SizedBox(
-        height: 32,
+        height: 30,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: suggestions.length,
@@ -119,15 +194,15 @@ class SearchSuggestionsBar extends StatelessWidget {
             final text = suggestions[i];
             return Material(
               color: AppTheme.zinc900,
-              borderRadius: BorderRadius.circular(9999),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
               child: InkWell(
-                borderRadius: BorderRadius.circular(9999),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 onTap: () => onSelect(text),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(9999),
-                    border: Border.all(color: AppTheme.zinc800),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
+                    border: Border.all(color: AppTheme.hairline),
                   ),
                   alignment: Alignment.center,
                   child: Row(
@@ -253,9 +328,9 @@ class InLibraryBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: AppTheme.accent500.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: AppTheme.accent500.withValues(alpha: 0.45)),
+        color: AppTheme.accent500.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
+        border: Border.all(color: AppTheme.hairlineStrong),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

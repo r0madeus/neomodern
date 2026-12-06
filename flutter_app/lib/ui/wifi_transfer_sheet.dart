@@ -185,7 +185,7 @@ class _WifiTransferSheetState extends State<WifiTransferSheet> {
     return Dialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: const BorderSide(color: AppTheme.zinc800),
       ),
       child: ConstrainedBox(
@@ -256,11 +256,11 @@ class _WifiTransferSheetState extends State<WifiTransferSheet> {
                   filled: true,
                   fillColor: AppTheme.zinc950,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     borderSide: const BorderSide(color: AppTheme.zinc800),
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     borderSide: const BorderSide(color: AppTheme.zinc800),
                   ),
                 ),

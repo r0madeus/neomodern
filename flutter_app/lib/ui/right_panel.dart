@@ -252,20 +252,13 @@ class _NowPlayingSideState extends State<_NowPlayingSide> {
               children: [
                 Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.40),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           ),
           child: AspectRatio(
             aspectRatio: 1,
             child: CoverArt(
               path: ctrl.currentCoverPath,
-              borderRadius: 12,
+              borderRadius: AppTheme.radiusXs,
               iconSize: 64,
             ),
           ),
@@ -323,14 +316,7 @@ class _NowPlayingSideState extends State<_NowPlayingSide> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: tint.surface,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.20),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -361,7 +347,7 @@ class _NowPlayingSideState extends State<_NowPlayingSide> {
                             color: _showLyricsHovered
                                 ? Colors.black.withValues(alpha: 0.40)
                                 : Colors.black.withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(9999),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                           ),
                           child: Text(
                             t('Show lyrics'),
@@ -398,7 +384,7 @@ class _NowPlayingSideState extends State<_NowPlayingSide> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: AppTheme.zinc900.withValues(alpha: 0.90),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               border: Border.all(color: AppTheme.zinc800),
             ),
             child: Column(
@@ -440,7 +426,7 @@ class _NowPlayingSideState extends State<_NowPlayingSide> {
                         color: _nextHovered
                             ? AppTheme.zinc800.withValues(alpha: 0.80)
                             : Colors.transparent,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                       ),
                       child: Row(
                         children: [
@@ -453,7 +439,7 @@ class _NowPlayingSideState extends State<_NowPlayingSide> {
                                 CoverArt(
                                   path: ctrl.trackCoverCached(next.path),
                                   size: 48,
-                                  borderRadius: 6,
+                                  borderRadius: AppTheme.radiusXs,
                                   iconSize: 20,
                                 ),
                                 AnimatedOpacity(
@@ -463,7 +449,7 @@ class _NowPlayingSideState extends State<_NowPlayingSide> {
                                     decoration: BoxDecoration(
                                       color:
                                           Colors.black.withValues(alpha: 0.50),
-                                      borderRadius: BorderRadius.circular(6),
+                                      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                                     ),
                                     alignment: Alignment.center,
                                     child: const Icon(
@@ -1230,9 +1216,9 @@ class _LyricsSideState extends State<_LyricsSide> {
                         child: Material(
                           color: Colors.white,
                           elevation: 8,
-                          borderRadius: BorderRadius.circular(9999),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(9999),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                             onTap: () {
                               setState(() => _follow = true);
                               if (activeIdx >= 0) {
@@ -1494,7 +1480,7 @@ class _QueueSideState extends State<_QueueSide> {
               padding: const EdgeInsets.symmetric(horizontal: 8),
               decoration: BoxDecoration(
                 color: AppTheme.accent950.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
               ),
               child: Row(
                 children: [
@@ -1833,7 +1819,7 @@ class _RecentSideRowState extends State<_RecentSideRow> {
             color: _hovered
                 ? AppTheme.zinc800.withValues(alpha: 0.60)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
           ),
           child: Row(
             children: [
@@ -1932,7 +1918,7 @@ class _QueueUpNextRowState extends State<_QueueUpNextRow> {
               color: _hovered
                   ? AppTheme.zinc800.withValues(alpha: 0.60)
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
             ),
             child: Row(
               children: [

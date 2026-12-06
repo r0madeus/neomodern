@@ -1,6 +1,6 @@
 [package]
 name = "neomodern-core"
-version = "0.21.0"
+version = "0.22.0"
 description = "Core audio, library, lyrics, metadata, queue, player, and sync engine for NeoModern"
 authors = ["r0madeus"]
 license = "GPL-3.0-only"
@@ -21,7 +21,7 @@ serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 log = "=0.4.35"
 thiserror = "=2.0.21"
-rusqlite = { version = "=0.42.0", features = ["bundled", "collation"] }
+rusqlite = { version = "=0.42.0", features = ["bundled", "collation", "functions"] }
 lofty = "=0.25.5"
 # Already in Cargo.lock as a transitive dependency; used for the LRCLIB publish proof-of-work.
 sha2 = "=0.10.9"

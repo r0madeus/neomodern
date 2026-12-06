@@ -9,7 +9,7 @@ are the ones every coding session must follow.
 
 - Core: `crates/neomodern-core` (Rust edition 2024), bridged via `flutter_rust_bridge` (`flutter_app/rust`)
 - Audio: libmpv through `libmpv2` **7.0.x** on desktop; ExoPlayer bridge on Android
-- UI: **Flutter** (`flutter_app/`, Editorial Catalog visual language K30, bundled SIL OFL `Lora` / `Plus Jakarta Sans` / `JetBrains Mono`, `lucide_icons_flutter`)
+- UI: **Flutter** (`flutter_app/`, Sharp High-Contrast Tool visual language — Monochrome + REC `#09090B`/`#FAFAFA`/`#E5484D`, `2–4px` radii, bundled SIL OFL `Plus Jakarta Sans` / `JetBrains Mono`, `lucide_icons_flutter`)
 - Before writing code against a crate or pub package, check the docs for the exact pinned version (docs.rs / pub.dev).
 
 ## Architecture rules

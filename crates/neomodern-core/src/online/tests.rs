@@ -1020,3 +1020,224 @@ fn resolve_stream_args_includes_ipv4_and_shared_stream_user_agent() {
         ]
     );
 }
+
+#[test]
+fn parses_deezer_albums_playlists_and_details() {
+    let albums_json = r#"{
+        "data": [
+            {
+                "id": 302127,
+                "title": "Discovery",
+                "link": "https://www.deezer.com/album/302127",
+                "cover_big": "https://cdn.deezer.com/discovery.jpg",
+                "nb_tracks": 14,
+                "artist": { "name": "Daft Punk" }
+            }
+        ]
+    }"#;
+    let albums = parse_deezer_albums(albums_json).unwrap();
+    assert_eq!(albums.len(), 1);
+    assert_eq!(albums[0].id, "deezer-album:302127");
+    assert_eq!(albums[0].title, "Discovery");
+    assert_eq!(albums[0].artist, "Daft Punk");
+    assert_eq!(albums[0].track_count, 14);
+
+    let playlists_json = r#"{
+        "data": [
+            {
+                "id": 908622995,
+                "title": "Turkish Rock Classics",
+                "link": "https://www.deezer.com/playlist/908622995",
+                "picture_big": "https://cdn.deezer.com/pl.jpg",
+                "nb_tracks": 40,
+                "user": { "name": "Deezer Rock Editor" }
+            },
+            {
+                "id": 111,
+                "title": "Empty Playlist",
+                "nb_tracks": 0
+            }
+        ]
+    }"#;
+    let playlists = parse_deezer_playlists(playlists_json).unwrap();
+    assert_eq!(playlists.len(), 1);
+    assert_eq!(playlists[0].id, "deezer-playlist:908622995");
+    assert_eq!(playlists[0].artist, "Deezer Rock Editor");
+    assert_eq!(playlists[0].track_count, 40);
+
+    let pl_detail_json = r#"{
+        "title": "Turkish Rock Classics",
+        "nb_tracks": 2,
+        "creator": { "name": "Deezer Rock Editor" },
+        "picture_big": "https://cdn.deezer.com/pl.jpg",
+        "tracks": {
+            "data": [
+                {
+                    "id": 1001,
+                    "title": "Cambaz",
+                    "duration": 230,
+                    "artist": { "name": "Mor ve Ötesi" },
+                    "album": { "title": "Dünya Yalan Söylüyor", "cover_big": "https://cdn.deezer.com/d.jpg" }
+                }
+            ]
+        }
+    }"#;
+    let detail = parse_deezer_playlist_detail(pl_detail_json, &playlists[0]).unwrap();
+    assert_eq!(detail.tracks.len(), 1);
+    assert_eq!(detail.tracks[0].title, "Cambaz");
+    assert_eq!(detail.tracks[0].artist, "Mor ve Ötesi");
+    assert_eq!(detail.tracks[0].album, "Dünya Yalan Söylüyor");
+    assert_eq!(detail.tracks[0].duration_seconds, Some(230.0));
+}
+
+#[test]
+fn extracts_deezer_url_targets() {
+    assert_eq!(
+        extract_deezer_url_target("https://www.deezer.com/tr/playlist/908622995?utm=1"),
+        Some(("playlist", "908622995".into()))
+    );
+    assert_eq!(
+        extract_deezer_url_target("https://www.deezer.com/album/302127"),
+        Some(("album", "302127".into()))
+    );
+    assert_eq!(
+        extract_deezer_url_target("https://open.spotify.com/playlist/123"),
+        None
+    );
+}
+
+#[test]
+fn ranks_and_deduplicates_online_albums_demoting_singles_and_noise() {
+    let mk = |id: &str, title: &str, artist: &str, tracks: u32, year: Option<i32>| OnlineAlbum {
+        id: id.into(),
+        title: title.into(),
+        artist: artist.into(),
+        year,
+        track_count: tracks,
+        cover: None,
+        cover_url: Some("https://img/c.jpg".into()),
+        source_url: None,
+    };
+
+    let itunes = vec![
+        mk("itunes:1", "Discovery - Single", "Daft Punk", 1, Some(2001)),
+        mk(
+            "itunes:2",
+            "Discovery (Karaoke Tribute)",
+            "Various Artists",
+            12,
+            Some(2015),
+        ),
+        mk(
+            "itunes:3",
+            "Discovery (Deluxe Edition)",
+            "Daft Punk",
+            14,
+            Some(2001),
+        ),
+    ];
+    let deezer = vec![mk(
+        "deezer-album:302127",
+        "Discovery",
+        "Daft Punk",
+        14,
+        None,
+    )];
+
+    let ranked = rank_and_clean_online_albums("Daft Punk Discovery", itunes, deezer);
+    // Exact studio album comes first and deduplicates with Deluxe Edition while keeping year.
+    assert_eq!(ranked[0].title, "Discovery");
+    assert_eq!(ranked[0].year, Some(2001));
+    assert_eq!(ranked.len(), 2);
+    assert_eq!(ranked[1].title, "Discovery (Karaoke Tribute)");
+}
+
+#[test]
+fn extracts_and_parses_spotify_embed_playlist() {
+    assert_eq!(
+        extract_spotify_playlist_id(
+            "https://open.spotify.com/intl-tr/playlist/37i9dQZF1DXcBWIGoYBM5M?si=xyz"
+        )
+        .as_deref(),
+        Some("37i9dQZF1DXcBWIGoYBM5M")
+    );
+    assert_eq!(
+        extract_spotify_playlist_id("https://open.spotify.com/track/1234567890"),
+        None
+    );
+
+    let html = r#"<html><head><script id="__NEXT_DATA__" type="application/json">{
+        "props": {
+            "pageProps": {
+                "state": {
+                    "data": {
+                        "entity": {
+                            "name": "Night Drive",
+                            "subtitle": "Melih",
+                            "coverArt": { "sources": [{ "url": "https://i.scdn.co/cover.jpg" }] },
+                            "trackList": [
+                                { "uid": "t1", "title": "Nightcall", "subtitle": "Kavinsky", "duration": 258000 },
+                                { "uid": "t2", "title": "Resonance", "subtitle": "HOME", "duration": 212000 }
+                            ]
+                        }
+                    }
+                }
+            }
+        }
+    }</script></head></html>"#;
+    let detail = parse_spotify_embed_playlist(
+        html,
+        "37i9dQZF1DXcBWIGoYBM5M",
+        "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M",
+    )
+    .unwrap();
+    assert_eq!(detail.album.id, "spotify-playlist:37i9dQZF1DXcBWIGoYBM5M");
+    assert_eq!(detail.album.title, "Night Drive");
+    assert_eq!(detail.album.artist, "Melih");
+    assert_eq!(detail.tracks.len(), 2);
+    assert_eq!(detail.tracks[0].title, "Nightcall");
+    assert_eq!(detail.tracks[0].artist, "Kavinsky");
+    assert_eq!(detail.tracks[0].duration_seconds, Some(258.0));
+}
+
+#[test]
+fn extracts_and_parses_youtube_innertube_playlist() {
+    assert_eq!(
+        extract_youtube_playlist_id(
+            "https://music.youtube.com/playlist?list=PL1234567890_abc-XYZ&si=1"
+        )
+        .as_deref(),
+        Some("PL1234567890_abc-XYZ")
+    );
+    assert_eq!(
+        extract_youtube_playlist_id("https://example.com/playlist?list=PL1234567890"),
+        None
+    );
+
+    let json = r#"{
+        "metadata": { "playlistMetadataRenderer": { "title": "Turkish Indie" } },
+        "contents": {
+            "items": [
+                {
+                    "playlistVideoRenderer": {
+                        "videoId": "abc12345678",
+                        "title": { "runs": [{ "text": "Kış Güneşi" }] },
+                        "shortBylineText": { "runs": [{ "text": "Tarkan - Topic" }] },
+                        "lengthSeconds": "255",
+                        "thumbnail": { "thumbnails": [{ "url": "https://i.ytimg.com/1.jpg" }] }
+                    }
+                }
+            ]
+        }
+    }"#;
+    let detail = parse_innertube_playlist(
+        json,
+        "https://music.youtube.com/playlist?list=PL1234567890_abc-XYZ",
+    )
+    .unwrap();
+    assert_eq!(detail.album.title, "Turkish Indie");
+    assert_eq!(detail.tracks.len(), 1);
+    assert_eq!(detail.tracks[0].title, "Kış Güneşi");
+    assert_eq!(detail.tracks[0].artist, "Tarkan");
+    assert_eq!(detail.tracks[0].duration_seconds, Some(255.0));
+}

@@ -295,7 +295,7 @@ class _RecapViewState extends State<RecapView> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.zinc900,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           side: const BorderSide(color: AppTheme.hairline),
         ),
         title: Text(
@@ -359,7 +359,7 @@ class _RecapViewState extends State<RecapView> {
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -369,13 +369,6 @@ class _RecapViewState extends State<RecapView> {
                   AppTheme.zinc950,
                 ],
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -456,7 +449,7 @@ class _RecapViewState extends State<RecapView> {
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(9999),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                             ),
                             child: DropdownButtonHideUnderline(
                               child: DropdownButton<int>(
@@ -609,7 +602,7 @@ class _RecapViewState extends State<RecapView> {
               padding: const EdgeInsets.symmetric(vertical: 64, horizontal: 24),
               decoration: BoxDecoration(
                 color: AppTheme.zinc900.withValues(alpha: 0.60),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 border: Border.all(color: AppTheme.hairline),
               ),
               child: Column(
@@ -717,7 +710,7 @@ class _RecapViewState extends State<RecapView> {
                 padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
                   color: AppTheme.zinc800,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -758,7 +751,7 @@ class _RecapViewState extends State<RecapView> {
                     ),
                     minimumSize: const Size(0, 28),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     ),
                   ),
                   child: Text(
@@ -833,7 +826,7 @@ class _RecapViewState extends State<RecapView> {
                 trailing:
                     '${formatListeningDuration(s.topAlbums[i].listenedMs)} · ${t('{n} plays', {'n': s.topAlbums[i].playCount})}',
                 ratio: s.topAlbums[i].listenedMs.toDouble() / maxAlbumMs,
-                barColor: const Color(0xFF38BDF8),
+                barColor: AppTheme.accent500,
                 onTap: s.topAlbums[i].albumId != null
                     ? () => widget.onOpenAlbum(s.topAlbums[i].albumId!)
                     : null,
@@ -873,7 +866,7 @@ class _RecapViewState extends State<RecapView> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: AppTheme.zinc900.withValues(alpha: 0.60),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 border: Border.all(color: AppTheme.hairline),
               ),
               child: Row(
@@ -993,9 +986,9 @@ class _RecapViewState extends State<RecapView> {
             // Expandable details toggle
             Material(
               color: AppTheme.zinc900.withValues(alpha: 0.70),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               child: InkWell(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 onTap: () => setState(() => _showDetails = !_showDetails),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -1003,7 +996,7 @@ class _RecapViewState extends State<RecapView> {
                     vertical: 14,
                   ),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     border: Border.all(color: AppTheme.hairline),
                   ),
                   child: Row(
@@ -1211,7 +1204,7 @@ class _FunHighlightsStrip extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: AppTheme.zinc900.withValues(alpha: 0.78),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               border: Border.all(
                 color: index == 0
                     ? AppTheme.accent500.withValues(alpha: 0.35)
@@ -1285,7 +1278,7 @@ class _DateRangeChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: Colors.black.withValues(alpha: 0.30),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
             border: Border.all(color: Colors.white.withValues(alpha: 0.20)),
           ),
           child: Row(
@@ -1329,7 +1322,7 @@ class _InsightCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppTheme.zinc900.withValues(alpha: 0.60),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         border: Border.all(color: AppTheme.hairline),
       ),
       child: Column(
@@ -1394,7 +1387,7 @@ class _SortTogglePill extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: active ? AppTheme.zinc700 : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
           ),
           child: Text(
             label,
@@ -1450,7 +1443,7 @@ class _PeriodPillState extends State<_PeriodPill> {
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
           decoration: BoxDecoration(
             color: bg,
-            borderRadius: BorderRadius.circular(9999),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
           ),
           child: Text(
             widget.label,
@@ -1485,7 +1478,7 @@ class _RankedCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.zinc900.withValues(alpha: 0.60),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         border: Border.all(color: AppTheme.hairline),
       ),
       child: Column(
@@ -1580,7 +1573,7 @@ class _RankedRowState extends State<_RankedRow> {
             color: _hovered && widget.onTap != null
                 ? AppTheme.zinc800.withValues(alpha: 0.70)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           ),
           child: Row(
             children: [
@@ -1900,7 +1893,7 @@ class _ListeningRhythmCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.zinc900.withValues(alpha: 0.60),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         border: Border.all(color: AppTheme.hairline),
       ),
       child: Column(
@@ -2070,7 +2063,7 @@ class _RecentActivityCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.zinc900.withValues(alpha: 0.60),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         border: Border.all(color: AppTheme.hairline),
       ),
       child: Column(
@@ -2155,14 +2148,14 @@ class _RecentActivityRowState extends State<_RecentActivityRow> {
     final (statusLabel, statusBg, statusFg) = ev.completed
         ? (
             t('Completed'),
-            const Color(0x2610B981),
-            const Color(0xFF6EE7B7),
+            AppTheme.statusOk.withValues(alpha: 0.15),
+            AppTheme.statusOk,
           )
         : ev.skipped
             ? (
                 t('Skipped'),
-                const Color(0x26F59E0B),
-                const Color(0xFFFCD34D),
+                AppTheme.statusWarn.withValues(alpha: 0.15),
+                AppTheme.statusWarn,
               )
             : (
                 t('Partial'),
@@ -2183,14 +2176,14 @@ class _RecentActivityRowState extends State<_RecentActivityRow> {
             color: _hovered && isLocal
                 ? AppTheme.zinc800.withValues(alpha: 0.55)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
           ),
           child: Row(
             children: [
               CoverArt(
                 path: ev.cover,
                 size: 36,
-                borderRadius: 6,
+                borderRadius: AppTheme.radiusXs,
                 iconSize: 14,
               ),
               const SizedBox(width: 12),
@@ -2229,7 +2222,7 @@ class _RecentActivityRowState extends State<_RecentActivityRow> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: const Color(0x260EA5E9),
+                    color: AppTheme.accentMuted,
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -2237,7 +2230,7 @@ class _RecentActivityRowState extends State<_RecentActivityRow> {
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFF38BDF8),
+                      color: AppTheme.accent500,
                     ),
                   ),
                 ),
@@ -2480,7 +2473,7 @@ class _AnimatedProgressBarState extends State<_AnimatedProgressBar>
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(9999),
+      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
       child: Container(
         height: widget.height,
         color: AppTheme.zinc800,

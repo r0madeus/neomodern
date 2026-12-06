@@ -53,7 +53,7 @@ class ModulesSettingsSection extends StatelessWidget {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             color: AppTheme.zinc900,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
             border: Border.all(color: AppTheme.hairline),
           ),
           child: Column(

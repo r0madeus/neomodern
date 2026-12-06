@@ -136,7 +136,7 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
     return Dialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: const BorderSide(color: AppTheme.zinc800),
       ),
       child: ConstrainedBox(
@@ -231,14 +231,14 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: (foundNone
-                            ? const Color(0xFFE5A00D)
-                            : const Color(0xFF30A46C))
+                            ? AppTheme.statusWarn
+                            : AppTheme.statusOk)
                         .withAlpha(24),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     border: Border.all(
                       color: (foundNone
-                              ? const Color(0xFFE5A00D)
-                              : const Color(0xFF30A46C))
+                              ? AppTheme.statusWarn
+                              : AppTheme.statusOk)
                           .withAlpha(90),
                     ),
                   ),
@@ -253,8 +253,8 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
                                 : AppIcons.saveChecked,
                             size: 16,
                             color: foundNone
-                                ? const Color(0xFFE5A00D)
-                                : const Color(0xFF30A46C),
+                                ? AppTheme.statusWarn
+                                : AppTheme.statusOk,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -308,7 +308,7 @@ class _MoveFolderDialogState extends State<MoveFolderDialog> {
                   ),
                   decoration: BoxDecoration(
                     color: AppTheme.danger.withAlpha(26),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     border: Border.all(color: AppTheme.danger.withAlpha(90)),
                   ),
                   child: Text(
@@ -380,7 +380,7 @@ class _PathBox extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppTheme.zinc950,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         border: Border.all(color: AppTheme.zinc800),
       ),
       child: Row(

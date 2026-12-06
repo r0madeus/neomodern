@@ -246,12 +246,13 @@ contributors and agents.
 - **v0.19.x (downloads, offline cache, polish)**: cross-platform Downloads tracker, Play next / Add to queue for online and external tracks, swipe gestures in the mobile queue, hardened Android streaming and offline cache, per-track lyrics timing offset, folder-hierarchy tag inference and batch missing-tag enricher, auto-cleaned downloads with tag/cover/lyrics completion, profile photos and first-run intro, keyboard shortcuts dialog, complete Turkish localization, Android Jam host with guest uploads.
 - **v0.20.x (fingerprinting & import)**: genre browse cards and search history, pure-Rust **Chromaprint / AcoustID** fingerprinting (v0.20.0), Spotify / YouTube Music import into Favorites and playlists with tap-to-play/download cloud rows (v0.20.1), Android AcoustID TLS fix (v0.20.2).
 - **v0.21.0 (Online Search 2.0)**: online artists, noise ranking, autocomplete, TTL cache, filters and "In Library" badge; artist online albums persisted in SQLite (schema v21).
+- **v0.22.0 (Monochrome + REC visual language, search & playlist import)**: full desktop + mobile migration to **Sharp High-Contrast Tool (Monochrome + REC)** visual language (`#09090B` / `#FAFAFA` / `#E5484D`, `2–4px` radii, zero decorative shadows), local + Deezer playlist search, Turkish/diacritic SQLite folding (`neofold`) and merged iTunes + Deezer album ranking, Exportify / Google Takeout `.zip` bulk playlist import, direct Spotify / YouTube / Deezer playlist URL import, and idle sync round `plan()` skip.
 
 ## Next
 
 1. **Real-device verification**: delta updates (`NMD1`), Android audio/notification/icon selector, PC ↔ Phone Sync + Remote Control + Listen Together, and desktop Close-to-Tray.
 2. **WinGet**: new-package PR (microsoft/winget-pkgs#487424, now at 0.21.0) awaits moderator review. After it merges, the `winget` job in `release.yml` opens an update PR for every stable release (needs the `WINGET_TOKEN` secret).
-3. **Large-library leftovers** (`docs/PERFORMANCE.md`): 90-day / all-time stats optimization and idle sync round overhead.
+3. **Large-library leftovers** (`docs/PERFORMANCE.md`): 90-day / all-time stats optimization.
 4. **Later, not decided**: K29 `SourceProvider` optional auth headers & `/playlists` endpoints for external bridges (e.g. `ytmusicapi`).
 
 ## Known limitations

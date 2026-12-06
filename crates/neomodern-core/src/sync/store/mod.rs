@@ -301,7 +301,9 @@ pub fn apply(conn: &Connection, batch: &Batch, opts: &ApplyOptions) -> Result<Ap
             _ => {}
         }
     }
-    if let Some(dir) = &opts.backup_dir {
+    if let Some(dir) = &opts.backup_dir
+        && !batch.is_empty()
+    {
         // VACUUM INTO cannot run inside the apply transaction, so the
         // (read-only) plan decides first whether this batch changes data.
         let p = plan(conn, opts.profile, batch, opts.now_ms)?;
@@ -317,7 +319,11 @@ pub fn apply(conn: &Connection, batch: &Batch, opts: &ApplyOptions) -> Result<Ap
         // presence snapshot is saved for the whole library, and a profile
         // left out would miss a song that reappeared.
         let captured = capture::run(&mut ctx, &res, &capture_set(&tx, opts.profile)?)?;
-        let plan = plan::compute(&ctx, &res, batch)?;
+        let plan = if batch.is_empty() {
+            Plan::default()
+        } else {
+            plan::compute(&ctx, &res, batch)?
+        };
         if plan.guard.is_some() && !opts.allow_mass_delete {
             // Dropping `tx` rolls the capture back too.
             return Err(SyncError::MassDelete(Box::new(plan)));

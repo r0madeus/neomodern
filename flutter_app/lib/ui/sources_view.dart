@@ -172,7 +172,7 @@ class _ExternalSourcesSettingsSectionState
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             color: AppTheme.zinc900,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             border: Border.all(color: AppTheme.zinc800),
           ),
           child: Column(
@@ -322,7 +322,7 @@ class _SystemToolsSuggestionCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppTheme.zinc950,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         border: Border.all(color: AppTheme.accent500.withAlpha(90)),
       ),
       child: Column(
@@ -603,7 +603,7 @@ class _SourcesViewState extends State<SourcesView> {
                                     height: 40,
                                     decoration: BoxDecoration(
                                       color: AppTheme.zinc900,
-                                      borderRadius: BorderRadius.circular(6),
+                                      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                                       border:
                                           Border.all(color: AppTheme.zinc800),
                                     ),

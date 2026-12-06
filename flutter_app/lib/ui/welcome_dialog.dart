@@ -110,7 +110,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
     return Dialog(
       backgroundColor: AppTheme.zinc900,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         side: const BorderSide(color: AppTheme.zinc800),
       ),
       child: ConstrainedBox(
@@ -128,7 +128,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                     height: 40,
                     decoration: BoxDecoration(
                       color: AppTheme.accentMuted,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     ),
                     alignment: Alignment.center,
                     child: const NeoModernLogo(
@@ -169,7 +169,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                 ),
                 decoration: BoxDecoration(
                   color: AppTheme.zinc950.withValues(alpha: 0.72),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   border: Border.all(color: AppTheme.hairline),
                 ),
                 child: Column(
@@ -222,7 +222,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                   ),
                   decoration: BoxDecoration(
                     color: AppTheme.zinc950,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     border: Border.all(color: AppTheme.zinc800),
                   ),
                   child: Row(
@@ -329,7 +329,7 @@ class _WelcomeFeatureRow extends StatelessWidget {
           height: 26,
           decoration: BoxDecoration(
             color: AppTheme.accentMuted,
-            borderRadius: BorderRadius.circular(7),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
           ),
           alignment: Alignment.center,
           child: Icon(icon, size: 14, color: AppTheme.accent400),

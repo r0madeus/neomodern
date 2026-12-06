@@ -471,8 +471,6 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                           return const SizedBox.shrink();
                                         }
                                         final isCenterPanel = index == 1;
-                                        final coverPlaying =
-                                            isCenterPanel && ctrl.isPlaying && hasTrack;
                                         final disableAnim =
                                             MediaQuery.maybeDisableAnimationsOf(
                                                   context,
@@ -511,28 +509,10 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                                         BorderRadius.circular(
                                                       8,
                                                     ),
-                                                    boxShadow: [
-                                                      BoxShadow(
-                                                        color: Colors.black
-                                                            .withValues(
-                                                          alpha: coverPlaying
-                                                              ? 0.50
-                                                              : 0.28,
-                                                        ),
-                                                        blurRadius:
-                                                            coverPlaying
-                                                                ? 28
-                                                                : 14,
-                                                        offset: Offset(
-                                                          0,
-                                                          coverPlaying ? 12 : 6,
-                                                        ),
-                                                      ),
-                                                    ],
                                                   ),
                                                   child: CoverArt(
                                                     path: panelCover,
-                                                    borderRadius: 8,
+                                                    borderRadius: AppTheme.radiusXs,
                                                     iconSize: 64,
                                                   ),
                                                 ),
@@ -1200,7 +1180,7 @@ class _BelowFoldLyricsCardState extends State<_BelowFoldLyricsCard> {
             (lyrics.plainText?.isNotEmpty ?? false));
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
       child: TintedBackdrop.solid(
         color: widget.tint.surface,
         duration: const Duration(milliseconds: 500),
@@ -1385,9 +1365,9 @@ class _DarkCircleButton extends StatelessWidget {
       message: tooltip,
       child: Material(
         color: Colors.black.withValues(alpha: 0.25),
-        shape: const CircleBorder(),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusXs)),
         child: InkWell(
-          customBorder: const CircleBorder(),
+          borderRadius: BorderRadius.circular(AppTheme.radiusXs),
           onTap: onPressed,
           child: Padding(
             padding: const EdgeInsets.all(10),
@@ -1469,7 +1449,7 @@ class _MobileSleepTimerButtonState extends State<_MobileSleepTimerButton> {
       context: context,
       backgroundColor: AppTheme.zinc900,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSm)),
       ),
       builder: (sheetCtx) => SafeArea(
         child: Padding(
@@ -1557,9 +1537,9 @@ class _MobileSleepTimerButtonState extends State<_MobileSleepTimerButton> {
       return Expanded(
         child: Material(
           color: AppTheme.zinc800,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
             onTap: _openPicker,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1595,7 +1575,7 @@ class _MobileSleepTimerButtonState extends State<_MobileSleepTimerButton> {
     return Tooltip(
       message: t('Sleep Timer'),
       child: InkWell(
-        borderRadius: BorderRadius.circular(9999),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         onTap: _openPicker,
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -2132,10 +2112,10 @@ class _FullScreenLyricsPageState extends State<FullScreenLyricsPage> {
               child: Center(
                 child: Material(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(9999),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                   elevation: 6,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(9999),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                     onTap: _resumeSync,
                     child: const Padding(
                       padding:
@@ -2205,7 +2185,7 @@ class _QueueSheetState extends State<QueueSheet> {
       height: sheetHeight,
       decoration: const BoxDecoration(
         color: AppTheme.zinc900,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusSm)),
       ),
       child: SafeArea(
         top: false,
@@ -2233,7 +2213,7 @@ class _QueueSheetState extends State<QueueSheet> {
                       margin: const EdgeInsets.only(top: 10, bottom: 6),
                       decoration: BoxDecoration(
                         color: AppTheme.zinc600,
-                        borderRadius: BorderRadius.circular(9999),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                       ),
                     ),
                   ),
@@ -2306,7 +2286,7 @@ class _QueueSheetState extends State<QueueSheet> {
                           CoverArt(
                             path: ctrl.currentCoverPath,
                             size: 48,
-                            borderRadius: 6,
+                            borderRadius: AppTheme.radiusXs,
                             iconSize: 20,
                           ),
                           const SizedBox(width: 12),
@@ -2319,7 +2299,7 @@ class _QueueSheetState extends State<QueueSheet> {
                                   children: [
                                     if (ctrl.isPlaying) ...[
                                       const EqualizerIndicator(
-                                        color: AppTheme.accent400,
+                                        color: AppTheme.signalRec,
                                         height: 13,
                                         playing: true,
                                       ),
@@ -2389,7 +2369,7 @@ class _QueueSheetState extends State<QueueSheet> {
                           proxyDecorator: (child, _, _) => Material(
                             color: AppTheme.zinc800.withValues(alpha: 0.95),
                             elevation: 6,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                             child: child,
                           ),
                           onReorderItem: (oldIndex, newIndex) {
@@ -2455,7 +2435,7 @@ class _QueueSheetState extends State<QueueSheet> {
                                       CoverArt(
                                         path: cover,
                                         size: 48,
-                                        borderRadius: 6,
+                                        borderRadius: AppTheme.radiusXs,
                                         iconSize: 20,
                                       ),
                                       const SizedBox(width: 12),
@@ -2595,9 +2575,9 @@ class _QueuePillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: active ? AppTheme.zinc100 : AppTheme.zinc800,
-      borderRadius: BorderRadius.circular(9999),
+      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
       child: InkWell(
-        borderRadius: BorderRadius.circular(9999),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
@@ -2633,9 +2613,9 @@ class _QueueBottomCard extends StatelessWidget {
     final color = active ? AppTheme.accent400 : AppTheme.zinc100;
     return Material(
       color: AppTheme.zinc800,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),

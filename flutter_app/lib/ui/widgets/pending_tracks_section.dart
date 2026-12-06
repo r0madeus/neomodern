@@ -311,7 +311,7 @@ class _PendingTracksSectionState extends State<PendingTracksSection> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: AppTheme.zinc900.withValues(alpha: 0.72),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               border: Border.all(color: AppTheme.hairline),
             ),
             child: Wrap(
@@ -414,7 +414,7 @@ class _PendingTracksSectionState extends State<PendingTracksSection> {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         onTap: busy ? null : () => _playAndDownload(item),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -425,7 +425,7 @@ class _PendingTracksSectionState extends State<PendingTracksSection> {
                 height: 36,
                 decoration: BoxDecoration(
                   color: AppTheme.zinc800.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
                 ),
                 alignment: Alignment.center,
                 child: busy

@@ -2663,31 +2663,17 @@ class _AppIconOption {
 const List<_AppIconOption> _kAppIconOptions = [
   _AppIconOption(
     id: 'default',
-    label: 'Ink',
+    label: 'REC',
     background: AppTheme.editorialInk,
     arch: AppTheme.editorialPaper,
-    needle: AppTheme.accent500,
+    needle: AppTheme.signalRec,
   ),
   _AppIconOption(
     id: 'paper',
-    label: 'Paper',
+    label: 'Light',
     background: AppTheme.editorialPaper,
     arch: AppTheme.editorialInk,
-    needle: AppTheme.accent600,
-  ),
-  _AppIconOption(
-    id: 'sage',
-    label: 'Sage',
-    background: AppTheme.accent700,
-    arch: AppTheme.editorialPaper,
-    needle: AppTheme.accent500,
-  ),
-  _AppIconOption(
-    id: 'terracotta',
-    label: 'Terracotta',
-    background: Color(0xFF1C1514),
-    arch: AppTheme.editorialPaper,
-    needle: AppTheme.danger,
+    needle: AppTheme.signalRec,
   ),
   _AppIconOption(
     id: 'mono',

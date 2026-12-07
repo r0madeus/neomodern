@@ -1333,15 +1333,13 @@ void main() {
     expect(find.text('App Icon'), findsOneWidget);
     expect(find.byKey(const ValueKey('app_icon_option_default')), findsOneWidget);
     expect(find.byKey(const ValueKey('app_icon_option_paper')), findsOneWidget);
-    expect(find.byKey(const ValueKey('app_icon_option_sage')), findsOneWidget);
-    expect(find.byKey(const ValueKey('app_icon_option_terracotta')), findsOneWidget);
     expect(find.byKey(const ValueKey('app_icon_option_mono')), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('app_icon_option_sage')));
+    await tester.tap(find.byKey(const ValueKey('app_icon_option_mono')));
     await tester.pumpAndSettle();
 
-    expect(calls, ['sage']);
-    expect(activeIcon, 'sage');
+    expect(calls, ['mono']);
+    expect(activeIcon, 'mono');
   });
 
   testWidgets(

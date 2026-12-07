@@ -4,6 +4,7 @@ import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/online_album_dialog.dart';
+import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 
 enum SearchFilter { all, songs, albums, artists, playlists }
 
@@ -106,19 +107,25 @@ class SearchFilterBar extends StatelessWidget {
     ];
     return Padding(
       padding: padding,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (var i = 0; i < entries.length; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
-              _FilterPill(
-                label: entries[i].$2,
-                selected: selected == entries[i].$1,
-                onTap: () => onChanged(entries[i].$1),
-              ),
+      child: DesktopHorizontalScroll(
+        wheelScrollsHorizontally: true,
+        showArrows: false,
+        showScrollbar: false,
+        builder: (context, chipCtrl) => SingleChildScrollView(
+          controller: chipCtrl,
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (var i = 0; i < entries.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                _FilterPill(
+                  label: entries[i].$2,
+                  selected: selected == entries[i].$1,
+                  onTap: () => onChanged(entries[i].$1),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -186,47 +193,53 @@ class SearchSuggestionsBar extends StatelessWidget {
       padding: padding,
       child: SizedBox(
         height: 30,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: suggestions.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 8),
-          itemBuilder: (context, i) {
-            final text = suggestions[i];
-            return Material(
-              color: AppTheme.zinc900,
-              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
-              child: InkWell(
+        child: DesktopHorizontalScroll(
+          wheelScrollsHorizontally: true,
+          showArrows: false,
+          showScrollbar: false,
+          builder: (context, sugCtrl) => ListView.separated(
+            controller: sugCtrl,
+            scrollDirection: Axis.horizontal,
+            itemCount: suggestions.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final text = suggestions[i];
+              return Material(
+                color: AppTheme.zinc900,
                 borderRadius: BorderRadius.circular(AppTheme.radiusXs),
-                onTap: () => onSelect(text),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
-                    border: Border.all(color: AppTheme.hairline),
-                  ),
-                  alignment: Alignment.center,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        AppIcons.search,
-                        size: 12.5,
-                        color: AppTheme.zinc400,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        text,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppTheme.zinc200,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXs),
+                  onTap: () => onSelect(text),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
+                      border: Border.all(color: AppTheme.hairline),
+                    ),
+                    alignment: Alignment.center,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          AppIcons.search,
+                          size: 12.5,
+                          color: AppTheme.zinc400,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 6),
+                        Text(
+                          text,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.zinc200,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -271,28 +284,30 @@ class OnlineArtistsShelf extends StatelessWidget {
         ),
         SizedBox(
           height: 126,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-            itemCount: artists.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 14),
-            itemBuilder: (context, i) {
-              final artist = artists[i];
-              return GestureDetector(
-                onTap: () => onOpenArtist(artist.name),
-                child: SizedBox(
-                  width: 88,
-                  child: Column(
-                    children: [
-                      ClipOval(
-                        child: OnlineCoverArt(
-                          coverUrl: artist.imageUrl,
-                          coverPath: artist.image,
-                          size: 82,
-                          borderRadius: 41,
-                          iconSize: 28,
+          child: DesktopHorizontalScroll(
+            builder: (context, shelfCtrl) => ListView.separated(
+              controller: shelfCtrl,
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+              itemCount: artists.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 14),
+              itemBuilder: (context, i) {
+                final artist = artists[i];
+                return GestureDetector(
+                  onTap: () => onOpenArtist(artist.name),
+                  child: SizedBox(
+                    width: 88,
+                    child: Column(
+                      children: [
+                        ClipOval(
+                          child: OnlineCoverArt(
+                            coverUrl: artist.imageUrl,
+                            coverPath: artist.image,
+                            size: 82,
+                            borderRadius: 41,
+                            iconSize: 28,
+                          ),
                         ),
-                      ),
                       const SizedBox(height: 6),
                       Text(
                         artist.name,
@@ -311,6 +326,7 @@ class OnlineArtistsShelf extends StatelessWidget {
                 ),
               );
             },
+          ),
           ),
         ),
         const SizedBox(height: 12),

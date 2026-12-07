@@ -374,27 +374,33 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
                 const SizedBox(height: 14),
               ],
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final entry in const [
-                      (SettingsCategory.general, 'General'),
-                      (SettingsCategory.audio, 'Audio'),
-                      (SettingsCategory.library, 'Library'),
-                      (SettingsCategory.modules, 'Modules'),
-                      (SettingsCategory.sync, 'Sync'),
-                      (SettingsCategory.system, 'System'),
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: _SettingsCategoryPill(
-                          label: t(entry.$2),
-                          selected: _category == entry.$1,
-                          onTap: () => _selectCategory(entry.$1),
+              DesktopHorizontalScroll(
+                wheelScrollsHorizontally: true,
+                showArrows: false,
+                showScrollbar: false,
+                builder: (context, catCtrl) => SingleChildScrollView(
+                  controller: catCtrl,
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final entry in const [
+                        (SettingsCategory.general, 'General'),
+                        (SettingsCategory.audio, 'Audio'),
+                        (SettingsCategory.library, 'Library'),
+                        (SettingsCategory.modules, 'Modules'),
+                        (SettingsCategory.sync, 'Sync'),
+                        (SettingsCategory.system, 'System'),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: _SettingsCategoryPill(
+                            label: t(entry.$2),
+                            selected: _category == entry.$1,
+                            onTap: () => _selectCategory(entry.$1),
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],

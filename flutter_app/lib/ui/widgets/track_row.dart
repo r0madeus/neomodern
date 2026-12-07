@@ -28,6 +28,7 @@ class DesktopTrackRow extends StatefulWidget {
     this.showArtist = true,
     this.showArtistUnderTitle = false,
     this.showAlbum = true,
+    this.showDivider = true,
     this.playCount,
     this.horizontalPadding = 24,
     this.numberColumnWidth = 40,
@@ -49,6 +50,7 @@ class DesktopTrackRow extends StatefulWidget {
   final bool showArtist;
   final bool showArtistUnderTitle;
   final bool showAlbum;
+  final bool showDivider;
   final BigInt? playCount;
   final double horizontalPadding;
   final double numberColumnWidth;
@@ -103,9 +105,11 @@ class _DesktopTrackRowState extends State<DesktopTrackRow> {
           padding: EdgeInsets.symmetric(horizontal: widget.horizontalPadding),
           decoration: BoxDecoration(
             color: rowBg,
-            border: const Border(
-              bottom: BorderSide(color: AppTheme.hairline),
-            ),
+            border: widget.showDivider
+                ? const Border(
+                    bottom: BorderSide(color: AppTheme.hairline),
+                  )
+                : null,
           ),
           child: Row(
             children: [
@@ -248,7 +252,11 @@ class _DesktopTrackRowState extends State<DesktopTrackRow> {
                 size: 16,
                 revealOnHover: true,
                 isRowHovered: _hovered,
-                onPressed: () => ctrl.toggleFavorite(widget.track.id),
+                onPressed: () => handleTrackSaveTap(
+                  context: context,
+                  controller: ctrl,
+                  trackId: widget.track.id,
+                ),
               ),
               const SizedBox(width: 6),
               SizedBox(

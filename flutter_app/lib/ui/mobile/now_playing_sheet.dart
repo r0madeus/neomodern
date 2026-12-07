@@ -11,6 +11,7 @@ import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/mobile/cover_tint.dart';
 import 'package:neomodern/ui/tinted_backdrop.dart';
+import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/widgets/lyrics_timing_control.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/online_save_button.dart';
@@ -671,7 +672,11 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                         const SizedBox(width: 12),
                                         AnimatedSaveButton(
                                           isSaved: ctrl.isCurrentFavorite,
-                                          onPressed: ctrl.toggleCurrentFavorite,
+                                          onPressed: () =>
+                                              handleCurrentTrackSaveTap(
+                                            context: context,
+                                            controller: ctrl,
+                                          ),
                                           size: 24,
                                           light: true,
                                         ),
@@ -1824,32 +1829,108 @@ class _FullScreenLyricsPageState extends State<FullScreenLyricsPage> {
                                     ],
                                   ),
                           ),
-                          if (current != null &&
-                              ctrl.currentLyrics != null &&
-                              ctrl.currentLyrics!.found &&
-                              !ctrl.currentLyrics!.isInstrumental &&
-                              ctrl.currentLyrics!.syncedLines.isNotEmpty)
-                            LyricsTimingTrigger(
-                              offsetMs: ctrl.lyricsOffsetMs,
-                              expanded: _showTimingBar,
-                              iconSize: 22,
-                              compact: false,
-                              onTap: () => setState(
-                                () => _showTimingBar = !_showTimingBar,
-                              ),
-                            ),
                           if (current != null)
-                            IconButton(
-                              tooltip: t('Refresh lyrics'),
+                            PopupMenuButton<String>(
+                              tooltip: t('Lyrics options'),
                               padding: const EdgeInsets.all(12),
                               icon: Icon(
-                                AppIcons.refresh,
-                                size: 24,
-                                color: Colors.white.withValues(alpha: 0.80),
+                                AppIcons.more,
+                                size: 22,
+                                color: Colors.white.withValues(alpha: 0.85),
                               ),
-                              onPressed: ctrl.lyricsLoading
-                                  ? null
-                                  : ctrl.refreshLyrics,
+                              color: AppTheme.zinc900,
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(AppTheme.radiusSm),
+                                side: const BorderSide(color: AppTheme.hairline),
+                              ),
+                              onSelected: (action) {
+                                switch (action) {
+                                  case 'timing':
+                                    setState(
+                                      () => _showTimingBar = !_showTimingBar,
+                                    );
+                                  case 'refresh':
+                                    if (!ctrl.lyricsLoading) {
+                                      unawaited(ctrl.refreshLyrics());
+                                    }
+                                }
+                              },
+                              itemBuilder: (_) {
+                                final lyrics = ctrl.currentLyrics;
+                                final hasSynced = lyrics != null &&
+                                    lyrics.found &&
+                                    !lyrics.isInstrumental &&
+                                    lyrics.syncedLines.isNotEmpty;
+                                final offsetMs = ctrl.lyricsOffsetMs;
+                                final offsetLabel = offsetMs == 0
+                                    ? t('Lyrics timing')
+                                    : '${t('Lyrics timing')} (${offsetMs > 0 ? '+' : ''}${(offsetMs / 1000).toStringAsFixed(2)}s)';
+                                return [
+                                  if (lyrics?.source != null) ...[
+                                    PopupMenuItem<String>(
+                                      enabled: false,
+                                      height: 30,
+                                      child: Text(
+                                        t(
+                                          'Source: {source}',
+                                          {'source': lyrics!.source!},
+                                        ),
+                                        style: AppTheme.monoStyle(
+                                          fontSize: 11,
+                                          color: AppTheme.zinc400,
+                                        ),
+                                      ),
+                                    ),
+                                    const PopupMenuDivider(height: 8),
+                                  ],
+                                  if (hasSynced)
+                                    PopupMenuItem<String>(
+                                      value: 'timing',
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            AppIcons.timer,
+                                            size: 16,
+                                            color: _showTimingBar ||
+                                                    offsetMs != 0
+                                                ? AppTheme.editorialPaper
+                                                : AppTheme.zinc400,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Text(
+                                            offsetLabel,
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              color: AppTheme.zinc100,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  PopupMenuItem<String>(
+                                    value: 'refresh',
+                                    enabled: !ctrl.lyricsLoading,
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          AppIcons.refresh,
+                                          size: 16,
+                                          color: AppTheme.zinc400,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Text(
+                                          t('Refresh lyrics'),
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            color: AppTheme.zinc100,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ];
+                              },
                             )
                           else
                             const SizedBox(width: 48),

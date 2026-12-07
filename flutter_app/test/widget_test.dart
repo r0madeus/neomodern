@@ -28,6 +28,7 @@ import 'package:neomodern/ui/tinted_backdrop.dart';
 import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/welcome_dialog.dart';
 import 'package:neomodern/ui/widgets/lyrics_timing_control.dart';
+import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 import 'package:neomodern/ui/widgets/swipe_track_action.dart';
@@ -1529,5 +1530,162 @@ void main() {
     await tester.drag(find.text('Queued Row'), const Offset(-350, 0));
     await tester.pumpAndSettle();
     expect(removed, 1);
+  });
+
+  testWidgets('DesktopTrackRow omits bottom divider when showDivider is false',
+      (tester) async {
+    final ctrl = PlayerController();
+    final track = UiTrackRow(
+      id: PlatformInt64Util.from(1),
+      path: '/music/test.flac',
+      title: 'Divider Test',
+      artist: 'Artist',
+      album: 'Album',
+      albumId: PlatformInt64Util.from(10),
+      durationMs: BigInt.from(180000),
+      plays: 0,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: SizedBox(
+            height: 56,
+            child: DesktopTrackRow(
+              indexLabel: '1',
+              track: track,
+              controller: ctrl,
+              showDivider: false,
+              onTap: () {},
+              onPlay: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final container = tester.widget<Container>(
+      find.descendant(
+        of: find.byType(DesktopTrackRow),
+        matching: find.byWidgetPredicate(
+          (w) => w is Container && w.decoration is BoxDecoration,
+        ),
+      ).first,
+    );
+    final dec = container.decoration! as BoxDecoration;
+    expect(dec.border, isNull);
+  });
+
+  testWidgets('DesktopHorizontalScroll scrolls horizontally on mouse wheel',
+      (tester) async {
+    final scrollCtrl = ScrollController();
+    addTearDown(scrollCtrl.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: SizedBox(
+            width: 300,
+            height: 60,
+            child: DesktopHorizontalScroll(
+              controller: scrollCtrl,
+              wheelScrollsHorizontally: true,
+              builder: (context, ctrl) => ListView.builder(
+                controller: ctrl,
+                scrollDirection: Axis.horizontal,
+                itemCount: 20,
+                itemBuilder: (_, i) => SizedBox(
+                  width: 80,
+                  child: Center(child: Text('Item $i')),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(scrollCtrl.offset, 0.0);
+
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(pointer.hover(const Offset(150, 30)));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 120)));
+    await tester.pumpAndSettle();
+    expect(scrollCtrl.offset, greaterThan(0.0));
+  });
+
+  testWidgets('DirectionalIndexedStack switches tabs while preserving state',
+      (tester) async {
+    var index = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: StatefulBuilder(
+          builder: (context, setState) => Scaffold(
+            body: Column(
+              children: [
+                TextButton(
+                  onPressed: () => setState(() => index = index == 0 ? 1 : 0),
+                  child: const Text('Switch'),
+                ),
+                Expanded(
+                  child: DirectionalIndexedStack(
+                    index: index,
+                    children: const [
+                      Center(child: Text('Tab A')),
+                      Center(child: Text('Tab B')),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tab A'), findsOneWidget);
+
+    await tester.tap(find.text('Switch'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tab B'), findsOneWidget);
+  });
+
+  testWidgets('showSaveToPlaylistsDialog renders Favorites and Done actions',
+      (tester) async {
+    final ctrl = PlayerController();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showSaveToPlaylistsDialog(
+                context: context,
+                controller: ctrl,
+                trackId: PlatformInt64Util.from(42),
+              ),
+              child: const Text('Open Save Picker'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open Save Picker'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add to Playlist'), findsOneWidget);
+    expect(find.text('Favorites'), findsOneWidget);
+    expect(find.text('New Playlist'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add to Playlist'), findsNothing);
   });
 }

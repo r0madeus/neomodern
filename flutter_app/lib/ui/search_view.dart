@@ -829,18 +829,21 @@ class _SearchViewState extends State<SearchView> {
             const SizedBox(height: 10),
             SizedBox(
               height: 176,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _artists.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  final artist = _artists[index];
-                  return _SearchArtistCard(
-                    artist: artist,
-                    onTap: () => widget.onOpenArtist(artist.name),
-                    onPlay: () => ctrl.playArtist(artist.name),
-                  );
-                },
+              child: DesktopHorizontalScroll(
+                builder: (context, shelfCtrl) => ListView.separated(
+                  controller: shelfCtrl,
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _artists.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) {
+                    final artist = _artists[index];
+                    return _SearchArtistCard(
+                      artist: artist,
+                      onTap: () => widget.onOpenArtist(artist.name),
+                      onPlay: () => ctrl.playArtist(artist.name),
+                    );
+                  },
+                ),
               ),
             ),
             const SizedBox(height: 22),
@@ -902,18 +905,21 @@ class _SearchViewState extends State<SearchView> {
             const SizedBox(height: 10),
             SizedBox(
               height: 196,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: matchingPlaylists.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  final pl = matchingPlaylists[index];
-                  return _SearchPlaylistCard(
-                    playlist: pl,
-                    onTap: () => widget.onOpenPlaylist?.call(pl.id),
-                    onPlay: () => ctrl.playPlaylist(pl.id, 0),
-                  );
-                },
+              child: DesktopHorizontalScroll(
+                builder: (context, shelfCtrl) => ListView.separated(
+                  controller: shelfCtrl,
+                  scrollDirection: Axis.horizontal,
+                  itemCount: matchingPlaylists.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) {
+                    final pl = matchingPlaylists[index];
+                    return _SearchPlaylistCard(
+                      playlist: pl,
+                      onTap: () => widget.onOpenPlaylist?.call(pl.id),
+                      onPlay: () => ctrl.playPlaylist(pl.id, 0),
+                    );
+                  },
+                ),
               ),
             ),
             const SizedBox(height: 22),
@@ -1149,23 +1155,26 @@ class _SearchViewState extends State<SearchView> {
             const SizedBox(height: 10),
             SizedBox(
               height: 212,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: onlineAlbumsOnly.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  final album = onlineAlbumsOnly[index];
-                  return _OnlineAlbumCard(
-                    album: album,
-                    onTap: () => unawaited(
-                      showOnlineAlbumModal(
-                        context,
-                        controller: ctrl,
-                        album: album,
+              child: DesktopHorizontalScroll(
+                builder: (context, shelfCtrl) => ListView.separated(
+                  controller: shelfCtrl,
+                  scrollDirection: Axis.horizontal,
+                  itemCount: onlineAlbumsOnly.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) {
+                    final album = onlineAlbumsOnly[index];
+                    return _OnlineAlbumCard(
+                      album: album,
+                      onTap: () => unawaited(
+                        showOnlineAlbumModal(
+                          context,
+                          controller: ctrl,
+                          album: album,
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
             const SizedBox(height: 22),
@@ -1182,23 +1191,26 @@ class _SearchViewState extends State<SearchView> {
             const SizedBox(height: 10),
             SizedBox(
               height: 212,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: onlinePlaylistsOnly.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  final pl = onlinePlaylistsOnly[index];
-                  return _OnlineAlbumCard(
-                    album: pl,
-                    onTap: () => unawaited(
-                      showOnlineAlbumModal(
-                        context,
-                        controller: ctrl,
-                        album: pl,
+              child: DesktopHorizontalScroll(
+                builder: (context, shelfCtrl) => ListView.separated(
+                  controller: shelfCtrl,
+                  scrollDirection: Axis.horizontal,
+                  itemCount: onlinePlaylistsOnly.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) {
+                    final pl = onlinePlaylistsOnly[index];
+                    return _OnlineAlbumCard(
+                      album: pl,
+                      onTap: () => unawaited(
+                        showOnlineAlbumModal(
+                          context,
+                          controller: ctrl,
+                          album: pl,
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
             const SizedBox(height: 22),

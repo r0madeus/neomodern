@@ -35,6 +35,7 @@ import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/open_audio_files.dart';
 import 'package:neomodern/ui/widgets/profile_avatar.dart';
+import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 import 'package:neomodern/ui/widgets/update_banner.dart';
 
 enum NavTab {
@@ -69,6 +70,7 @@ class _AppShellState extends State<AppShell> {
   static const double _collapseThreshold = 125.0;
 
   NavTab _tab = NavTab.home;
+  int _tabDirection = 1;
   NavTab _lastLibraryTab = NavTab.songs;
   PlatformInt64? _selectedPlaylistId;
 
@@ -354,8 +356,9 @@ class _AppShellState extends State<AppShell> {
     final showLibraryBar = _isLibraryTab(activeTab) &&
         !(activeTab == NavTab.albums && _externalAlbumId != null);
 
-    final stack = IndexedStack(
+    final stack = DirectionalIndexedStack(
       index: stackIndex,
+      direction: _tabDirection,
       children: [
         _visitedTabs.contains(NavTab.home)
             ? HomeView(
@@ -406,8 +409,9 @@ class _AppShellState extends State<AppShell> {
               )
             : const SizedBox.shrink(),
         stackIndex == 5
-            ? ViewFadeIn(
-                key: ValueKey(routeKey),
+            ? DirectionalTabSwitcher<String>(
+                activeKey: routeKey,
+                direction: _tabDirection,
                 child: _buildDynamicView(activeTab, ctrl),
               )
             : const SizedBox.shrink(),
@@ -424,6 +428,7 @@ class _AppShellState extends State<AppShell> {
           onSelect: (nav) => setState(() {
             if (nav == NavTab.albums) _externalAlbumId = null;
             if (nav == NavTab.artists) _externalArtistName = null;
+            _tabDirection = nav.index >= _tab.index ? 1 : -1;
             _lastLibraryTab = nav;
             _tab = nav;
           }),
@@ -468,6 +473,7 @@ class _AppShellState extends State<AppShell> {
               controller: ctrl,
               onPlaylistDeleted: () => setState(() {
                 _selectedPlaylistId = null;
+                _tabDirection = -1;
                 _tab = NavTab.home;
               }),
               onOpenArtist: _openArtist,
@@ -557,104 +563,112 @@ class _AppShellState extends State<AppShell> {
             return Focus(
               autofocus: true,
               onKeyEvent: _handleKeyEvent,
-              child: Scaffold(
-                backgroundColor: AppTheme.zinc950,
-                body: Stack(
-                  children: [
-                    Column(
+              child: Stack(
+                children: [
+                  Scaffold(
+                    backgroundColor: AppTheme.zinc950,
+                    bottomNavigationBar: PlayerBar(
+                      controller: ctrl,
+                      rightPanelOpen: _rightPanelOpen,
+                      rightPanelTab: _rightPanelTab,
+                      onTogglePanel: _toggleRightPanel,
+                      onOpenArtist: _openArtist,
+                      onOpenAlbum: _openAlbum,
+                    ),
+                    body: Stack(
                       children: [
-                        UpdateBanner(controller: ctrl),
-                        Expanded(
-                          child: Row(
-                            children: [
-                              _Sidebar(
-                                width: sidebarWidth,
-                                collapsed: _sidebarCollapsed,
-                                dragging: _draggingSidebar,
-                                selected: activeTab,
-                                lastLibraryTab: _lastLibraryTab,
-                                selectedPlaylistId: _selectedPlaylistId,
-                                externalAlbumId: _externalAlbumId,
-                                controller: ctrl,
-                                onToggleCollapse: () => setState(
-                                  () => _sidebarCollapsed = !_sidebarCollapsed,
-                                ),
-                                onSelect: (nav) => setState(() {
-                                  if (nav == NavTab.albums) {
-                                    _externalAlbumId = null;
-                                  }
-                                  if (nav == NavTab.artists) {
-                                    _externalArtistName = null;
-                                  }
-                                  if (_isLibraryTab(nav)) {
-                                    _lastLibraryTab = nav;
-                                  }
-                                  _tab = nav;
-                                }),
-                                onSelectPlaylist: _openPlaylist,
-                                onOpenAlbum: _openAlbum,
-                                onCreatePlaylist: _createPlaylist,
-                                onImportM3u: _importM3uPlaylist,
-                                onOpenProfiles: () =>
-                                    showProfilesDialog(context, ctrl),
-                              ),
-                              _ResizeHandle(
-                                tooltip: t('Resize sidebar'),
-                                onDragStart: _handleSidebarDragStart,
-                                onDragDelta: _handleSidebarDragDelta,
-                                onDragEnd: _handleSidebarDragEnd,
-                              ),
-                              Expanded(
-                                child: _buildMainContent(
-                                  activeTab,
-                                  routeKey,
-                                  ctrl,
-                                ),
-                              ),
-                              if (_rightPanelOpen) ...[
-                                _ResizeHandle(
-                                  tooltip: t('Resize right panel'),
-                                  onDragDelta: (dx) =>
-                                      ctrl.previewRightPanelWidth(
-                                    ctrl.rightPanelWidth - dx,
+                        Column(
+                          children: [
+                            UpdateBanner(controller: ctrl),
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  _Sidebar(
+                                    width: sidebarWidth,
+                                    collapsed: _sidebarCollapsed,
+                                    dragging: _draggingSidebar,
+                                    selected: activeTab,
+                                    lastLibraryTab: _lastLibraryTab,
+                                    selectedPlaylistId: _selectedPlaylistId,
+                                    externalAlbumId: _externalAlbumId,
+                                    controller: ctrl,
+                                    onToggleCollapse: () => setState(
+                                      () => _sidebarCollapsed =
+                                          !_sidebarCollapsed,
+                                    ),
+                                    onSelect: (nav) => setState(() {
+                                      if (nav == NavTab.albums) {
+                                        _externalAlbumId = null;
+                                      }
+                                      if (nav == NavTab.artists) {
+                                        _externalArtistName = null;
+                                      }
+                                      if (_isLibraryTab(nav)) {
+                                        _lastLibraryTab = nav;
+                                      }
+                                      _tabDirection =
+                                          nav.index >= _tab.index ? 1 : -1;
+                                      _tab = nav;
+                                    }),
+                                    onSelectPlaylist: _openPlaylist,
+                                    onOpenAlbum: _openAlbum,
+                                    onCreatePlaylist: _createPlaylist,
+                                    onImportM3u: _importM3uPlaylist,
+                                    onOpenProfiles: () =>
+                                        showProfilesDialog(context, ctrl),
                                   ),
-                                  onDragEnd: () => unawaited(ctrl.saveUiPrefs()),
-                                ),
-                                RightPanel(
-                                  width:
-                                      ctrl.rightPanelWidth.clamp(270.0, 480.0),
-                                  controller: ctrl,
-                                  activeTab: _rightPanelTab,
-                                  onTabChanged: (t) =>
-                                      setState(() => _rightPanelTab = t),
-                                  onClose: () =>
-                                      setState(() => _rightPanelOpen = false),
-                                  onOpenArtist: _openArtist,
-                                  onOpenAlbum: _openAlbum,
-                                ),
-                              ],
-                            ],
-                          ),
+                                  _ResizeHandle(
+                                    tooltip: t('Resize sidebar'),
+                                    onDragStart: _handleSidebarDragStart,
+                                    onDragDelta: _handleSidebarDragDelta,
+                                    onDragEnd: _handleSidebarDragEnd,
+                                  ),
+                                  Expanded(
+                                    child: _buildMainContent(
+                                      activeTab,
+                                      routeKey,
+                                      ctrl,
+                                    ),
+                                  ),
+                                  if (_rightPanelOpen) ...[
+                                    _ResizeHandle(
+                                      tooltip: t('Resize right panel'),
+                                      onDragDelta: (dx) =>
+                                          ctrl.previewRightPanelWidth(
+                                        ctrl.rightPanelWidth - dx,
+                                      ),
+                                      onDragEnd: () =>
+                                          unawaited(ctrl.saveUiPrefs()),
+                                    ),
+                                    RightPanel(
+                                      width: ctrl.rightPanelWidth
+                                          .clamp(270.0, 480.0),
+                                      controller: ctrl,
+                                      activeTab: _rightPanelTab,
+                                      onTabChanged: (t) =>
+                                          setState(() => _rightPanelTab = t),
+                                      onClose: () => setState(
+                                          () => _rightPanelOpen = false),
+                                      onOpenArtist: _openArtist,
+                                      onOpenAlbum: _openAlbum,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        PlayerBar(
-                          controller: ctrl,
-                          rightPanelOpen: _rightPanelOpen,
-                          rightPanelTab: _rightPanelTab,
-                          onTogglePanel: _toggleRightPanel,
-                          onOpenArtist: _openArtist,
-                          onOpenAlbum: _openAlbum,
+                        ErrorToastOverlay(
+                          message: ctrl.lastError,
+                          onDismiss: ctrl.clearError,
+                          bottomOffset: 16,
                         ),
                       ],
                     ),
-                    ErrorToastOverlay(
-                      message: ctrl.lastError,
-                      onDismiss: ctrl.clearError,
-                      bottomOffset: 96,
-                    ),
-                    if (ctrl.isProfileLocked)
-                      ProfileLockOverlay(controller: ctrl),
-                  ],
-                ),
+                  ),
+                  if (ctrl.isProfileLocked)
+                    ProfileLockOverlay(controller: ctrl),
+                ],
               ),
             );
           },
@@ -1124,21 +1138,20 @@ class _Sidebar extends StatelessWidget {
 
           if (!collapsed)
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Expanded(
-                  child: ProfileBadgeButton(
-                    controller: controller,
-                    onTap: onOpenProfiles,
-                  ),
+                _SidebarProfileAvatarButton(
+                  controller: controller,
+                  onTap: onOpenProfiles,
                 ),
-                const SizedBox(width: 6),
+                const Spacer(),
                 _FooterIconButton(
                   icon: AppIcons.terminal,
                   tooltip: '${t('Keyboard Shortcuts')} (?)',
                   active: false,
                   onTap: () => unawaited(showShortcutsDialog(context)),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 6),
                 _FooterIconButton(
                   icon: AppIcons.settings,
                   tooltip: t('Settings'),
@@ -1150,38 +1163,18 @@ class _Sidebar extends StatelessWidget {
           else
             Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Tooltip(
-                    message: controller.activeProfile?.name ?? t('Profile'),
-                    child: Center(
-                      child: InkWell(
-                        onTap: onOpenProfiles,
-                        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: ProfileAvatar(
-                            profileId: controller.activeProfile?.id.toInt() ?? 0,
-                            name:
-                                controller.activeProfile?.name ?? t('Profile'),
-                            color: controller.activeProfile != null
-                                ? parseProfileColor(
-                                    controller.activeProfile!.color)
-                                : AppTheme.accent500,
-                            size: 28,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                _SidebarProfileAvatarButton(
+                  controller: controller,
+                  onTap: onOpenProfiles,
                 ),
+                const SizedBox(height: 6),
                 _FooterIconButton(
                   icon: AppIcons.terminal,
                   tooltip: '${t('Keyboard Shortcuts')} (?)',
                   active: false,
                   onTap: () => unawaited(showShortcutsDialog(context)),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 _FooterIconButton(
                   icon: AppIcons.settings,
                   tooltip: t('Settings'),
@@ -1611,6 +1604,66 @@ class _SidebarLibraryRowState extends State<_SidebarLibraryRow> {
   }
 }
 
+class _SidebarProfileAvatarButton extends StatefulWidget {
+  const _SidebarProfileAvatarButton({
+    required this.controller,
+    required this.onTap,
+  });
+
+  final PlayerController controller;
+  final VoidCallback onTap;
+
+  @override
+  State<_SidebarProfileAvatarButton> createState() =>
+      _SidebarProfileAvatarButtonState();
+}
+
+class _SidebarProfileAvatarButtonState
+    extends State<_SidebarProfileAvatarButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = widget.controller.activeProfile;
+    final name = profile?.name ?? t('Profile');
+    final color = profile != null
+        ? parseProfileColor(profile.color)
+        : AppTheme.accent500;
+
+    return Tooltip(
+      message: name,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: _hovered ? AppTheme.editorialPaper : AppTheme.hairline,
+                width: _hovered ? 1.5 : 1.0,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: ClipOval(
+              child: ProfileAvatar(
+                profileId: profile?.id.toInt() ?? 0,
+                name: name,
+                color: color,
+                size: 28,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _FooterIconButton extends StatefulWidget {
   const _FooterIconButton({
     required this.icon,
@@ -1720,22 +1773,28 @@ class _LibrarySubTabBar extends StatelessWidget {
         color: AppTheme.zinc950,
         border: Border(bottom: BorderSide(color: AppTheme.hairline)),
       ),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 4),
-        itemBuilder: (_, i) {
-          final (tab, icon, label, badge, badgeColor) = items[i];
-          final active = activeTab == tab;
-          return _LibrarySubTabChip(
-            icon: icon,
-            label: label,
-            badge: badge,
-            badgeColor: badgeColor,
-            active: active,
-            onTap: () => onSelect(tab),
-          );
-        },
+      child: DesktopHorizontalScroll(
+        wheelScrollsHorizontally: true,
+        showArrows: false,
+        showScrollbar: false,
+        builder: (context, tabCtrl) => ListView.separated(
+          controller: tabCtrl,
+          scrollDirection: Axis.horizontal,
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 4),
+          itemBuilder: (_, i) {
+            final (tab, icon, label, badge, badgeColor) = items[i];
+            final active = activeTab == tab;
+            return _LibrarySubTabChip(
+              icon: icon,
+              label: label,
+              badge: badge,
+              badgeColor: badgeColor,
+              active: active,
+              onTap: () => onSelect(tab),
+            );
+          },
+        ),
       ),
     );
   }

@@ -391,6 +391,7 @@ class PlayerController extends ChangeNotifier {
         DesktopTrayBridge.attach(
           onPlayPause: togglePause,
           onNext: next,
+          onWindowVisibilityChanged: setAppInForeground,
         );
         unawaited(_loadCloseToTray());
         unawaited(_loadAutoProcessDownloads());
@@ -432,9 +433,11 @@ class PlayerController extends ChangeNotifier {
             positionSeconds: seconds,
             durationSeconds: duration,
           );
-          notifyListeners();
+          if (_appInForeground) {
+            notifyListeners();
+          }
         }
-        if (!_seeking) {
+        if (_appInForeground && !_seeking) {
           positionNotifier.value = seconds;
         }
       case UiEvent_LibraryChanged():
@@ -590,18 +593,44 @@ class PlayerController extends ChangeNotifier {
   }
 
   bool _appInForeground = true;
+  bool get appInForeground => _appInForeground;
 
-  /// Pauses the 100ms seekbar interpolation timer and throttles Android
-  /// position events while the app is backgrounded to save battery.
+  /// Pauses UI interpolation/tickers and releases decoded cover textures while
+  /// backgrounded or hidden to desktop tray; restores live sync immediately
+  /// when visible again.
   void setAppInForeground(bool inForeground) {
     if (_appInForeground == inForeground) return;
     _appInForeground = inForeground;
     unawaited(AndroidAudioBridge.instance.setForeground(inForeground));
     if (!inForeground) {
       _stopInterpTimer();
-    } else if (_snapshot.status == 'playing') {
-      _startInterpTimer();
+      if (DesktopTrayBridge.isDesktop) {
+        try {
+          PaintingBinding.instance.imageCache.clear();
+          PaintingBinding.instance.imageCache.clearLiveImages();
+        } catch (_) {
+          // PaintingBinding may be uninitialized in headless unit tests.
+        }
+      }
+    } else {
+      if (!_seeking) {
+        var pos = _anchorPosition;
+        if (_snapshot.status == 'playing') {
+          final elapsed =
+              DateTime.now().difference(_anchorTime).inMilliseconds / 1000.0;
+          pos = _anchorPosition + elapsed;
+          final dur = _snapshot.durationSeconds;
+          if (dur != null && dur > 0 && pos > dur) {
+            pos = dur;
+          }
+        }
+        positionNotifier.value = pos;
+      }
+      if (_snapshot.status == 'playing') {
+        _startInterpTimer();
+      }
     }
+    notifyListeners();
   }
 
   void _startInterpTimer() {

@@ -283,8 +283,12 @@ class TrackMenu {
       case 'send_to_pc':
         final saved = await controller.transferPushTrack(track.id);
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          final messenger = ScaffoldMessenger.of(context);
+          messenger.hideCurrentSnackBar();
+          messenger.showSnackBar(
             SnackBar(
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 4),
               content: Text(
                 saved != null
                     ? t('Sent "{title}" to PC', {'title': track.title})
@@ -296,8 +300,13 @@ class TrackMenu {
       case 'hide':
         final ok = await controller.hideTrack(track.id, hidden: true);
         if (ok && context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          final messenger = ScaffoldMessenger.of(context);
+          messenger.hideCurrentSnackBar();
+          messenger.showSnackBar(
             SnackBar(
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 4),
+              persist: false,
               content: Text(t('Hidden "{title}"', {'title': track.title})),
               action: SnackBarAction(
                 label: t('Undo'),
@@ -344,8 +353,13 @@ class TrackMenu {
         if (confirmed != true) return;
         final trashed = await controller.trashTrack(track.id);
         if (trashed != null && context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          final messenger = ScaffoldMessenger.of(context);
+          messenger.hideCurrentSnackBar();
+          messenger.showSnackBar(
             SnackBar(
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 4),
+              persist: false,
               content:
                   Text(t('Moved "{title}" to Trash', {'title': track.title})),
               action: SnackBarAction(
@@ -834,4 +848,480 @@ Future<void> showAddToPlaylistDialog({
       ],
     ),
   );
+}
+
+/// Spotify-style two-step `+` save button handler for a library track.
+///
+/// First tap adds the track to Favorites. When already favorited, a second tap
+/// opens the Save-to-Playlists dialog/sheet where the user can add/remove the
+/// track from playlists or uncheck Favorites.
+Future<void> handleTrackSaveTap({
+  required BuildContext context,
+  required PlayerController controller,
+  required PlatformInt64 trackId,
+}) async {
+  if (!controller.isFavorite(trackId)) {
+    await controller.toggleFavorite(trackId);
+    return;
+  }
+  if (!context.mounted) return;
+  await showSaveToPlaylistsDialog(
+    context: context,
+    controller: controller,
+    trackId: trackId,
+  );
+}
+
+/// Spotify-style two-step `+` save button handler for the currently playing
+/// local track (used in `PlayerBar`, `MiniPlayer`, and `NowPlayingSheet`).
+Future<void> handleCurrentTrackSaveTap({
+  required BuildContext context,
+  required PlayerController controller,
+}) async {
+  if (!controller.isCurrentFavorite) {
+    await controller.toggleCurrentFavorite();
+    return;
+  }
+  final currentPath = controller.snapshot.current?.path;
+  if (currentPath == null) return;
+
+  PlatformInt64? trackId = controller.currentTrackRow?.id;
+  if (trackId == null) {
+    for (final fav in controller.favoriteTracks) {
+      if (fav.path == currentPath) {
+        trackId = fav.id;
+        break;
+      }
+    }
+  }
+  if (trackId == null) {
+    await controller.toggleCurrentFavorite();
+    return;
+  }
+  if (!context.mounted) return;
+  await showSaveToPlaylistsDialog(
+    context: context,
+    controller: controller,
+    trackId: trackId,
+  );
+}
+
+/// Shows a Spotify-style playlist membership picker for [trackId] allowing the
+/// user to toggle Favorites and add/remove the track across playlists.
+///
+/// Renders as a modal bottom sheet on narrow viewports (`< 680px`) and as a
+/// dialog on desktop.
+Future<void> showSaveToPlaylistsDialog({
+  required BuildContext context,
+  required PlayerController controller,
+  required PlatformInt64 trackId,
+}) async {
+  final isMobile = MediaQuery.sizeOf(context).width < 680;
+  if (isMobile) {
+    await showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.zinc900,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppTheme.radiusSm),
+        ),
+        side: BorderSide(color: AppTheme.hairline),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(sheetCtx).bottom,
+          ),
+          child: _SaveToPlaylistsSheet(
+            controller: controller,
+            trackId: trackId,
+            isSheet: true,
+          ),
+        ),
+      ),
+    );
+    return;
+  }
+
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => Dialog(
+      backgroundColor: AppTheme.zinc900,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+        side: const BorderSide(color: AppTheme.hairline),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380, maxHeight: 520),
+        child: _SaveToPlaylistsSheet(
+          controller: controller,
+          trackId: trackId,
+          isSheet: false,
+        ),
+      ),
+    ),
+  );
+}
+
+class _SaveToPlaylistsSheet extends StatefulWidget {
+  const _SaveToPlaylistsSheet({
+    required this.controller,
+    required this.trackId,
+    required this.isSheet,
+  });
+
+  final PlayerController controller;
+  final PlatformInt64 trackId;
+  final bool isSheet;
+
+  @override
+  State<_SaveToPlaylistsSheet> createState() => _SaveToPlaylistsSheetState();
+}
+
+class _SaveToPlaylistsSheetState extends State<_SaveToPlaylistsSheet> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  late bool _initialFavorite;
+  late bool _favoriteChecked;
+  final Set<PlatformInt64> _initialPlaylistIds = {};
+  final Set<PlatformInt64> _checkedPlaylistIds = {};
+  bool _loadingMembership = true;
+  bool _saving = false;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _initialFavorite = widget.controller.isFavorite(widget.trackId);
+    _favoriteChecked = _initialFavorite;
+    _loadMembership();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadMembership() async {
+    final playlists = widget.controller.playlists;
+    if (playlists.isEmpty) {
+      if (mounted) setState(() => _loadingMembership = false);
+      return;
+    }
+    try {
+      final results = await Future.wait(
+        playlists.map((pl) async {
+          try {
+            final tracks = await widget.controller.fetchPlaylistTracks(pl.id);
+            final contains = tracks.any((tr) => tr.id == widget.trackId);
+            return (pl.id, contains);
+          } catch (_) {
+            return (pl.id, false);
+          }
+        }),
+      );
+      if (!mounted) return;
+      setState(() {
+        for (final entry in results) {
+          if (entry.$2) {
+            _initialPlaylistIds.add(entry.$1);
+            _checkedPlaylistIds.add(entry.$1);
+          }
+        }
+        _loadingMembership = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingMembership = false);
+    }
+  }
+
+  Future<void> _createPlaylist() async {
+    final name = await showTextPromptDialog(
+      context: context,
+      title: t('New Playlist'),
+      hintText: t('Playlist name'),
+      confirmLabel: t('Create'),
+    );
+    if (name == null || !mounted) return;
+    final created = await widget.controller.createPlaylist(name);
+    if (created != null && mounted) {
+      setState(() {
+        _checkedPlaylistIds.add(created.id);
+      });
+    }
+  }
+
+  Future<void> _applyAndClose() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final ctrl = widget.controller;
+      if (_favoriteChecked != _initialFavorite) {
+        await ctrl.toggleFavorite(widget.trackId);
+      }
+      for (final id in _checkedPlaylistIds) {
+        if (!_initialPlaylistIds.contains(id)) {
+          await ctrl.addTracksToPlaylist(id, [widget.trackId]);
+        }
+      }
+      for (final id in _initialPlaylistIds) {
+        if (!_checkedPlaylistIds.contains(id)) {
+          await ctrl.removeTrackFromPlaylist(id, widget.trackId);
+        }
+      }
+      if (mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final playlists = widget.controller.playlists;
+    final q = _query.trim().toLowerCase();
+    final filtered = q.isEmpty
+        ? playlists
+        : playlists.where((p) => p.name.toLowerCase().contains(q)).toList();
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, widget.isSheet ? 10 : 16, 16, 14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.isSheet)
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: AppTheme.zinc700,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  t('Add to Playlist'),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.zinc100,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _saving ? null : _createPlaylist,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppTheme.editorialPaper,
+                  visualDensity: VisualDensity.compact,
+                ),
+                icon: const Icon(AppIcons.plus, size: 16),
+                label: Text(t('New Playlist')),
+              ),
+            ],
+          ),
+          if (playlists.length >= 4) ...[
+            const SizedBox(height: 8),
+            TextField(
+              controller: _searchCtrl,
+              onChanged: (v) => setState(() => _query = v),
+              decoration: InputDecoration(
+                hintText: t('Find a playlist'),
+                prefixIcon: const Icon(
+                  AppIcons.search,
+                  size: 16,
+                  color: AppTheme.zinc400,
+                ),
+                isDense: true,
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          // Favorites toggle row
+          _PlaylistCheckTile(
+            title: t('Favorites'),
+            subtitle: t('{n} tracks', {'n': widget.controller.favoriteCount}),
+            checked: _favoriteChecked,
+            leading: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                gradient: AppTheme.favoritesGradient,
+                borderRadius: BorderRadius.circular(AppTheme.radiusXs),
+                border: Border.all(color: AppTheme.hairline),
+              ),
+              alignment: Alignment.center,
+              child: const Icon(
+                AppIcons.star,
+                size: 16,
+                color: AppTheme.signalRec,
+              ),
+            ),
+            onTap: _saving
+                ? null
+                : () => setState(() => _favoriteChecked = !_favoriteChecked),
+          ),
+          if (playlists.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 6),
+              child: Divider(height: 1, color: AppTheme.hairline),
+            ),
+            if (_loadingMembership)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 18),
+                child: Center(
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              )
+            else if (filtered.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text(
+                  t('No matching playlists.'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppTheme.zinc400, fontSize: 13),
+                ),
+              )
+            else
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: widget.isSheet ? 280 : 250,
+                ),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: filtered.length,
+                  itemBuilder: (_, idx) {
+                    final pl = filtered[idx];
+                    final checked = _checkedPlaylistIds.contains(pl.id);
+                    return _PlaylistCheckTile(
+                      title: pl.name,
+                      subtitle: t('{n} tracks', {'n': pl.trackCount}),
+                      checked: checked,
+                      leading: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: AppTheme.zinc800,
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.radiusXs),
+                          border: Border.all(color: AppTheme.hairline),
+                        ),
+                        alignment: Alignment.center,
+                        child: const Icon(
+                          AppIcons.queue,
+                          size: 16,
+                          color: AppTheme.zinc400,
+                        ),
+                      ),
+                      onTap: _saving
+                          ? null
+                          : () => setState(() {
+                                if (checked) {
+                                  _checkedPlaylistIds.remove(pl.id);
+                                } else {
+                                  _checkedPlaylistIds.add(pl.id);
+                                }
+                              }),
+                    );
+                  },
+                ),
+              ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                child: Text(t('Cancel')),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: _saving ? null : _applyAndClose,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.editorialPaper,
+                  foregroundColor: AppTheme.editorialInk,
+                ),
+                child: Text(t('Done')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlaylistCheckTile extends StatelessWidget {
+  const _PlaylistCheckTile({
+    required this.title,
+    required this.subtitle,
+    required this.checked,
+    required this.leading,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool checked;
+  final Widget leading;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppTheme.radiusXs),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        child: Row(
+          children: [
+            leading,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.zinc100,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppTheme.zinc500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              checked ? AppIcons.saveChecked : AppIcons.saveAdd,
+              size: 18,
+              color: checked ? AppTheme.editorialPaper : AppTheme.zinc500,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

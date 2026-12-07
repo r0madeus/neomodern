@@ -19,10 +19,19 @@ G_GNUC_END_IGNORE_DEPRECATIONS
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+static void notify_window_visibility(MyApplication* self, gboolean visible) {
+  if (self->tray_channel == nullptr) return;
+  g_autoptr(FlValue) arg = fl_value_new_bool(visible);
+  fl_method_channel_invoke_method(self->tray_channel,
+                                  "onWindowVisibilityChanged", arg, nullptr,
+                                  nullptr, nullptr);
+}
+
 static void restore_window(MyApplication* self) {
   if (self->window == nullptr) return;
   gtk_widget_show(GTK_WIDGET(self->window));
   gtk_window_present(self->window);
+  notify_window_visibility(self, TRUE);
 }
 
 static void invoke_tray_action(MyApplication* self, const char* action) {
@@ -113,6 +122,7 @@ static gboolean on_window_delete_event(GtkWidget* widget, GdkEvent* event,
   MyApplication* self = MY_APPLICATION(user_data);
   if (self->close_to_tray && !self->force_quit) {
     ensure_tray_icon(self);
+    notify_window_visibility(self, FALSE);
     gtk_widget_hide(widget);
     return TRUE;
   }

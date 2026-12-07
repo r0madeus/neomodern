@@ -265,7 +265,10 @@ class _PlayerBarState extends State<PlayerBar> {
                                 AnimatedSaveButton(
                                   isSaved: ctrl.isCurrentFavorite,
                                   size: 16,
-                                  onPressed: ctrl.toggleCurrentFavorite,
+                                  onPressed: () => handleCurrentTrackSaveTap(
+                                    context: context,
+                                    controller: ctrl,
+                                  ),
                                 ),
                               ] else ...[
                                 const SizedBox(width: 4),

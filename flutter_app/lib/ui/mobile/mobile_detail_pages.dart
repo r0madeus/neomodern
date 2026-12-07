@@ -290,7 +290,11 @@ class MobileTrackTile extends StatelessWidget {
             ),
             AnimatedSaveButton(
               isSaved: controller.isFavorite(track.id),
-              onPressed: () => controller.toggleFavorite(track.id),
+              onPressed: () => handleTrackSaveTap(
+                context: context,
+                controller: controller,
+                trackId: track.id,
+              ),
               size: 18,
             ),
             Builder(

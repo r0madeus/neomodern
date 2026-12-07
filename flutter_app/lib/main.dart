@@ -10,6 +10,9 @@ import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Bound decoded image/texture cache so large libraries do not balloon VRAM/commit.
+  PaintingBinding.instance.imageCache.maximumSize = 200;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 48 << 20;
   await RustLib.init();
   AndroidAudioBridge.instance.start();
   runApp(const NeoModernApp());
@@ -53,7 +56,14 @@ class _NeoModernAppState extends State<NeoModernApp>
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark(),
       scrollBehavior: const AppScrollBehavior(),
-      home: AppShell(controller: _controller),
+      home: ListenableBuilder(
+        listenable: _controller,
+        builder: (context, child) => TickerMode(
+          enabled: _controller.appInForeground,
+          child: child!,
+        ),
+        child: AppShell(controller: _controller),
+      ),
     );
   }
 }

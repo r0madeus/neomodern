@@ -412,7 +412,7 @@ class _MobileShellState extends State<MobileShell> {
   }
 
   Widget _buildTabStack(PlayerController ctrl) {
-    return IndexedStack(
+    return DirectionalIndexedStack(
       index: _tab.index,
       children: [
         _visitedTabs.contains(MobileNavTab.home)
@@ -465,6 +465,8 @@ class _MobileShellState extends State<MobileShell> {
   Widget build(BuildContext context) {
     final ctrl = widget.controller;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final baseTheme = Theme.of(context);
+    final snackBottomInset = mobileBottomClearance(context, ctrl) + 8;
 
     return PopScope(
       canPop: false,
@@ -479,11 +481,18 @@ class _MobileShellState extends State<MobileShell> {
           unawaited(SystemNavigator.pop());
         }
       },
-      child: Scaffold(
-        backgroundColor: AppTheme.zinc950,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
+      child: Theme(
+        data: baseTheme.copyWith(
+          snackBarTheme: baseTheme.snackBarTheme.copyWith(
+            behavior: SnackBarBehavior.floating,
+            insetPadding: EdgeInsets.fromLTRB(16, 0, 16, snackBottomInset),
+          ),
+        ),
+        child: Scaffold(
+          backgroundColor: AppTheme.zinc950,
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
             Column(
               children: [
                 if (!_hasAudioPermission)
@@ -641,6 +650,7 @@ class _MobileShellState extends State<MobileShell> {
 
             if (ctrl.isProfileLocked) ProfileLockOverlay(controller: ctrl),
           ],
+        ),
         ),
       ),
     );
@@ -851,16 +861,6 @@ class _HomeTabState extends State<_HomeTab> {
     return tiles;
   }
 
-  Future<void> _shuffleAll() async {
-    final ctrl = widget.controller;
-    if (ctrl.trackCount == 0) return;
-    if (!ctrl.snapshot.shuffle) {
-      await ctrl.toggleShuffle();
-    }
-    final startIdx = math.Random().nextInt(ctrl.trackCount);
-    await ctrl.playAllFromSearch(startIdx);
-  }
-
   @override
   Widget build(BuildContext context) {
     final ctrl = widget.controller;
@@ -934,12 +934,6 @@ class _HomeTabState extends State<_HomeTab> {
                             _HomeChip(
                               label: t('Songs'),
                               onTap: widget.onOpenSongs,
-                            ),
-                            const SizedBox(width: 8),
-                            _HomeChip(
-                              label: t('Shuffle'),
-                              icon: AppIcons.shuffle,
-                              onTap: _shuffleAll,
                             ),
                           ],
                         ),
@@ -1367,13 +1361,11 @@ class _HomeChip extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.active = false,
-    this.icon,
   });
 
   final String label;
   final VoidCallback onTap;
   final bool active;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -1387,26 +1379,13 @@ class _HomeChip extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: 14,
-                  color: active ? AppTheme.zinc950 : AppTheme.accent400,
-                ),
-                const SizedBox(width: 5),
-              ],
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                  color: active ? AppTheme.zinc950 : AppTheme.zinc100,
-                ),
-              ),
-            ],
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+              color: active ? AppTheme.zinc950 : AppTheme.zinc100,
+            ),
           ),
         ),
       ),

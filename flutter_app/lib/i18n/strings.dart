@@ -1325,6 +1325,11 @@ class AppStrings {
     'Suspect transcode': 'Şüpheli transcode',
     'Padded 24→16 bit': 'Doldurulmuş 24→16 bit',
     'Unverified': 'Doğrulanmadı',
+    'Add to playlist': 'Çalma listesine ekle',
+    'Find a playlist': 'Çalma listesi ara',
+    'No matching playlists.': 'Eşleşen çalma listesi yok.',
+    'Lyrics options': 'Söz seçenekleri',
+    'Source: {source}': 'Kaynak: {source}',
   };
 }
 

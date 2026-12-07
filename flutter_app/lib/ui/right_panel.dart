@@ -873,125 +873,201 @@ class _LyricsSideState extends State<_LyricsSide> {
             child: Row(
               children: [
                 Expanded(
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          current.artist.isNotEmpty
-                              ? '${current.title} · ${current.artist}'
-                              : current.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white.withValues(alpha: 0.90),
-                          ),
-                        ),
-                      ),
-                      if (lyrics?.source != null) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            lyrics!.source!,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.white.withValues(alpha: 0.80),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
+                  child: Text(
+                    current.artist.isNotEmpty
+                        ? '${current.title} · ${current.artist}'
+                        : current.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white.withValues(alpha: 0.90),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 4),
-                if (canSaveLrc)
-                  IconButton(
-                    tooltip: t('Save .lrc'),
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints:
-                        const BoxConstraints(minWidth: 28, minHeight: 28),
-                    icon: Icon(
-                      AppIcons.save,
-                      size: 17,
-                      color: Colors.white.withValues(alpha: 0.80),
+                if (_sharingLyrics)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white.withValues(alpha: 0.80),
+                      ),
                     ),
-                    onPressed: () =>
-                        _saveLrc(context, ctrl, current.path, lyrics),
                   ),
-                if (isLocalTrack)
-                  IconButton(
-                    tooltip: t('Attach .lrc file'),
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints:
-                        const BoxConstraints(minWidth: 28, minHeight: 28),
-                    icon: Icon(
-                      AppIcons.attach,
-                      size: 17,
-                      color: Colors.white.withValues(alpha: 0.80),
-                    ),
-                    onPressed: () =>
-                        _attachLrcFile(context, ctrl, current.path),
-                  ),
-                if (isLocalTrack)
-                  IconButton(
-                    tooltip: t('Share lyrics to LRCLIB'),
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints:
-                        const BoxConstraints(minWidth: 28, minHeight: 28),
-                    icon: _sharingLyrics
-                        ? SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white.withValues(alpha: 0.80),
-                            ),
-                          )
-                        : Icon(
-                            AppIcons.cloud,
-                            size: 17,
-                            color: Colors.white.withValues(alpha: 0.80),
-                          ),
-                    onPressed: _sharingLyrics
-                        ? null
-                        : () => _shareLyrics(context, ctrl),
-                  ),
-                if (lyrics != null &&
-                    lyrics.found &&
-                    !lyrics.isInstrumental &&
-                    lyrics.syncedLines.isNotEmpty)
-                  LyricsTimingTrigger(
-                    offsetMs: ctrl.lyricsOffsetMs,
-                    expanded: _showTimingBar,
-                    onTap: () =>
-                        setState(() => _showTimingBar = !_showTimingBar),
-                  ),
-                IconButton(
-                  tooltip: t('Refresh lyrics'),
-                  visualDensity: VisualDensity.compact,
+                PopupMenuButton<String>(
+                  tooltip: t('Lyrics options'),
                   padding: EdgeInsets.zero,
                   constraints:
                       const BoxConstraints(minWidth: 28, minHeight: 28),
                   icon: Icon(
-                    AppIcons.refresh,
-                    size: 17,
+                    AppIcons.more,
+                    size: 18,
                     color: Colors.white.withValues(alpha: 0.80),
                   ),
-                  onPressed:
-                      ctrl.lyricsLoading ? null : ctrl.refreshLyricsForCurrent,
+                  color: AppTheme.zinc900,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                    side: const BorderSide(color: AppTheme.hairline),
+                  ),
+                  onSelected: (action) {
+                    switch (action) {
+                      case 'timing':
+                        setState(() => _showTimingBar = !_showTimingBar);
+                      case 'refresh':
+                        if (!ctrl.lyricsLoading) {
+                          unawaited(ctrl.refreshLyricsForCurrent());
+                        }
+                      case 'save_lrc':
+                        if (lyrics != null) {
+                          unawaited(_saveLrc(context, ctrl, current.path, lyrics));
+                        }
+                      case 'attach_lrc':
+                        unawaited(_attachLrcFile(context, ctrl, current.path));
+                      case 'share_lrclib':
+                        if (!_sharingLyrics) {
+                          unawaited(_shareLyrics(context, ctrl));
+                        }
+                    }
+                  },
+                  itemBuilder: (_) {
+                    final hasSynced = lyrics != null &&
+                        lyrics.found &&
+                        !lyrics.isInstrumental &&
+                        lyrics.syncedLines.isNotEmpty;
+                    final offsetMs = ctrl.lyricsOffsetMs;
+                    final offsetLabel = offsetMs == 0
+                        ? t('Lyrics timing')
+                        : '${t('Lyrics timing')} (${offsetMs > 0 ? '+' : ''}${(offsetMs / 1000).toStringAsFixed(2)}s)';
+                    return [
+                      if (lyrics?.source != null) ...[
+                        PopupMenuItem<String>(
+                          enabled: false,
+                          height: 30,
+                          child: Text(
+                            t('Source: {source}', {'source': lyrics!.source!}),
+                            style: AppTheme.monoStyle(
+                              fontSize: 11,
+                              color: AppTheme.zinc400,
+                            ),
+                          ),
+                        ),
+                        const PopupMenuDivider(height: 8),
+                      ],
+                      if (hasSynced)
+                        PopupMenuItem<String>(
+                          value: 'timing',
+                          child: Row(
+                            children: [
+                              Icon(
+                                AppIcons.timer,
+                                size: 16,
+                                color: _showTimingBar || offsetMs != 0
+                                    ? AppTheme.editorialPaper
+                                    : AppTheme.zinc400,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                offsetLabel,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppTheme.zinc100,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      PopupMenuItem<String>(
+                        value: 'refresh',
+                        enabled: !ctrl.lyricsLoading,
+                        child: Row(
+                          children: [
+                            const Icon(
+                              AppIcons.refresh,
+                              size: 16,
+                              color: AppTheme.zinc400,
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              t('Refresh lyrics'),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppTheme.zinc100,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (canSaveLrc)
+                        PopupMenuItem<String>(
+                          value: 'save_lrc',
+                          child: Row(
+                            children: [
+                              const Icon(
+                                AppIcons.save,
+                                size: 16,
+                                color: AppTheme.zinc400,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                t('Save .lrc'),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppTheme.zinc100,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (isLocalTrack) ...[
+                        PopupMenuItem<String>(
+                          value: 'attach_lrc',
+                          child: Row(
+                            children: [
+                              const Icon(
+                                AppIcons.attach,
+                                size: 16,
+                                color: AppTheme.zinc400,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                t('Attach .lrc file'),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppTheme.zinc100,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem<String>(
+                          value: 'share_lrclib',
+                          enabled: !_sharingLyrics,
+                          child: Row(
+                            children: [
+                              const Icon(
+                                AppIcons.cloud,
+                                size: 16,
+                                color: AppTheme.zinc400,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                t('Share lyrics to LRCLIB'),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppTheme.zinc100,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ];
+                  },
                 ),
                 IconButton(
                   tooltip: t('Close panel'),

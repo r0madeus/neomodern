@@ -675,6 +675,7 @@ class _AlbumDetailView extends StatelessWidget {
                 showArtist: false,
                 showArtistUnderTitle: true,
                 showAlbum: false,
+                showDivider: false,
                 playCount: BigInt.from(track.plays),
                 horizontalPadding: 14,
                 numberColumnWidth: 38,

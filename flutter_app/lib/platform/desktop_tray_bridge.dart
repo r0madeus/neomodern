@@ -17,6 +17,7 @@ class DesktopTrayBridge {
   static void attach({
     required Future<void> Function() onPlayPause,
     required Future<void> Function() onNext,
+    void Function(bool visible)? onWindowVisibilityChanged,
   }) {
     if (!isDesktop) return;
     _channel.setMethodCallHandler((call) async {
@@ -26,6 +27,11 @@ class DesktopTrayBridge {
           await onPlayPause();
         } else if (action == 'next') {
           await onNext();
+        }
+      } else if (call.method == 'onWindowVisibilityChanged') {
+        final visible = call.arguments as bool?;
+        if (visible != null) {
+          onWindowVisibilityChanged?.call(visible);
         }
       }
     });

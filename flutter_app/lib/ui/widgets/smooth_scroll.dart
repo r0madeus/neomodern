@@ -1,7 +1,12 @@
 import 'dart:async';
+import 'dart:io' show Platform;
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:neomodern/theme/app_icons.dart';
+import 'package:neomodern/theme/app_theme.dart';
 
 /// Application-wide scroll behavior enabling desktop drag & crisp scrollbars.
 class AppScrollBehavior extends MaterialScrollBehavior {
@@ -211,6 +216,284 @@ class _SmoothScrollWrapperState extends State<SmoothScrollWrapper> {
         }
       },
       child: content,
+    );
+  }
+}
+
+/// Mouse-friendly horizontal scroll container for desktop shelves and chip bars.
+///
+/// Supports:
+/// - Native horizontal wheel / trackpad scroll (`scrollDelta.dx`)
+/// - `Shift + Mouse Wheel` horizontal scrolling anywhere on desktop
+/// - Direct vertical mouse wheel horizontal scrolling when
+///   [wheelScrollsHorizontally] is `true` (ideal for single-line chip/tab bars)
+/// - Hover-revealed left/right arrow buttons when content overflows on desktop
+/// - Optional subtle interactive horizontal scrollbar
+class DesktopHorizontalScroll extends StatefulWidget {
+  const DesktopHorizontalScroll({
+    super.key,
+    required this.builder,
+    this.controller,
+    this.wheelScrollsHorizontally = false,
+    this.showArrows = true,
+    this.showScrollbar = true,
+    this.arrowButtonSize = 30,
+  });
+
+  final Widget Function(BuildContext context, ScrollController controller)
+      builder;
+  final ScrollController? controller;
+  final bool wheelScrollsHorizontally;
+  final bool showArrows;
+  final bool showScrollbar;
+  final double arrowButtonSize;
+
+  @override
+  State<DesktopHorizontalScroll> createState() =>
+      _DesktopHorizontalScrollState();
+}
+
+class _DesktopHorizontalScrollState extends State<DesktopHorizontalScroll> {
+  ScrollController? _ownedController;
+  bool _hovered = false;
+  bool _canScrollLeft = false;
+  bool _canScrollRight = false;
+
+  ScrollController get _effectiveController =>
+      widget.controller ?? _ownedController!;
+
+  bool get _isDesktop => !Platform.isAndroid && !Platform.isIOS;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.controller == null) {
+      _ownedController = ScrollController();
+    }
+    _effectiveController.addListener(_syncScrollEdges);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncScrollEdges());
+  }
+
+  @override
+  void didUpdateWidget(covariant DesktopHorizontalScroll oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.controller != oldWidget.controller) {
+      (oldWidget.controller ?? _ownedController)
+          ?.removeListener(_syncScrollEdges);
+      if (widget.controller != null && _ownedController != null) {
+        _ownedController!.dispose();
+        _ownedController = null;
+      } else if (widget.controller == null && _ownedController == null) {
+        _ownedController = ScrollController();
+      }
+      _effectiveController.addListener(_syncScrollEdges);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _syncScrollEdges());
+    }
+  }
+
+  @override
+  void dispose() {
+    _effectiveController.removeListener(_syncScrollEdges);
+    _ownedController?.dispose();
+    super.dispose();
+  }
+
+  void _syncScrollEdges() {
+    if (!mounted || !_effectiveController.hasClients) return;
+    final pos = _effectiveController.position;
+    final left = pos.pixels > pos.minScrollExtent + 1.0;
+    final right = pos.pixels < pos.maxScrollExtent - 1.0;
+    if (left != _canScrollLeft || right != _canScrollRight) {
+      setState(() {
+        _canScrollLeft = left;
+        _canScrollRight = right;
+      });
+    }
+  }
+
+  void _scrollBy(double delta) {
+    if (!_effectiveController.hasClients) return;
+    final pos = _effectiveController.position;
+    final target = (pos.pixels + delta)
+        .clamp(pos.minScrollExtent, pos.maxScrollExtent)
+        .toDouble();
+    if ((target - pos.pixels).abs() < 0.5) return;
+    unawaited(
+      _effectiveController.animateTo(
+        target,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  }
+
+  void _handlePointerSignal(PointerSignalEvent event) {
+    if (!_isDesktop || event is! PointerScrollEvent) return;
+    if (!_effectiveController.hasClients) return;
+    final pos = _effectiveController.position;
+    if (pos.maxScrollExtent <= pos.minScrollExtent) return;
+
+    final shiftHeld = HardwareKeyboard.instance.isShiftPressed;
+    double delta = 0.0;
+    if (event.scrollDelta.dx != 0.0) {
+      delta = event.scrollDelta.dx;
+    } else if (event.scrollDelta.dy != 0.0 &&
+        (shiftHeld || widget.wheelScrollsHorizontally)) {
+      delta = event.scrollDelta.dy;
+    }
+    if (delta == 0.0) return;
+
+    final target = (pos.pixels + delta)
+        .clamp(pos.minScrollExtent, pos.maxScrollExtent)
+        .toDouble();
+    if (target == pos.pixels) return;
+
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      if (!_effectiveController.hasClients) return;
+      _effectiveController.jumpTo(target);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ctrl = _effectiveController;
+    Widget content = widget.builder(context, ctrl);
+
+    if (!_isDesktop) {
+      return content;
+    }
+
+    if (widget.showScrollbar) {
+      content = Scrollbar(
+        controller: ctrl,
+        thumbVisibility: false,
+        interactive: true,
+        child: content,
+      );
+    }
+
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        _syncScrollEdges();
+        return false;
+      },
+      child: MouseRegion(
+        onEnter: (_) {
+          _syncScrollEdges();
+          if (!_hovered) setState(() => _hovered = true);
+        },
+        onExit: (_) {
+          if (_hovered) setState(() => _hovered = false);
+        },
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerSignal: _handlePointerSignal,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              content,
+              if (widget.showArrows && _canScrollLeft)
+                Positioned(
+                  left: 4,
+                  child: AnimatedOpacity(
+                    opacity: _hovered ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 140),
+                    child: IgnorePointer(
+                      ignoring: !_hovered,
+                      child: _HorizontalArrowButton(
+                        icon: AppIcons.chevronLeft,
+                        size: widget.arrowButtonSize,
+                        onTap: () {
+                          final step = math.max<double>(
+                            180.0,
+                            (ctrl.hasClients
+                                    ? ctrl.position.viewportDimension * 0.72
+                                    : 260.0),
+                          );
+                          _scrollBy(-step);
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              if (widget.showArrows && _canScrollRight)
+                Positioned(
+                  right: 4,
+                  child: AnimatedOpacity(
+                    opacity: _hovered ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 140),
+                    child: IgnorePointer(
+                      ignoring: !_hovered,
+                      child: _HorizontalArrowButton(
+                        icon: AppIcons.chevronRight,
+                        size: widget.arrowButtonSize,
+                        onTap: () {
+                          final step = math.max<double>(
+                            180.0,
+                            (ctrl.hasClients
+                                    ? ctrl.position.viewportDimension * 0.72
+                                    : 260.0),
+                          );
+                          _scrollBy(step);
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HorizontalArrowButton extends StatefulWidget {
+  const _HorizontalArrowButton({
+    required this.icon,
+    required this.size,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final double size;
+  final VoidCallback onTap;
+
+  @override
+  State<_HorizontalArrowButton> createState() => _HorizontalArrowButtonState();
+}
+
+class _HorizontalArrowButtonState extends State<_HorizontalArrowButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Container(
+          width: widget.size,
+          height: widget.size,
+          decoration: BoxDecoration(
+            color: _hovered
+                ? AppTheme.zinc800
+                : AppTheme.zinc950.withValues(alpha: 0.90),
+            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
+            border: Border.all(
+              color: _hovered ? AppTheme.hairlineStrong : AppTheme.hairline,
+            ),
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            widget.icon,
+            size: widget.size * 0.56,
+            color: AppTheme.editorialPaper,
+          ),
+        ),
+      ),
     );
   }
 }

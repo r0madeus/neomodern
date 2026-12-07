@@ -366,6 +366,7 @@ class AppTheme {
         shape: sharpXs,
       ),
       snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
         backgroundColor: const Color(0xFF141418),
         contentTextStyle: const TextStyle(
           fontFamily: fontSans,
@@ -587,6 +588,17 @@ class AppTheme {
         trackBorderColor: WidgetStateProperty.all(Colors.transparent),
         radius: const Radius.circular(radiusXs),
         thickness: WidgetStateProperty.all(3.0),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: editorialInk,
+        contentTextStyle: const TextStyle(
+          fontFamily: fontSans,
+          fontSize: 13,
+          color: editorialPaper,
+        ),
+        elevation: 0,
+        shape: sharpSm,
       ),
     );
   }

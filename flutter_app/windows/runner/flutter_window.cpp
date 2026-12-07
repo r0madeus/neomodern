@@ -117,10 +117,24 @@ void FlutterWindow::RemoveTrayIcon() {
   tray_icon_added_ = false;
 }
 
+void FlutterWindow::NotifyWindowVisibility(bool visible) {
+  if (window_visible_ == visible) return;
+  window_visible_ = visible;
+  if (tray_channel_) {
+    tray_channel_->InvokeMethod(
+        "onWindowVisibilityChanged",
+        std::make_unique<flutter::EncodableValue>(visible));
+  }
+}
+
 void FlutterWindow::RestoreWindow(HWND hwnd) {
   ShowWindow(hwnd, SW_SHOW);
   ShowWindow(hwnd, SW_RESTORE);
   SetForegroundWindow(hwnd);
+  NotifyWindowVisibility(true);
+  if (flutter_controller_) {
+    flutter_controller_->ForceRedraw();
+  }
 }
 
 void FlutterWindow::ShowTrayMenu(HWND hwnd) {
@@ -196,10 +210,22 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_CLOSE:
       if (close_to_tray_ && !force_quit_) {
         ShowTrayIcon();
+        NotifyWindowVisibility(false);
         ShowWindow(hwnd, SW_HIDE);
+        SetProcessWorkingSetSizeEx(GetCurrentProcess(),
+                                   static_cast<SIZE_T>(-1),
+                                   static_cast<SIZE_T>(-1), 0);
         return 0;
       }
       RemoveTrayIcon();
+      break;
+    case WM_SIZE:
+      if (wparam == SIZE_MINIMIZED) {
+        NotifyWindowVisibility(false);
+      } else if ((wparam == SIZE_RESTORED || wparam == SIZE_MAXIMIZED) &&
+                 IsWindowVisible(hwnd)) {
+        NotifyWindowVisibility(true);
+      }
       break;
     case kTrayCallbackMsg:
       if (lparam == WM_LBUTTONUP || lparam == WM_LBUTTONDBLCLK) {

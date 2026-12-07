@@ -31,6 +31,7 @@ class FlutterWindow : public Win32Window {
   void RemoveTrayIcon();
   void ShowTrayMenu(HWND hwnd);
   void RestoreWindow(HWND hwnd);
+  void NotifyWindowVisibility(bool visible);
 
   // The project to run.
   flutter::DartProject project_;
@@ -43,6 +44,7 @@ class FlutterWindow : public Win32Window {
   bool tray_icon_added_ = false;
   bool close_to_tray_ = true;
   bool force_quit_ = false;
+  bool window_visible_ = true;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

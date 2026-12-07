@@ -1688,4 +1688,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Add to Playlist'), findsNothing);
   });
+
+  test('PlayerController setAppInForeground toggles state and notifies listeners',
+      () {
+    final ctrl = PlayerController();
+    var notifications = 0;
+    ctrl.addListener(() => notifications++);
+
+    expect(ctrl.appInForeground, isTrue);
+    ctrl.setAppInForeground(false);
+    expect(ctrl.appInForeground, isFalse);
+    expect(notifications, 1);
+
+    // Calling with same value is a no-op.
+    ctrl.setAppInForeground(false);
+    expect(notifications, 1);
+
+    ctrl.setAppInForeground(true);
+    expect(ctrl.appInForeground, isTrue);
+    expect(notifications, 2);
+  });
 }

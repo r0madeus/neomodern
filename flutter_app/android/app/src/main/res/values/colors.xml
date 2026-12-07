@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#101012</color>
-    <color name="ic_launcher_background_paper">#F5F3EE</color>
-    <color name="ic_launcher_background_sage">#244032</color>
-    <color name="ic_launcher_background_terracotta">#1C1514</color>
-    <color name="ic_launcher_background_mono">#101012</color>
+    <color name="ic_launcher_background">#09090B</color>
+    <color name="ic_launcher_background_paper">#FAFAFA</color>
+    <color name="ic_launcher_background_mono">#09090B</color>
 </resources>

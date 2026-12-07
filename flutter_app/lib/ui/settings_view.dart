@@ -374,27 +374,33 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
                 const SizedBox(height: 14),
               ],
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final entry in const [
-                      (SettingsCategory.general, 'General'),
-                      (SettingsCategory.audio, 'Audio'),
-                      (SettingsCategory.library, 'Library'),
-                      (SettingsCategory.modules, 'Modules'),
-                      (SettingsCategory.sync, 'Sync'),
-                      (SettingsCategory.system, 'System'),
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: _SettingsCategoryPill(
-                          label: t(entry.$2),
-                          selected: _category == entry.$1,
-                          onTap: () => _selectCategory(entry.$1),
+              DesktopHorizontalScroll(
+                wheelScrollsHorizontally: true,
+                showArrows: false,
+                showScrollbar: false,
+                builder: (context, catCtrl) => SingleChildScrollView(
+                  controller: catCtrl,
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final entry in const [
+                        (SettingsCategory.general, 'General'),
+                        (SettingsCategory.audio, 'Audio'),
+                        (SettingsCategory.library, 'Library'),
+                        (SettingsCategory.modules, 'Modules'),
+                        (SettingsCategory.sync, 'Sync'),
+                        (SettingsCategory.system, 'System'),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: _SettingsCategoryPill(
+                            label: t(entry.$2),
+                            selected: _category == entry.$1,
+                            onTap: () => _selectCategory(entry.$1),
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -2657,31 +2663,17 @@ class _AppIconOption {
 const List<_AppIconOption> _kAppIconOptions = [
   _AppIconOption(
     id: 'default',
-    label: 'Ink',
+    label: 'REC',
     background: AppTheme.editorialInk,
     arch: AppTheme.editorialPaper,
-    needle: AppTheme.accent500,
+    needle: AppTheme.signalRec,
   ),
   _AppIconOption(
     id: 'paper',
-    label: 'Paper',
+    label: 'Light',
     background: AppTheme.editorialPaper,
     arch: AppTheme.editorialInk,
-    needle: AppTheme.accent600,
-  ),
-  _AppIconOption(
-    id: 'sage',
-    label: 'Sage',
-    background: AppTheme.accent700,
-    arch: AppTheme.editorialPaper,
-    needle: AppTheme.accent500,
-  ),
-  _AppIconOption(
-    id: 'terracotta',
-    label: 'Terracotta',
-    background: Color(0xFF1C1514),
-    arch: AppTheme.editorialPaper,
-    needle: AppTheme.danger,
+    needle: AppTheme.signalRec,
   ),
   _AppIconOption(
     id: 'mono',

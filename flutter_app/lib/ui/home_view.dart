@@ -194,7 +194,6 @@ class _HomeViewState extends State<HomeView> {
     }
 
     final recentAlbums = feed.recentlyPlayedAlbums;
-    final recentTracks = feed.recentlyPlayedTracks;
     final addedAlbums = feed.recentlyAddedAlbums;
     final mixes = feed.mixes;
 
@@ -358,19 +357,22 @@ class _HomeViewState extends State<HomeView> {
           const SizedBox(height: 12),
           SizedBox(
             height: 274,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: mixes.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 14),
-              itemBuilder: (context, index) {
-                final mix = mixes[index];
-                return _MixCard(
-                  mix: mix,
-                  onTap: () => _openMix(mix.id),
-                  onPlay: () => ctrl.playHomeMix(mix.id),
-                  onSave: () => _saveMixAsPlaylist(mix),
-                );
-              },
+            child: DesktopHorizontalScroll(
+              builder: (context, shelfCtrl) => ListView.separated(
+                controller: shelfCtrl,
+                scrollDirection: Axis.horizontal,
+                itemCount: mixes.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 14),
+                itemBuilder: (context, index) {
+                  final mix = mixes[index];
+                  return _MixCard(
+                    mix: mix,
+                    onTap: () => _openMix(mix.id),
+                    onPlay: () => ctrl.playHomeMix(mix.id),
+                    onSave: () => _saveMixAsPlaylist(mix),
+                  );
+                },
+              ),
             ),
           ),
         ],
@@ -382,18 +384,21 @@ class _HomeViewState extends State<HomeView> {
           const SizedBox(height: 12),
           SizedBox(
             height: 214,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: recentAlbums.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 14),
-              itemBuilder: (context, index) {
-                final album = recentAlbums[index];
-                return _HomeAlbumCard(
-                  album: album,
-                  onTap: () => widget.onOpenAlbum(album.id),
-                  onPlay: () => ctrl.playAlbum(album.id, 0),
-                );
-              },
+            child: DesktopHorizontalScroll(
+              builder: (context, shelfCtrl) => ListView.separated(
+                controller: shelfCtrl,
+                scrollDirection: Axis.horizontal,
+                itemCount: recentAlbums.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 14),
+                itemBuilder: (context, index) {
+                  final album = recentAlbums[index];
+                  return _HomeAlbumCard(
+                    album: album,
+                    onTap: () => widget.onOpenAlbum(album.id),
+                    onPlay: () => ctrl.playAlbum(album.id, 0),
+                  );
+                },
+              ),
             ),
           ),
         ],
@@ -405,64 +410,21 @@ class _HomeViewState extends State<HomeView> {
           const SizedBox(height: 12),
           SizedBox(
             height: 214,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: addedAlbums.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 14),
-              itemBuilder: (context, index) {
-                final album = addedAlbums[index];
-                return _HomeAlbumCard(
-                  album: album,
-                  onTap: () => widget.onOpenAlbum(album.id),
-                  onPlay: () => ctrl.playAlbum(album.id, 0),
-                );
-              },
-            ),
-          ),
-        ],
-
-        // Recently Played Tracks
-        if (recentTracks.isNotEmpty) ...[
-          const SizedBox(height: 28),
-          _SectionHeader(title: t('Recently Played')),
-          const SizedBox(height: 10),
-          Container(
-            decoration: BoxDecoration(
-              color: AppTheme.zinc900.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-              border: Border.all(color: AppTheme.zinc800),
-            ),
-            child: Column(
-              children: [
-                for (var i = 0; i < recentTracks.length; i++) ...[
-                  if (i > 0)
-                    const Divider(height: 1, color: AppTheme.zinc800),
-                  SizedBox(
-                    height: 54,
-                    child: DesktopTrackRow(
-                      indexLabel: '${i + 1}',
-                      track: recentTracks[i].track,
-                      controller: ctrl,
-                      isActive: ctrl.snapshot.current?.path ==
-                          recentTracks[i].track.path,
-                      horizontalPadding: 14,
-                      numberColumnWidth: 32,
-                      onTap: () => ctrl.playTracks(
-                        recentTracks.map((r) => r.track.path).toList(),
-                        i,
-                        context: 'recent',
-                      ),
-                      onPlay: () => ctrl.playTracks(
-                        recentTracks.map((r) => r.track.path).toList(),
-                        i,
-                        context: 'recent',
-                      ),
-                      onOpenArtist: widget.onOpenArtist,
-                      onOpenAlbum: widget.onOpenAlbum,
-                    ),
-                  ),
-                ],
-              ],
+            child: DesktopHorizontalScroll(
+              builder: (context, shelfCtrl) => ListView.separated(
+                controller: shelfCtrl,
+                scrollDirection: Axis.horizontal,
+                itemCount: addedAlbums.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 14),
+                itemBuilder: (context, index) {
+                  final album = addedAlbums[index];
+                  return _HomeAlbumCard(
+                    album: album,
+                    onTap: () => widget.onOpenAlbum(album.id),
+                    onPlay: () => ctrl.playAlbum(album.id, 0),
+                  );
+                },
+              ),
             ),
           ),
         ],
@@ -901,6 +863,7 @@ class _MixDetailView extends StatelessWidget {
                 track: track,
                 controller: controller,
                 isActive: isActive,
+                showDivider: false,
                 horizontalPadding: 14,
                 numberColumnWidth: 36,
                 onTap: playHere,

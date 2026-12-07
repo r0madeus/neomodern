@@ -984,19 +984,22 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                 const SizedBox(height: 12),
                 SizedBox(
                   height: 214,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    itemCount: detail.albums.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 12),
-                    itemBuilder: (context, index) {
-                      final album = detail.albums[index];
-                      return _ArtistAlbumShelfCard(
-                        album: album,
-                        onTap: () => widget.onOpenAlbum(album.id),
-                        onPlay: () => ctrl.playAlbum(album.id, 0),
-                      );
-                    },
+                  child: DesktopHorizontalScroll(
+                    builder: (context, shelfCtrl) => ListView.separated(
+                      controller: shelfCtrl,
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      itemCount: detail.albums.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 12),
+                      itemBuilder: (context, index) {
+                        final album = detail.albums[index];
+                        return _ArtistAlbumShelfCard(
+                          album: album,
+                          onTap: () => widget.onOpenAlbum(album.id),
+                          onPlay: () => ctrl.playAlbum(album.id, 0),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ],
@@ -1015,22 +1018,25 @@ class _ArtistDetailViewState extends State<_ArtistDetailView> {
                 const SizedBox(height: 12),
                 SizedBox(
                   height: 214,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    itemCount: detail.onlineAlbums.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 12),
-                    itemBuilder: (context, index) {
-                      final album = detail.onlineAlbums[index];
-                      return _OnlineAlbumShelfCard(
-                        album: album,
-                        onTap: () => showOnlineAlbumModal(
-                          context,
-                          controller: ctrl,
+                  child: DesktopHorizontalScroll(
+                    builder: (context, shelfCtrl) => ListView.separated(
+                      controller: shelfCtrl,
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      itemCount: detail.onlineAlbums.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 12),
+                      itemBuilder: (context, index) {
+                        final album = detail.onlineAlbums[index];
+                        return _OnlineAlbumShelfCard(
                           album: album,
-                        ),
-                      );
-                    },
+                          onTap: () => showOnlineAlbumModal(
+                            context,
+                            controller: ctrl,
+                            album: album,
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ],

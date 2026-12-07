@@ -10,6 +10,7 @@ import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/mobile/cover_tint.dart';
 import 'package:neomodern/ui/mobile/now_playing_sheet.dart';
 import 'package:neomodern/ui/tinted_backdrop.dart';
+import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 
 /// Floating mini player bar above the bottom navigation matching `MiniPlayer.svelte`.
@@ -339,7 +340,10 @@ class _MiniPlayerState extends State<MiniPlayer>
                       if (isLocal)
                         AnimatedSaveButton(
                           isSaved: ctrl.isCurrentFavorite,
-                          onPressed: ctrl.toggleCurrentFavorite,
+                          onPressed: () => handleCurrentTrackSaveTap(
+                            context: context,
+                            controller: ctrl,
+                          ),
                           size: 20,
                           light: true,
                         ),

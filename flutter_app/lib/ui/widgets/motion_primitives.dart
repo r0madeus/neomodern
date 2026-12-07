@@ -432,7 +432,7 @@ class _AnimatedSaveButtonState extends State<AnimatedSaveButton>
         widget.isRowHovered ||
         _hovered;
     final tip = widget.tooltip ??
-        (widget.isSaved ? t('Remove from Favorites') : t('Add to Favorites'));
+        (widget.isSaved ? t('Add to playlist') : t('Add to Favorites'));
 
     Widget button = MouseRegion(
       cursor: widget.onPressed != null
@@ -1505,4 +1505,199 @@ class _ConcentricRingsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Settings-style directional fade + horizontal slide tab transition
+/// (`240ms`, `Curves.easeOutCubic` / `Curves.easeInCubic`, `0.06` / `-0.04`
+/// slide) shared across desktop and mobile tab switchers.
+class DirectionalTabSwitcher<T> extends StatelessWidget {
+  const DirectionalTabSwitcher({
+    super.key,
+    required this.activeKey,
+    required this.direction,
+    required this.child,
+    this.duration = const Duration(milliseconds: 240),
+  });
+
+  final T activeKey;
+
+  /// `+1` when moving forward (left-to-right), `-1` when moving backward.
+  final int direction;
+  final Widget child;
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final dir = direction >= 0 ? 1 : -1;
+    final targetKey = ValueKey<T>(activeKey);
+
+    return ClipRect(
+      child: AnimatedSwitcher(
+        duration: disableAnim ? Duration.zero : duration,
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) {
+          final isIncoming = child.key == targetKey;
+          final dx = isIncoming ? dir * 0.06 : -dir * 0.04;
+          final slide = Tween<Offset>(
+            begin: Offset(dx, 0),
+            end: Offset.zero,
+          ).animate(animation);
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: slide,
+              child: child,
+            ),
+          );
+        },
+        child: KeyedSubtree(
+          key: targetKey,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Preserves scroll and widget state for all [children] (like [IndexedStack])
+/// while animating tab switches with the exact same directional fade + slide
+/// motion as [DirectionalTabSwitcher] / `SettingsView`.
+class DirectionalIndexedStack extends StatefulWidget {
+  const DirectionalIndexedStack({
+    super.key,
+    required this.index,
+    required this.children,
+    this.direction,
+    this.duration = const Duration(milliseconds: 240),
+  });
+
+  final int index;
+  final List<Widget> children;
+
+  /// Optional explicit direction override (`+1` or `-1`); defaults to
+  /// `index >= previousIndex ? 1 : -1`.
+  final int? direction;
+  final Duration duration;
+
+  @override
+  State<DirectionalIndexedStack> createState() =>
+      _DirectionalIndexedStackState();
+}
+
+class _DirectionalIndexedStackState extends State<DirectionalIndexedStack>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+    value: 1.0,
+  );
+
+  int? _previousIndex;
+  int _direction = 1;
+
+  @override
+  void didUpdateWidget(covariant DirectionalIndexedStack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.duration != oldWidget.duration) {
+      _controller.duration = widget.duration;
+    }
+    if (widget.index != oldWidget.index) {
+      _previousIndex = oldWidget.index;
+      _direction = widget.direction ?? (widget.index >= oldWidget.index ? 1 : -1);
+      final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+      if (disableAnim) {
+        _previousIndex = null;
+        _controller.value = 1.0;
+      } else {
+        _controller.forward(from: 0.0).whenComplete(() {
+          if (mounted) {
+            setState(() => _previousIndex = null);
+          }
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final inAnim = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
+    final outAnim = CurvedAnimation(
+      parent: ReverseAnimation(_controller),
+      curve: Curves.easeInCubic,
+    );
+
+    return ClipRect(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          for (var i = 0; i < widget.children.length; i++)
+            _buildChild(i, inAnim, outAnim),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChild(
+    int i,
+    Animation<double> inAnim,
+    Animation<double> outAnim,
+  ) {
+    final isCurrent = i == widget.index;
+    final isOutgoing = _previousIndex != null &&
+        i == _previousIndex &&
+        _controller.isAnimating;
+
+    if (!isCurrent && !isOutgoing) {
+      return Offstage(
+        offstage: true,
+        child: TickerMode(
+          enabled: false,
+          child: widget.children[i],
+        ),
+      );
+    }
+
+    if (isOutgoing) {
+      final slide = Tween<Offset>(
+        begin: Offset(-_direction * 0.04, 0),
+        end: Offset.zero,
+      ).animate(outAnim);
+      return IgnorePointer(
+        child: FadeTransition(
+          opacity: outAnim,
+          child: SlideTransition(
+            position: slide,
+            child: widget.children[i],
+          ),
+        ),
+      );
+    }
+
+    if (_previousIndex == null || !_controller.isAnimating) {
+      return widget.children[i];
+    }
+
+    final slide = Tween<Offset>(
+      begin: Offset(_direction * 0.06, 0),
+      end: Offset.zero,
+    ).animate(inAnim);
+    return FadeTransition(
+      opacity: inAnim,
+      child: SlideTransition(
+        position: slide,
+        child: widget.children[i],
+      ),
+    );
+  }
 }

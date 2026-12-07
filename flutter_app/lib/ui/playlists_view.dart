@@ -572,6 +572,7 @@ class _PlaylistsViewState extends State<PlaylistsView> {
                                   controller: ctrl,
                                   isActive: isActive,
                                   isSelected: isSelected,
+                                  showDivider: false,
                                   horizontalPadding: 14,
                                   numberColumnWidth: 34,
                                   leadingDragHandle:

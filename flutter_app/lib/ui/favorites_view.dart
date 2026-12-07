@@ -259,6 +259,7 @@ class _FavoritesViewState extends State<FavoritesView> {
                               controller: controller,
                               isActive: isActive,
                               isSelected: isSelected,
+                              showDivider: false,
                               onTap: () => _handleRowTap(index),
                               onPlay: playHere,
                               onOpenArtist: widget.onOpenArtist,

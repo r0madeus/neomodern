@@ -510,12 +510,13 @@ impl MpvEngine {
             i.set_property("input-default-bindings", "no")?;
             i.set_property("terminal", "no")?;
             i.set_property("ytdl", "no")?;
-            // Keep HTTP audio streams seekable and resilient: buffer forward
-            // and backward in RAM so seeking never drops or silences the stream,
-            // and auto-reconnect on transient network resets.
+            // Keep HTTP audio streams seekable and resilient without reserving
+            // 128 MiB per deck in committed RAM, and avoid spawning a full
+            // per-CPU FFmpeg decoder pool for audio-only playback.
             i.set_property("cache", "yes")?;
-            i.set_property("demuxer-max-bytes", "64MiB")?;
-            i.set_property("demuxer-max-back-bytes", "64MiB")?;
+            i.set_property("demuxer-max-bytes", "24MiB")?;
+            i.set_property("demuxer-max-back-bytes", "16MiB")?;
+            i.set_property("ad-lavc-threads", 2i64)?;
             i.set_property("force-seekable", "yes")?;
             i.set_property(
                 "stream-lavf-o",

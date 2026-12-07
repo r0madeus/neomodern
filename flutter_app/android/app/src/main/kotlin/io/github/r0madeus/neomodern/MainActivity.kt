@@ -372,8 +372,6 @@ class MainActivity : FlutterActivity() {
         private val APP_ICON_ALIASES = linkedMapOf(
             "default" to ".MainActivityDefault",
             "paper" to ".MainActivityPaper",
-            "sage" to ".MainActivitySage",
-            "terracotta" to ".MainActivityTerracotta",
             "mono" to ".MainActivityMono",
         )
     }

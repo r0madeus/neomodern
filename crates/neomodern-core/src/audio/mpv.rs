@@ -294,6 +294,24 @@ fn path_str(path: &Path) -> EngineResult<&str> {
 }
 
 #[cfg(target_os = "linux")]
+fn ensure_c_numeric_locale() {
+    // libmpv refuses to initialize when LC_NUMERIC != "C" (GTK sets LC_ALL
+    // from the user's locale on Linux desktops).
+    const LC_NUMERIC: std::ffi::c_int = 1;
+    unsafe extern "C" {
+        fn setlocale(
+            category: std::ffi::c_int,
+            locale: *const std::ffi::c_char,
+        ) -> *const std::ffi::c_char;
+    }
+    // SAFETY: "C\0" is a static NUL-terminated string and LC_NUMERIC is 1 on
+    // Linux (glibc and musl).
+    unsafe {
+        setlocale(LC_NUMERIC, c"C".as_ptr());
+    }
+}
+
+#[cfg(target_os = "linux")]
 fn system_ca_bundle() -> Option<&'static str> {
     const CANDIDATES: &[&str] = &[
         "/etc/ssl/certs/ca-certificates.crt",
@@ -490,6 +508,8 @@ impl MpvEngine {
     /// A configured mpv instance (both decks share identical playback setup so
     /// either can act as the primary queue deck after a crossfade swap).
     fn create(options: &MpvOptions) -> EngineResult<Mpv> {
+        #[cfg(target_os = "linux")]
+        ensure_c_numeric_locale();
         #[cfg(target_os = "windows")]
         let custom_ao = options.audio_output.is_some();
         Mpv::with_initializer(|i| {

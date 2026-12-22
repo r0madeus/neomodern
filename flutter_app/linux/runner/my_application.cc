@@ -1,5 +1,6 @@
 #include "my_application.h"
 
+#include <clocale>
 #include <cstring>
 #include <flutter_linux/flutter_linux.h>
 
@@ -31,6 +32,8 @@ static void restore_window(MyApplication* self) {
   if (self->window == nullptr) return;
   gtk_widget_show(GTK_WIDGET(self->window));
   gtk_window_present(self->window);
+  // Nudge GTK/Wayland to re-allocate the Flutter subsurface after hide/show.
+  gtk_widget_queue_resize(GTK_WIDGET(self->window));
   notify_window_visibility(self, TRUE);
 }
 
@@ -122,9 +125,19 @@ static gboolean on_window_delete_event(GtkWidget* widget, GdkEvent* event,
   MyApplication* self = MY_APPLICATION(user_data);
   if (self->close_to_tray && !self->force_quit) {
     ensure_tray_icon(self);
-    notify_window_visibility(self, FALSE);
-    gtk_widget_hide(widget);
-    return TRUE;
+    // GtkStatusIcon relies on the X11 XEmbed tray protocol and is invisible on
+    // Wayland / stock GNOME without an indicator host. Never hide the window
+    // into an unreachable background process unless the icon is actually
+    // embedded in a visible system tray.
+G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+    const gboolean tray_visible =
+        self->tray_icon != nullptr && gtk_status_icon_is_embedded(self->tray_icon);
+G_GNUC_END_IGNORE_DEPRECATIONS
+    if (tray_visible) {
+      notify_window_visibility(self, FALSE);
+      gtk_widget_hide(widget);
+      return TRUE;
+    }
   }
   return FALSE;
 }
@@ -189,9 +202,14 @@ static void my_application_activate(GApplication* application) {
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   self->window = window;
   gtk_window_set_default_size(window, 1280, 720);
-  gtk_window_set_title(window, "Neomodern");
+  gtk_window_set_title(window, "NeoModern");
+  gtk_window_set_icon_name(window, "neomodern");
   g_signal_connect(window, "delete-event", G_CALLBACK(on_window_delete_event),
                    self);
+
+  // GTK sets LC_ALL from the user's locale during init, which breaks libmpv
+  // ("Non-C locale detected"). Keep LC_NUMERIC pinned to "C".
+  std::setlocale(LC_NUMERIC, "C");
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
@@ -199,14 +217,15 @@ static void my_application_activate(GApplication* application) {
 
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;
-  // Match K30 Editorial Catalog dark canvas so startup never flashes pure black.
-  gdk_rgba_parse(&background_color, "#101012");
+  // Match Monochrome + REC dark canvas so startup never flashes pure black.
+  gdk_rgba_parse(&background_color, "#09090B");
   fl_view_set_background_color(view, &background_color);
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
 
-  // Show the window when Flutter renders.
-  // Requires the view to be realized so we can start rendering.
+  // Show the toplevel window before Flutter attaches its Wayland subsurface so
+  // scale factor and surface mapping stay valid on GNOME/Wayland compositors.
+  gtk_widget_show(GTK_WIDGET(window));
   g_signal_connect_swapped(view, "first-frame", G_CALLBACK(first_frame_cb),
                            self);
   gtk_widget_realize(GTK_WIDGET(view));
@@ -251,6 +270,10 @@ static gboolean my_application_local_command_line(GApplication* application,
 // Implements GApplication::startup.
 static void my_application_startup(GApplication* application) {
   G_APPLICATION_CLASS(my_application_parent_class)->startup(application);
+
+  // Restore C numeric locale after GTK's setlocale(LC_ALL, "") so libmpv can
+  // initialize on non-C Linux desktops (en_US.UTF-8, tr_TR.UTF-8, etc.).
+  std::setlocale(LC_NUMERIC, "C");
 
   GtkSettings* settings = gtk_settings_get_default();
   if (settings != nullptr) {

@@ -63,9 +63,13 @@ class UpdateInstaller {
         downloadedPath: downloadedPath,
         targetAppImagePath: appImage,
       );
+      // Delay relaunch slightly so this GApplication single-instance exits
+      // cleanly before the updated AppImage registers on D-Bus.
       await Process.start(
-        appImage,
-        const <String>[],
+        '/bin/sh',
+        <String>['-c', 'sleep 1; exec "\$1"', '_', appImage],
+        environment: _cleanLinuxEnvironment(),
+        includeParentEnvironment: false,
         mode: ProcessStartMode.detached,
       );
       _scheduleExit();
@@ -88,7 +92,12 @@ class UpdateInstaller {
     final staged = File(stagedPath);
     try {
       await src.copy(stagedPath);
-      final chmod = await Process.run('chmod', <String>['+x', stagedPath]);
+      final chmod = await Process.run(
+        'chmod',
+        <String>['+x', stagedPath],
+        environment: Platform.isLinux ? _cleanLinuxEnvironment() : null,
+        includeParentEnvironment: !Platform.isLinux,
+      );
       if (chmod.exitCode != 0) {
         throw ProcessException(
           'chmod',
@@ -126,6 +135,8 @@ class UpdateInstaller {
         await Process.start(
           'xdg-open',
           <String>[url],
+          environment: _cleanLinuxEnvironment(),
+          includeParentEnvironment: false,
           mode: ProcessStartMode.detached,
         );
         return true;
@@ -142,6 +153,20 @@ class UpdateInstaller {
       return false;
     }
     return false;
+  }
+
+  /// Returns a Linux process environment stripped of AppImage-injected
+  /// `LD_LIBRARY_PATH` so host tools (`xdg-open`, browsers, `chmod`) do not
+  /// load mismatched libraries from the mounted AppImage.
+  static Map<String, String> _cleanLinuxEnvironment() {
+    final env = Map<String, String>.from(Platform.environment);
+    final origLd = env['APPIMAGE_ORIG_LD_LIBRARY_PATH'];
+    if (origLd != null && origLd.isNotEmpty) {
+      env['LD_LIBRARY_PATH'] = origLd;
+    } else {
+      env.remove('LD_LIBRARY_PATH');
+    }
+    return env;
   }
 
   static void _scheduleExit() {

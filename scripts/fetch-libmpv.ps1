@@ -48,9 +48,9 @@ $ProgressPreference = 'SilentlyContinue'
 # Pinned libmpv builds, one entry per architecture (bump with -Latest).
 $Pins = @{
     'x86_64' = @{
-        Tag    = '2026-11-18-f92afa75cd'
-        Asset  = 'mpv-dev-lgpl-x86_64-20261118-git-f92afa75cd.7z'
-        Sha256 = 'b1378ebcc4b52325723343fc0c1330e56bd388166667f340f1ef249a3ded9773'
+        Tag    = '2026-12-21-af4a2cd749'
+        Asset  = 'mpv-dev-lgpl-x86_64-20261221-git-af4a2cd749.7z'
+        Sha256 = '32f644986efc0fe61088b572259d8897933c437a3825d08a1530687bd497e58a'
     }
 }
 

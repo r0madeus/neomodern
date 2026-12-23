@@ -1,6 +1,7 @@
 #include "my_application.h"
 
 #include <clocale>
+#include <cstdlib>
 #include <cstring>
 #include <flutter_linux/flutter_linux.h>
 
@@ -214,6 +215,14 @@ static void my_application_activate(GApplication* application) {
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
+  // Flutter 3.50's Linux Impeller (OpenGLESSDF) backend renders a solid black
+  // surface on Wayland/Mesa in release builds (FLUTTER_ENGINE_SWITCHES is
+  // ignored in AOT release mode). Use the official FlDartProject API to default
+  // to Skia OpenGL unless the caller opts in via NEOMODERN_ENABLE_IMPELLER=1.
+  const char* enable_impeller = std::getenv("NEOMODERN_ENABLE_IMPELLER");
+  const gboolean use_impeller =
+      enable_impeller != nullptr && std::strcmp(enable_impeller, "1") == 0;
+  fl_dart_project_set_enable_impeller(project, use_impeller);
 
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;

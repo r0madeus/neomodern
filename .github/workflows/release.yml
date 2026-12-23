@@ -199,8 +199,9 @@ jobs:
   linux:
     name: Linux Release (x64 AppImage)
     needs: prepare
-    # Build on Ubuntu 22.04 so glibc requirements stay compatible across 22.04, 24.04, and 26.04.
-    runs-on: ubuntu-22.04
+    # Build on Ubuntu 24.04 so libmpv2 (libmpv.so.2, client API >= 2.2) matches
+    # the libmpv2 = 7.0.1 crate (Ubuntu 22.04 only ships libmpv.so.1 / API 1.109).
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -227,6 +228,9 @@ jobs:
       - name: Install Flutter dependencies
         working-directory: flutter_app
         run: flutter pub get
+
+      - name: Verify libmpv compatibility on build runner
+        run: cargo test -p neomodern-core --test mpv_engine
 
       - name: Build Linux release
         working-directory: flutter_app
@@ -328,22 +332,24 @@ jobs:
             fi
           done
 
-          # libmpv links against libjack.so.0, which linuxdeploy skips via the AppImage excludelist.
-          # Newer desktop distros (e.g. Ubuntu 26) don't install JACK by default, so bundle it explicitly.
-          libjack_src="$(ldconfig -p | awk '/libjack\.so\.0[[:space:]]/{print $NF; exit}')"
-          if [ -z "$libjack_src" ]; then
-            libjack_src="$(find /usr/lib /lib -maxdepth 3 -name 'libjack.so.0*' 2>/dev/null | head -n1 || true)"
+          # libmpv may link against libjack.so.0, which linuxdeploy skips via the AppImage excludelist.
+          # Newer desktop distros don't install JACK by default, so bundle it whenever needed.
+          if LD_LIBRARY_PATH="$appdir/usr/lib" ldd "$appdir/usr/bin/neomodern" | grep -q 'libjack\.so\.0'; then
+            libjack_src="$(ldconfig -p | awk '/libjack\.so\.0[[:space:]]/{print $NF; exit}')"
+            if [ -z "$libjack_src" ]; then
+              libjack_src="$(find /usr/lib /lib -maxdepth 3 -name 'libjack.so.0*' 2>/dev/null | head -n1 || true)"
+            fi
+            libjack_real=""
+            if [ -n "$libjack_src" ]; then
+              libjack_real="$(readlink -f "$libjack_src" || true)"
+            fi
+            if [ -z "$libjack_real" ] || [ ! -f "$libjack_real" ]; then
+              echo "::error::Could not locate libjack.so.0 on build runner"
+              exit 1
+            fi
+            cp -L "$libjack_real" "$appdir/usr/lib/libjack.so.0"
+            patchelf --set-rpath '$ORIGIN' "$appdir/usr/lib/libjack.so.0"
           fi
-          libjack_real=""
-          if [ -n "$libjack_src" ]; then
-            libjack_real="$(readlink -f "$libjack_src" || true)"
-          fi
-          if [ -z "$libjack_real" ] || [ ! -f "$libjack_real" ]; then
-            echo "::error::Could not locate libjack.so.0 on build runner"
-            exit 1
-          fi
-          cp -L "$libjack_real" "$appdir/usr/lib/libjack.so.0"
-          patchelf --set-rpath '$ORIGIN' "$appdir/usr/lib/libjack.so.0"
           patchelf --set-rpath '$ORIGIN/../lib:$ORIGIN/lib' "$appdir/usr/bin/neomodern"
 
           # Use a wrapper AppRun that preserves original LD_LIBRARY_PATH for child
@@ -406,7 +412,7 @@ jobs:
               squashfs-root/usr/bin/neomodern \
               squashfs-root/usr/bin/data/icudtl.dat \
               squashfs-root/usr/bin/lib/libapp.so \
-              squashfs-root/usr/lib/libjack.so.0 \
+              squashfs-root/usr/lib/libmpv.so.2 \
               squashfs-root/usr/lib/libneomodern_bridge.so \
               squashfs-root/usr/lib/libflutter_linux_gtk.so; do
               if [ ! -e "$required" ]; then
@@ -415,11 +421,18 @@ jobs:
               fi
             done
 
-            mpv_libs=(squashfs-root/usr/lib/libmpv.so*)
-            if [ "${#mpv_libs[@]}" -eq 0 ]; then
-              echo "::error::libmpv.so* was not bundled into squashfs-root/usr/lib/"
-              exit 1
-            fi
+            # Verify bundled libmpv client API is >= 2.2 (131074) as required by libmpv2 7.0.1.
+            LD_LIBRARY_PATH="$PWD/squashfs-root/usr/lib" python3 - <<'PY'
+          import ctypes, sys
+          lib = ctypes.CDLL("./squashfs-root/usr/lib/libmpv.so.2")
+          lib.mpv_client_api_version.restype = ctypes.c_ulong
+          ver = lib.mpv_client_api_version()
+          major, minor = ver >> 16, ver & 0xFFFF
+          print(f"Bundled libmpv client API version: {major}.{minor} ({ver})")
+          if ver < ((2 << 16) | 2):
+              print(f"::error::Bundled libmpv API {major}.{minor} ({ver}) < 2.2 (131074)", file=sys.stderr)
+              sys.exit(1)
+          PY
 
             ldd_out="$(env -u LD_LIBRARY_PATH ldd squashfs-root/usr/bin/neomodern)"
             echo "$ldd_out"
@@ -428,17 +441,19 @@ jobs:
               exit 1
             fi
 
-            expected_jack="$(readlink -f squashfs-root/usr/lib/libjack.so.0)"
-            jack_resolved="$(echo "$ldd_out" | awk '/libjack\.so\.0[[:space:]]*=>/{print $3; exit}')"
-            if [ -z "$jack_resolved" ] || [ "$(readlink -f "$jack_resolved" || true)" != "$expected_jack" ]; then
-              echo "::error::neomodern did not resolve libjack.so.0 from bundled usr/lib (got: ${jack_resolved:-<empty>})"
-              exit 1
+            if echo "$ldd_out" | grep -q 'libjack\.so\.0'; then
+              expected_jack="$(readlink -f squashfs-root/usr/lib/libjack.so.0)"
+              jack_resolved="$(echo "$ldd_out" | awk '/libjack\.so\.0[[:space:]]*=>/{print $3; exit}')"
+              if [ -z "$jack_resolved" ] || [ "$(readlink -f "$jack_resolved" || true)" != "$expected_jack" ]; then
+                echo "::error::neomodern did not resolve libjack.so.0 from bundled usr/lib (got: ${jack_resolved:-<empty>})"
+                exit 1
+              fi
             fi
 
             expected_lib_dir="$(readlink -f squashfs-root/usr/lib)"
-            mpv_resolved="$(echo "$ldd_out" | awk '/libmpv\.so\.[0-9]+[[:space:]]*=>/{print $3; exit}')"
+            mpv_resolved="$(echo "$ldd_out" | awk '/libmpv\.so\.2[[:space:]]*=>/{print $3; exit}')"
             if [ -z "$mpv_resolved" ]; then
-              echo "::error::neomodern did not link or resolve libmpv (got empty path)"
+              echo "::error::neomodern did not link or resolve libmpv.so.2 (got empty path)"
               exit 1
             fi
             mpv_resolved_dir="$(dirname "$(readlink -f "$mpv_resolved" || true)")"

@@ -144,23 +144,6 @@ class _PlayerBarState extends State<PlayerBar> {
                                               borderRadius: AppTheme.radiusXs,
                                               iconSize: 22,
                                             ),
-                                            if (ctrl.isPlaying)
-                                              Positioned(
-                                                top: 3,
-                                                right: 3,
-                                                child: Container(
-                                                  width: 7,
-                                                  height: 7,
-                                                  decoration: BoxDecoration(
-                                                    color: AppTheme.signalRec,
-                                                    shape: BoxShape.circle,
-                                                    border: Border.all(
-                                                      color: AppTheme.zinc950,
-                                                      width: 1,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
                                             AnimatedOpacity(
                                               opacity:
                                                   _coverHovered ? 1.0 : 0.0,

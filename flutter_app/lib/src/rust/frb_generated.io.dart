@@ -274,6 +274,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiSyncedLine> dco_decode_list_ui_synced_line(dynamic raw);
 
   @protected
+  List<UiTagReviewItem> dco_decode_list_ui_tag_review_item(dynamic raw);
+
+  @protected
   List<UiTopAlbumStat> dco_decode_list_ui_top_album_stat(dynamic raw);
 
   @protected
@@ -491,6 +494,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiMetadataApplyResult dco_decode_ui_metadata_apply_result(dynamic raw);
 
   @protected
+  UiMetadataEnrichStatus dco_decode_ui_metadata_enrich_status(dynamic raw);
+
+  @protected
   UiMetadataFieldDiff dco_decode_ui_metadata_field_diff(dynamic raw);
 
   @protected
@@ -636,6 +642,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiSyncedLine dco_decode_ui_synced_line(dynamic raw);
+
+  @protected
+  UiTagReviewItem dco_decode_ui_tag_review_item(dynamic raw);
 
   @protected
   UiTopAlbumStat dco_decode_ui_top_album_stat(dynamic raw);
@@ -1025,6 +1034,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<UiTagReviewItem> sse_decode_list_ui_tag_review_item(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<UiTopAlbumStat> sse_decode_list_ui_top_album_stat(
     SseDeserializer deserializer,
   );
@@ -1294,6 +1308,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  UiMetadataEnrichStatus sse_decode_ui_metadata_enrich_status(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UiMetadataFieldDiff sse_decode_ui_metadata_field_diff(
     SseDeserializer deserializer,
   );
@@ -1477,6 +1496,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiSyncedLine sse_decode_ui_synced_line(SseDeserializer deserializer);
+
+  @protected
+  UiTagReviewItem sse_decode_ui_tag_review_item(SseDeserializer deserializer);
 
   @protected
   UiTopAlbumStat sse_decode_ui_top_album_stat(SseDeserializer deserializer);
@@ -1962,6 +1984,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_ui_tag_review_item(
+    List<UiTagReviewItem> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_ui_top_album_stat(
     List<UiTopAlbumStat> self,
     SseSerializer serializer,
@@ -2301,6 +2329,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_ui_metadata_enrich_status(
+    UiMetadataEnrichStatus self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ui_metadata_field_diff(
     UiMetadataFieldDiff self,
     SseSerializer serializer,
@@ -2545,6 +2579,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ui_synced_line(UiSyncedLine self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_tag_review_item(
+    UiTagReviewItem self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_ui_top_album_stat(

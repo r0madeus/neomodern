@@ -1564,8 +1564,12 @@ fn backups_are_rate_limited_and_rotated() {
     std::fs::write(dir.join("notes.txt"), "keep me").unwrap();
     let hour = 3_600_000;
     let t0 = 1_794_746_096_000;
+    assert!(is_due(&dir, t0).unwrap());
+    assert!(is_due(&tmp.path().join("missing-dir"), t0).unwrap());
     let first = backup_if_due(&conn, &dir, t0).unwrap().unwrap();
     assert!(first.ends_with("library-20261115T123456Z.sqlite3"));
+    assert!(!is_due(&dir, t0 + 5 * 3_600_000).unwrap());
+    assert!(is_due(&dir, t0 + 6 * 3_600_000).unwrap());
     // The copy is a valid database with the same schema.
     let copy = Connection::open(&first).unwrap();
     let v: i64 = copy

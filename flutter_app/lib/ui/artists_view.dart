@@ -24,6 +24,7 @@ class ArtistsView extends StatefulWidget {
     this.externalSelectionNonce = 0,
     required this.onOpenAlbum,
     required this.onOpenArtist,
+    this.onDetailChanged,
   });
 
   final PlayerController controller;
@@ -31,6 +32,10 @@ class ArtistsView extends StatefulWidget {
   final int externalSelectionNonce;
   final ValueChanged<PlatformInt64> onOpenAlbum;
   final ValueChanged<String> onOpenArtist;
+
+  /// Tells the shell when an artist detail page is shown so the library
+  /// sub-tab bar can hide while a detail page is open.
+  final ValueChanged<bool>? onDetailChanged;
 
   @override
   State<ArtistsView> createState() => _ArtistsViewState();
@@ -55,7 +60,9 @@ class _ArtistsViewState extends State<ArtistsView> {
     super.didUpdateWidget(oldWidget);
     if (widget.externalArtistName == null &&
         oldWidget.externalArtistName != null) {
+      final wasOpen = _selectedArtist != null;
       setState(() => _selectedArtist = null);
+      if (wasOpen) widget.onDetailChanged?.call(false);
     } else if (widget.externalArtistName != null &&
         (widget.externalArtistName != oldWidget.externalArtistName ||
             widget.externalSelectionNonce != oldWidget.externalSelectionNonce)) {
@@ -79,6 +86,7 @@ class _ArtistsViewState extends State<ArtistsView> {
 
   Future<void> _openArtist(String name) async {
     setState(() => _loadingDetail = true);
+    widget.onDetailChanged?.call(true);
     try {
       final detail = await widget.controller.fetchArtistDetail(name);
       if (mounted) {
@@ -90,6 +98,7 @@ class _ArtistsViewState extends State<ArtistsView> {
     } catch (_) {
       if (mounted) {
         setState(() => _loadingDetail = false);
+        widget.onDetailChanged?.call(false);
       }
     }
   }
@@ -103,7 +112,10 @@ class _ArtistsViewState extends State<ArtistsView> {
       return _ArtistDetailView(
         detail: _selectedArtist!,
         controller: widget.controller,
-        onBack: () => setState(() => _selectedArtist = null),
+        onBack: () {
+          setState(() => _selectedArtist = null);
+          widget.onDetailChanged?.call(false);
+        },
         onDetailUpdated: (updated) => setState(() => _selectedArtist = updated),
         onOpenAlbum: widget.onOpenAlbum,
         onOpenArtist: widget.onOpenArtist,

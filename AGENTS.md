@@ -41,6 +41,25 @@ PC ↔ phone sync and remote control (K21, `docs/SYNC.md`) live in
 (the guard test in `net.rs` counts them). Sync never changes tracks, files
 or tags, and every change to its merge rules needs the convergence tests.
 
+## Security rules
+
+- Treat external input as untrusted: network responses, archives and playlist
+  files, CLI provider output, downloaded metadata. Validate URL schemes
+  (`http`/`https` only; never `file://`, `javascript:` or embedded
+  credentials), bound sizes and entry counts, and never write archive paths
+  directly to disk. Every new network call, file parser or external-tool
+  integration needs a short threat check and 1–2 boundary tests.
+- Never build a shell command string: use `Command::new` with an argument
+  array (no `sh -c`, `cmd /C` or `.raw_arg`). The guard tests in `net.rs`
+  enumerate every HTTP client, socket and `Command::new` site; update them
+  when adding one.
+- Updates are signed. The updater only trusts `SHA256SUMS.txt` after its
+  Minisign signature verifies against `UPDATE_PUBLIC_KEY`; never add an
+  unsigned fallback (`docs/UPDATE-SIGNING.md`).
+- Run `cargo deny check` (config in `deny.toml`) when touching dependencies;
+  add an advisory ignore only with a written reason. CI also runs gitleaks
+  and a scheduled libmpv pin check in `.github/workflows/security.yml`.
+
 ## Conventions
 
 - Code, comments, identifiers, logs, commits and PRs are in English.
@@ -54,6 +73,7 @@ or tags, and every change to its merge rules needs the convergence tests.
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+cargo deny check
 cd flutter_app && flutter pub get && flutter analyze && flutter test
 ```
 

@@ -156,6 +156,7 @@ fn sanitizes_paths_and_formats_album_and_single_destinations() {
         source_url: None,
         cover: None,
         cover_url: None,
+        genre: None,
     };
     let (dirs, stem) = target_track_stem(&album_track);
     assert_eq!(dirs, ["Album_Artist", "Record_Name (2021)"]);
@@ -189,6 +190,7 @@ fn yt_search_query_prefers_source_url_else_artist_title() {
         source_url: Some("https://www.youtube.com/watch?v=xyz".into()),
         cover: None,
         cover_url: None,
+        genre: None,
     };
     assert_eq!(
         yt_search_query(&track),
@@ -228,6 +230,7 @@ fn writes_tags_and_cover_to_downloaded_audio_file() {
         source_url: None,
         cover: None,
         cover_url: None,
+        genre: Some("  rock  ".into()),
     };
     write_downloaded_tags(&wav, &track, Some(&png)).unwrap();
 
@@ -240,8 +243,38 @@ fn writes_tags_and_cover_to_downloaded_audio_file() {
     assert_eq!(tag.track(), Some(4));
     assert_eq!(tag.disk(), Some(1));
     assert_eq!(tag.date().map(|d| d.year), Some(2024));
+    assert_eq!(tag.genre().as_deref(), Some("Rock"));
     assert_eq!(tag.pictures().len(), 1);
     assert_eq!(tag.pictures()[0].pic_type(), PictureType::CoverFront);
+}
+
+#[test]
+fn audio_download_args_remux_without_reencoding() {
+    // ffmpeg available: prefer the Opus stream and remux it to .opus.
+    let opus = audio_download_args(true, false);
+    assert!(
+        opus.contains(&"bestaudio[acodec=opus]/bestaudio"),
+        "{opus:?}"
+    );
+    assert!(opus.contains(&"--audio-format") && opus.contains(&"opus"));
+    assert!(opus.contains(&"--audio-quality") && opus.contains(&"0"));
+    assert!(!opus.contains(&"m4a"));
+
+    // No ffmpeg: fetch an m4a stream directly (no AAC re-encode).
+    let no_ffmpeg = audio_download_args(false, false);
+    assert_eq!(no_ffmpeg, vec!["-f", "bestaudio[ext=m4a]/bestaudio"]);
+
+    // Explicit m4a preference: direct m4a stream, remuxed when ffmpeg exists.
+    let m4a = audio_download_args(true, true);
+    assert!(m4a.contains(&"bestaudio[ext=m4a]/bestaudio"));
+    assert!(m4a.contains(&"--audio-format") && m4a.contains(&"m4a"));
+    assert_eq!(
+        audio_download_args(false, true),
+        vec!["-f", "bestaudio[ext=m4a]/bestaudio"]
+    );
+    // Never the old lossy Opus -> AAC default.
+    assert!(!m4a.contains(&"bestaudio/best"));
+    assert!(!opus.contains(&"bestaudio/best"));
 }
 
 #[test]
@@ -358,6 +391,7 @@ mod ytdlp_process {
             source_url: None,
             cover: None,
             cover_url: None,
+            genre: None,
         };
         let path =
             download_one_track(&track, tmp.path(), &bin, true, None, None, &|| false).unwrap();
@@ -379,6 +413,7 @@ fn album_track(title: &str, artist: &str, seconds: f64) -> OnlineTrack {
         source_url: None,
         cover: None,
         cover_url: None,
+        genre: None,
     }
 }
 
@@ -724,6 +759,7 @@ fn rank_and_clean_online_tracks_boosts_official_and_demotes_noise() {
         source_url: None,
         cover: None,
         cover_url: None,
+        genre: None,
     };
 
     let raw = vec![
@@ -1240,4 +1276,61 @@ fn extracts_and_parses_youtube_innertube_playlist() {
     assert_eq!(detail.tracks[0].title, "Kış Güneşi");
     assert_eq!(detail.tracks[0].artist, "Tarkan");
     assert_eq!(detail.tracks[0].duration_seconds, Some(255.0));
+}
+
+#[test]
+fn album_folder_segments_match_the_download_layout() {
+    assert_eq!(
+        album_folder_segments("Pink Floyd", "", "The Wall", Some(1979)),
+        ["Pink Floyd", "The Wall (1979)"]
+    );
+    assert_eq!(
+        album_folder_segments("Daft Punk", "", "Discovery", None),
+        ["Daft Punk", "Discovery"]
+    );
+    // Album artist wins over track artist when present.
+    assert_eq!(
+        album_folder_segments("Sanatçı", "Albüm Sanatçısı", "Albüm", Some(2020)),
+        ["Albüm Sanatçısı", "Albüm (2020)"]
+    );
+    // No album: just the artist folder (Singles when the artist is empty).
+    assert_eq!(album_folder_segments("Solo", "", "", None), ["Solo"]);
+    assert_eq!(album_folder_segments("", "", "", None), ["Singles"]);
+    assert_eq!(
+        album_folder_segments("", "", "Albüm", None),
+        ["Unknown", "Albüm"]
+    );
+    // Unsafe characters are replaced by the shared segment sanitizer.
+    assert_eq!(
+        album_folder_segments("AC/DC", "", "Back: In Black", Some(1980)),
+        ["AC_DC", "Back_ In Black (1980)"]
+    );
+}
+
+#[test]
+fn prune_cache_dir_drops_old_and_oversized_files() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let old = dir.join("old.jpg");
+    let fresh = dir.join("fresh.jpg");
+    std::fs::write(&old, vec![1u8; 100]).unwrap();
+    std::fs::write(&fresh, vec![2u8; 1000]).unwrap();
+    let f = std::fs::File::options().write(true).open(&old).unwrap();
+    f.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(100 * 24 * 3600))
+        .unwrap();
+    drop(f);
+    // The old file goes by age, the fresh one by the byte cap.
+    assert_eq!(
+        prune_cache_dir(dir, 500, std::time::Duration::from_secs(90 * 24 * 3600)),
+        2
+    );
+    assert!(!old.exists() && !fresh.exists());
+    // Within both limits nothing is removed.
+    let ok = dir.join("ok.jpg");
+    std::fs::write(&ok, vec![3u8; 50]).unwrap();
+    assert_eq!(
+        prune_cache_dir(dir, 500, std::time::Duration::from_secs(90 * 24 * 3600)),
+        0
+    );
+    assert!(ok.exists());
 }

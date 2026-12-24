@@ -123,6 +123,9 @@ pub struct OnlineTrack {
     pub track_no: Option<u32>,
     pub disc_no: Option<u32>,
     pub year: Option<i32>,
+    /// Normalised genre when the source provides one (catalog lookups).
+    #[serde(default)]
+    pub genre: Option<String>,
     pub duration_seconds: Option<f64>,
     pub source_url: Option<String>,
     /// Local cached cover file inside `covers/online`, if downloaded.
@@ -259,6 +262,62 @@ pub struct OnlineService {
     tools: Option<tools::ToolsDir>,
 }
 
+/// Online cover cache cap: the directory is trimmed to this size on startup
+/// and entries older than [`COVER_CACHE_MAX_AGE`] are dropped.
+pub const COVER_CACHE_MAX_BYTES: u64 = 100 * 1024 * 1024;
+/// Age after which an online cover is removed from the cache.
+pub const COVER_CACHE_MAX_AGE: std::time::Duration =
+    std::time::Duration::from_secs(90 * 24 * 60 * 60);
+
+/// Drops files older than `max_age` from `dir` and then the oldest files
+/// until the directory fits `max_bytes`. Returns how many files were removed.
+pub fn prune_cache_dir(dir: &Path, max_bytes: u64, max_age: std::time::Duration) -> usize {
+    let now = std::time::SystemTime::now();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut files: Vec<(std::time::SystemTime, u64, PathBuf)> = Vec::new();
+    let mut total = 0u64;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        if !meta.is_file() {
+            continue;
+        }
+        let modified = meta.modified().unwrap_or(std::time::UNIX_EPOCH);
+        let size = meta.len();
+        total = total.saturating_add(size);
+        files.push((modified, size, path));
+    }
+    files.sort_by_key(|(modified, _, _)| *modified);
+    let mut removed = 0usize;
+    let mut keep = Vec::new();
+    for (modified, size, path) in files {
+        if now.duration_since(modified).unwrap_or_default() > max_age {
+            if std::fs::remove_file(&path).is_ok() {
+                removed += 1;
+                total = total.saturating_sub(size);
+            }
+        } else {
+            keep.push((modified, size, path));
+        }
+    }
+    if total > max_bytes {
+        for (_, size, path) in keep {
+            if total <= max_bytes {
+                break;
+            }
+            if std::fs::remove_file(&path).is_ok() {
+                removed += 1;
+                total = total.saturating_sub(size);
+            }
+        }
+    }
+    removed
+}
+
 /// Returns `true` when `path` points to an existing file named `yt-dlp` or `yt-dlp.exe`.
 pub fn is_valid_ytdlp_binary_path(path: &Path) -> bool {
     path.is_file()
@@ -277,6 +336,12 @@ impl OnlineService {
         on_jobs: JobsObserver,
         net: Arc<NetPolicy>,
     ) -> Self {
+        // Keep the re-downloadable online cover cache bounded (images in
+        // `artist_images_dir` are user data and untouched).
+        let pruned = prune_cache_dir(&covers_dir, COVER_CACHE_MAX_BYTES, COVER_CACHE_MAX_AGE);
+        if pruned > 0 {
+            log::info!("pruned {pruned} old online cover cache files");
+        }
         let (worker_tx, worker_rx) = mpsc::channel::<DownloadWork>();
         let jobs = Arc::new(Mutex::new(Vec::new()));
         let cancelled = Arc::new(Mutex::new(HashSet::new()));
@@ -2121,11 +2186,7 @@ fn download_one_track(
     if let Some(location) = ffmpeg_location {
         args.extend(["--ffmpeg-location", location]);
     }
-    if ffmpeg_available {
-        args.extend(["-x", "--audio-format", "m4a", "-f", "bestaudio/best"]);
-    } else {
-        args.extend(["-f", "bestaudio[ext=m4a]/bestaudio"]);
-    }
+    args.extend(audio_download_args(ffmpeg_available, false));
     args.extend(["-o", &out_tpl_str, "--", &query]);
 
     let lines = run_ytdlp_lines(ytdlp_bin, &args, YTDLP_DOWNLOAD_TIMEOUT, cancelled)?;
@@ -2151,6 +2212,43 @@ fn download_one_track(
         log::warn!("failed to write tags on {}: {e}", path.display());
     }
     Ok(path)
+}
+
+/// yt-dlp arguments for lossless audio extraction.
+///
+/// With ffmpeg available the Opus stream is preferred and remuxed to
+/// `.opus` (`--audio-format opus` with an Opus source is a stream copy, not
+/// a re-encode). Without ffmpeg an m4a stream is fetched directly. The
+/// `prefer_m4a` variant keeps a direct m4a stream and only remuxes it, so
+/// neither mode asks yt-dlp to transcode Opus to AAC.
+pub fn audio_download_args(ffmpeg_available: bool, prefer_m4a: bool) -> Vec<&'static str> {
+    if prefer_m4a {
+        if ffmpeg_available {
+            vec![
+                "-f",
+                "bestaudio[ext=m4a]/bestaudio",
+                "-x",
+                "--audio-format",
+                "m4a",
+                "--audio-quality",
+                "0",
+            ]
+        } else {
+            vec!["-f", "bestaudio[ext=m4a]/bestaudio"]
+        }
+    } else if ffmpeg_available {
+        vec![
+            "-f",
+            "bestaudio[acodec=opus]/bestaudio",
+            "-x",
+            "--audio-format",
+            "opus",
+            "--audio-quality",
+            "0",
+        ]
+    } else {
+        vec!["-f", "bestaudio[ext=m4a]/bestaudio"]
+    }
 }
 
 #[cfg(not(target_os = "android"))]
@@ -2912,6 +3010,7 @@ pub(crate) fn parse_deezer_album_detail(
             source_url: None,
             cover: album.cover.clone(),
             cover_url: album.cover_url.clone(),
+            genre: None,
         });
     }
     tracks.sort_by_key(|t| (t.disc_no.unwrap_or(1), t.track_no.unwrap_or(u32::MAX)));
@@ -2985,6 +3084,7 @@ pub(crate) fn parse_deezer_playlist_detail(
             source_url: None,
             cover: None,
             cover_url: track_cover_url,
+            genre: None,
         });
     }
     if album.track_count == 0 {
@@ -3226,6 +3326,7 @@ pub(crate) fn parse_spotify_embed_playlist(
                 source_url: None,
                 cover: None,
                 cover_url: cover_url.clone(),
+                genre: None,
             });
         }
     }
@@ -3370,6 +3471,7 @@ fn collect_innertube_playlist_videos(
                         source_url: Some(format!("https://www.youtube.com/watch?v={vid}")),
                         cover: None,
                         cover_url,
+                        genre: None,
                     });
                 }
             }
@@ -3931,35 +4033,51 @@ pub fn safe_segment(raw: &str) -> String {
         .to_owned()
 }
 
-pub fn target_track_stem(track: &OnlineTrack) -> (Vec<String>, String) {
-    let title = safe_segment(&track.title);
-    if track.album.trim().is_empty() {
-        let artist = if track.artist.trim().is_empty() {
+/// Destination folders below a library folder for these tags: `[Artist,
+/// "Album (Year)"]`, or `[Artist]` when the album is empty. Shared by the
+/// downloader and post-download organisation so both use one layout.
+pub fn album_folder_segments(
+    artist: &str,
+    album_artist: &str,
+    album: &str,
+    year: Option<i32>,
+) -> Vec<String> {
+    if album.trim().is_empty() {
+        let artist = if artist.trim().is_empty() {
             "Singles".into()
         } else {
-            safe_segment(&track.artist)
+            safe_segment(artist)
         };
-        return (vec![artist], title);
+        return vec![artist];
     }
 
-    let artist = if !track.album_artist.trim().is_empty() {
-        safe_segment(&track.album_artist)
-    } else if !track.artist.trim().is_empty() {
-        safe_segment(&track.artist)
+    let artist = if !album_artist.trim().is_empty() {
+        safe_segment(album_artist)
+    } else if !artist.trim().is_empty() {
+        safe_segment(artist)
     } else {
         "Unknown".into()
     };
-    let album_name = safe_segment(&track.album);
-    let album_dir = match track.year {
+    let album_name = safe_segment(album);
+    let album_dir = match year {
         Some(y) if (1..=9999).contains(&y) => format!("{album_name} ({y})"),
         _ => album_name,
     };
+    vec![artist, album_dir]
+}
+
+pub fn target_track_stem(track: &OnlineTrack) -> (Vec<String>, String) {
+    let title = safe_segment(&track.title);
+    let dirs = album_folder_segments(&track.artist, &track.album_artist, &track.album, track.year);
+    if track.album.trim().is_empty() {
+        return (dirs, title);
+    }
     let stem = match (track.disc_no, track.track_no) {
         (Some(d), Some(n)) if d > 1 => format!("{d}-{n:02} - {title}"),
         (_, Some(n)) => format!("{n:02} - {title}"),
         _ => title,
     };
-    (vec![artist, album_dir], stem)
+    (dirs, stem)
 }
 
 pub use crate::library::tags::clean_online_title;
@@ -4021,6 +4139,13 @@ pub fn write_downloaded_tags(
             year: y,
             ..Timestamp::default()
         });
+    }
+    if let Some(genre) = track
+        .genre
+        .as_deref()
+        .and_then(crate::metadata::catalog::normalize_genre)
+    {
+        tag.set_genre(genre);
     }
     if let Some(bytes) = cover_bytes
         && let Some((mime, data)) = prepare_picture_bytes(bytes)
@@ -4186,6 +4311,7 @@ pub fn parse_itunes_album_detail(
             source_url: None,
             cover: album.cover.clone(),
             cover_url: album.cover_url.clone(),
+            genre: None,
         });
     }
     tracks.sort_by_key(|t| (t.disc_no.unwrap_or(1), t.track_no.unwrap_or(u32::MAX)));
@@ -4320,6 +4446,7 @@ pub fn parse_ytdlp_flat_json(
                 source_url: Some(source_url),
                 cover: None,
                 cover_url: thumb,
+                genre: None,
             });
         }
 
@@ -4377,6 +4504,7 @@ pub fn parse_ytdlp_flat_json(
             source_url: Some(source_url),
             cover: None,
             cover_url: thumb,
+            genre: None,
         }],
     })
 }
@@ -4790,6 +4918,7 @@ async fn fetch_innertube_tracks(
                 source_url: Some(c.url),
                 cover: None,
                 cover_url: thumb,
+                genre: None,
             }
         })
         .collect();

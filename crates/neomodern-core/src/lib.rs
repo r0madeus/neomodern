@@ -5,6 +5,7 @@ pub mod autoplay;
 pub mod backup;
 pub mod diagnostics;
 pub mod library;
+pub mod logging;
 pub mod lyrics;
 #[cfg(not(target_os = "android"))]
 pub mod media_keys;

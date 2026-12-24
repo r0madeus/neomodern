@@ -6,7 +6,7 @@
 use super::{FolderInfo, Library, LibraryError, Result, scan};
 use serde::Serialize;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// A library folder and whether its root can be reached now.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -330,6 +330,134 @@ impl Library {
             },
             old_path: folder.path,
             rewritten_tracks,
+        })
+    }
+}
+
+/// What [`Library::organize_track`] did to one track file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TrackMoveOutcome {
+    /// The file was moved and its stored paths rewritten (track id kept).
+    Moved { old_path: String, new_path: String },
+    /// The file already lives in the requested folder.
+    Unchanged { path: String },
+    /// Nothing was touched; `reason` says why.
+    Skipped { path: String, reason: &'static str },
+}
+
+/// A single path segment that cannot escape its parent (no separators,
+/// no `.` / `..`, no NUL).
+fn safe_relative_segment(segment: &str) -> bool {
+    !segment.is_empty() && segment != "." && segment != ".." && !segment.contains(['/', '\\', '\0'])
+}
+
+impl Library {
+    /// Moves one track file into `folders` (relative segments) below its
+    /// library folder, keeping the file name, and rewrites `tracks.path`,
+    /// `listen_events.path` and `tag_history.path` in one transaction so
+    /// favourites, playlists, stats and undo stay attached. The file is
+    /// never overwritten, the playing file is never touched, and a failed
+    /// database update puts the file back where it was.
+    pub fn organize_track(
+        &self,
+        track_id: i64,
+        folders: &[String],
+        current: Option<&str>,
+    ) -> Result<TrackMoveOutcome> {
+        let Some(row) = self.track_by_id(track_id)? else {
+            return Err(LibraryError::NotFound(format!("track {track_id}")));
+        };
+        let source = row.path.clone();
+        if super::tags::is_playing_path(&source, current) {
+            return Ok(TrackMoveOutcome::Skipped {
+                path: source,
+                reason: "playing",
+            });
+        }
+        if folders.is_empty() || !folders.iter().all(|s| safe_relative_segment(s)) {
+            return Ok(TrackMoveOutcome::Skipped {
+                path: source,
+                reason: "invalid folder",
+            });
+        }
+        let source_path = PathBuf::from(&source);
+        let Some(file_name) = source_path.file_name() else {
+            return Ok(TrackMoveOutcome::Skipped {
+                path: source,
+                reason: "invalid path",
+            });
+        };
+        if !source_path.is_file() {
+            return Ok(TrackMoveOutcome::Skipped {
+                path: source,
+                reason: "missing file",
+            });
+        }
+        let folder_id: i64 = self.conn().query_row(
+            "SELECT folder_id FROM tracks WHERE id = ?1",
+            [track_id],
+            |r| r.get(0),
+        )?;
+        let Some(folder) = self.folders()?.into_iter().find(|f| f.id == folder_id) else {
+            return Ok(TrackMoveOutcome::Skipped {
+                path: source,
+                reason: "missing library folder",
+            });
+        };
+        let mut target_dir = PathBuf::from(&folder.path);
+        for seg in folders {
+            target_dir.push(seg);
+        }
+        let new_buf = target_dir.join(file_name);
+        let new = scan::display_path(&new_buf);
+        if new == source {
+            return Ok(TrackMoveOutcome::Unchanged { path: source });
+        }
+        if new_buf.exists() {
+            return Ok(TrackMoveOutcome::Skipped {
+                path: source,
+                reason: "destination exists",
+            });
+        }
+        std::fs::create_dir_all(&target_dir)?;
+        if let Err(e) = std::fs::rename(&source_path, &new_buf) {
+            log::warn!("could not move track file {source}: {e}");
+            return Ok(TrackMoveOutcome::Skipped {
+                path: source,
+                reason: "rename failed",
+            });
+        }
+        let db_result = (|| -> Result<()> {
+            let mut conn = self.conn();
+            let tx = conn.transaction()?;
+            tx.execute(
+                "UPDATE tracks SET path = ?1 WHERE id = ?2",
+                rusqlite::params![new, track_id],
+            )?;
+            tx.execute(
+                "UPDATE listen_events SET path = ?1 WHERE path = ?2",
+                rusqlite::params![new, source],
+            )?;
+            tx.execute(
+                "UPDATE tag_history SET path = ?1 WHERE path = ?2",
+                rusqlite::params![new, source],
+            )?;
+            tx.commit()?;
+            Ok(())
+        })();
+        if let Err(e) = db_result {
+            // The transaction rolled back; move the file back as well so the
+            // database and disk stay in agreement.
+            if let Err(back) = std::fs::rename(&new_buf, &source_path) {
+                log::error!("could not roll back moved track file {new} -> {source}: {back}");
+            }
+            return Err(e);
+        }
+        log::info!("organized track {track_id}: {source} -> {new}");
+        self.bump();
+        Ok(TrackMoveOutcome::Moved {
+            old_path: source,
+            new_path: new,
         })
     }
 }

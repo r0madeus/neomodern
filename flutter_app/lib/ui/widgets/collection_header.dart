@@ -88,17 +88,13 @@ class _CollectionHeaderState extends State<CollectionHeader> {
       ],
     );
 
-    Widget coverWidget = Container(
+    // The cover fills its frame edge to edge: no inset, backing colour or
+    // border that would read as a dark frame around the artwork.
+    Widget coverWidget = SizedBox(
       width: widget.coverSize,
       height: widget.coverSize,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppTheme.zinc900,
-        borderRadius: BorderRadius.circular(2),
-        border: Border.all(color: AppTheme.hairlineStrong),
-      ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(1),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXs),
         child: Stack(
           fit: StackFit.expand,
           children: [

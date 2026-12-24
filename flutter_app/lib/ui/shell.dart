@@ -91,6 +91,11 @@ class _AppShellState extends State<AppShell> {
   String? _externalArtistName;
   int _externalArtistNonce = 0;
 
+  /// Detail page state reported by AlbumsView / ArtistsView (covers opening
+  /// a detail from inside the grid/list as well as external navigation).
+  bool _albumsDetailOpen = false;
+  bool _artistsDetailOpen = false;
+
   int _searchFocusNonce = 0;
 
   bool _sidebarCollapsed = false;
@@ -353,8 +358,12 @@ class _AppShellState extends State<AppShell> {
       _ => 5,
     };
 
-    final showLibraryBar = _isLibraryTab(activeTab) &&
-        !(activeTab == NavTab.albums && _externalAlbumId != null);
+    final detailOpen = switch (activeTab) {
+      NavTab.albums => _albumsDetailOpen || _externalAlbumId != null,
+      NavTab.artists => _artistsDetailOpen || _externalArtistName != null,
+      _ => false,
+    };
+    final showLibraryBar = _isLibraryTab(activeTab) && !detailOpen;
 
     final stack = DirectionalIndexedStack(
       index: stackIndex,
@@ -387,6 +396,10 @@ class _AppShellState extends State<AppShell> {
                 onOpenArtist: _openArtist,
                 onOpenAlbum: _openAlbum,
                 onOpenSettings: _openFolderSettings,
+                onDetailChanged: (open) => setState(() {
+                  _albumsDetailOpen = open;
+                  if (!open) _externalAlbumId = null;
+                }),
               )
             : const SizedBox.shrink(),
         _visitedTabs.contains(NavTab.artists)
@@ -396,6 +409,10 @@ class _AppShellState extends State<AppShell> {
                 externalSelectionNonce: _externalArtistNonce,
                 onOpenAlbum: _openAlbum,
                 onOpenArtist: _openArtist,
+                onDetailChanged: (open) => setState(() {
+                  _artistsDetailOpen = open;
+                  if (!open) _externalArtistName = null;
+                }),
               )
             : const SizedBox.shrink(),
         _visitedTabs.contains(NavTab.search)
@@ -426,8 +443,14 @@ class _AppShellState extends State<AppShell> {
           activeTab: activeTab,
           controller: ctrl,
           onSelect: (nav) => setState(() {
-            if (nav == NavTab.albums) _externalAlbumId = null;
-            if (nav == NavTab.artists) _externalArtistName = null;
+            if (nav == NavTab.albums) {
+              _externalAlbumId = null;
+              _albumsDetailOpen = false;
+            }
+            if (nav == NavTab.artists) {
+              _externalArtistName = null;
+              _artistsDetailOpen = false;
+            }
             _tabDirection = nav.index >= _tab.index ? 1 : -1;
             _lastLibraryTab = nav;
             _tab = nav;

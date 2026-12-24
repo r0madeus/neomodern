@@ -13,7 +13,7 @@ use walkdir::WalkDir;
 
 pub const AUDIO_EXTENSIONS: &[&str] = &[
     "mp3", "flac", "ogg", "oga", "opus", "m4a", "m4b", "aac", "wav", "wv", "ape", "wma", "aif",
-    "aiff", "dsf", "dff", "mka", "mpc", "tta", "alac",
+    "aiff", "dsf", "dff", "mka", "webm", "mpc", "tta", "alac",
 ];
 
 /// Candidate cover file names next to the audio files, in priority order.

@@ -97,7 +97,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: ./scripts/fetch-libmpv.ps1
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: '3.50.1'
           channel: 'stable'
@@ -190,7 +190,7 @@ jobs:
           Get-ChildItem -Path $outDir
 
       - name: Upload Windows release artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-assets
           path: ${{ runner.temp }}/windows-assets/*
@@ -219,7 +219,7 @@ jobs:
           shared-key: release-linux
           save-if: 'true'
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: '3.50.1'
           channel: 'stable'
@@ -478,7 +478,7 @@ jobs:
           rm -rf "$verify_dir"
 
       - name: Upload Linux release artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: linux-assets
           path: ${{ runner.temp }}/linux-assets/*
@@ -504,7 +504,7 @@ jobs:
           shared-key: release-android
           save-if: 'true'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
 
       - name: Point Gradle/Cargokit at Android NDK
         run: |
@@ -512,7 +512,7 @@ jobs:
           echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_VERSION=$(basename "$ANDROID_NDK_LATEST_HOME")" >> "$GITHUB_ENV"
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: '3.50.1'
           channel: 'stable'
@@ -588,7 +588,7 @@ jobs:
           ls -lh "$staging"
 
       - name: Upload Android release artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: android-assets
           path: ${{ runner.temp }}/android-assets/*
@@ -602,7 +602,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Download all release artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: ${{ runner.temp }}/release-assets
           merge-multiple: true
@@ -687,6 +687,44 @@ jobs:
           rm -f SHA256SUMS-*.txt
           sha256sum -c SHA256SUMS.txt
           ls -lh "$assets_dir"
+
+      # Signs SHA256SUMS.txt with the update signing key; the app verifies the
+      # signature against the public key compiled into crates/neomodern-core
+      # (docs/UPDATE-SIGNING.md). Fails closed: without the secret no release
+      # is published.
+      - name: Sign checksums (Minisign Ed25519)
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          assets_dir="$RUNNER_TEMP/release-assets"
+          if [ -z "${MINISIGN_SECRET_KEY:-}" ]; then
+            echo "::error::MINISIGN_SECRET_KEY secret is not set; refusing to publish an unsigned update (docs/UPDATE-SIGNING.md)."
+            exit 1
+          fi
+          # Minisign 2.0.1 (the version that generated the key), pinned by
+          # version and SHA-256.
+          minisign_version=2.0.1
+          minisign_sha256=a6e6f0eb5affcd13b730fcd04acc0537c9260ef03eee0b510af2c35255c4273d
+          curl -fsSL -o "$RUNNER_TEMP/minisign.tar.gz" \
+            "https://github.com/jedisct1/minisign/releases/download/${minisign_version}/minisign-${minisign_version}-linux.tar.gz"
+          echo "${minisign_sha256}  $RUNNER_TEMP/minisign.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/minisign"
+          tar -xzf "$RUNNER_TEMP/minisign.tar.gz" -C "$RUNNER_TEMP/minisign"
+          minisign_bin="$RUNNER_TEMP/minisign/minisign-linux/x86_64/minisign"
+
+          key="$RUNNER_TEMP/minisign.key"
+          printf '%s\n' "$MINISIGN_SECRET_KEY" > "$key"
+          chmod 600 "$key"
+          trap 'rm -f "$key"' EXIT
+
+          "$minisign_bin" -S -W -s "$key" \
+            -x "$assets_dir/SHA256SUMS.txt.minisig" \
+            -m "$assets_dir/SHA256SUMS.txt"
+          "$minisign_bin" -V -q \
+            -P "RWSPJSbadTp/0WY156M5N0VuYyCMYHtGjODjx6BAX0OlSqkajdoMYQrY" \
+            -m "$assets_dir/SHA256SUMS.txt"
+          ls -lh "$assets_dir/SHA256SUMS.txt.minisig"
 
       - name: Create or update GitHub Release
         env:

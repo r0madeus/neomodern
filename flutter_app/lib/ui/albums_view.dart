@@ -26,6 +26,7 @@ class AlbumsView extends StatefulWidget {
     required this.onOpenArtist,
     required this.onOpenAlbum,
     required this.onOpenSettings,
+    this.onDetailChanged,
   });
 
   final PlayerController controller;
@@ -34,6 +35,10 @@ class AlbumsView extends StatefulWidget {
   final ValueChanged<String> onOpenArtist;
   final ValueChanged<PlatformInt64> onOpenAlbum;
   final VoidCallback onOpenSettings;
+
+  /// Tells the shell when an album detail page is shown so the library
+  /// sub-tab bar can hide while a detail page is open.
+  final ValueChanged<bool>? onDetailChanged;
 
   @override
   State<AlbumsView> createState() => _AlbumsViewState();
@@ -75,7 +80,9 @@ class _AlbumsViewState extends State<AlbumsView> {
       widget.controller.addListener(_onControllerChanged);
     }
     if (widget.externalAlbumId == null && oldWidget.externalAlbumId != null) {
+      final wasOpen = _selectedAlbum != null;
       setState(() => _selectedAlbum = null);
+      if (wasOpen) widget.onDetailChanged?.call(false);
     } else if (widget.externalAlbumId != null &&
         (widget.externalAlbumId != oldWidget.externalAlbumId ||
             widget.externalSelectionNonce != oldWidget.externalSelectionNonce)) {
@@ -100,6 +107,7 @@ class _AlbumsViewState extends State<AlbumsView> {
 
   Future<void> _openAlbum(PlatformInt64 albumId) async {
     setState(() => _loadingDetail = true);
+    widget.onDetailChanged?.call(true);
     try {
       final detail = await widget.controller.fetchAlbumDetail(albumId);
       if (mounted) {
@@ -111,6 +119,7 @@ class _AlbumsViewState extends State<AlbumsView> {
     } catch (_) {
       if (mounted) {
         setState(() => _loadingDetail = false);
+        widget.onDetailChanged?.call(false);
       }
     }
   }
@@ -124,7 +133,10 @@ class _AlbumsViewState extends State<AlbumsView> {
       return _AlbumDetailView(
         detail: _selectedAlbum!,
         controller: widget.controller,
-        onBack: () => setState(() => _selectedAlbum = null),
+        onBack: () {
+          setState(() => _selectedAlbum = null);
+          widget.onDetailChanged?.call(false);
+        },
         onReloadAlbum: () => _openAlbum(_selectedAlbum!.album.id),
         onOpenArtist: widget.onOpenArtist,
         onOpenAlbum: widget.onOpenAlbum,
@@ -632,15 +644,19 @@ class _AlbumDetailView extends StatelessWidget {
                   flex: 4,
                   child: Text(
                     t('Title'),
+                    textAlign: TextAlign.left,
                     style: const TextStyle(
                       fontSize: 11.5,
                       color: AppTheme.zinc500,
                     ),
                   ),
                 ),
-                const SizedBox(width: 110),
+                const SizedBox(
+                  width: DesktopTrackRow.playCountSlotWidth +
+                      DesktopTrackRow.trailingBeforeDuration,
+                ),
                 SizedBox(
-                  width: 52,
+                  width: DesktopTrackRow.durationSlotWidth,
                   child: Text(
                     t('Time'),
                     textAlign: TextAlign.right,
@@ -650,7 +666,9 @@ class _AlbumDetailView extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 30),
+                const SizedBox(
+                  width: DesktopTrackRow.trailingAfterDuration,
+                ),
               ],
             ),
           ),

@@ -15,6 +15,19 @@ import 'package:neomodern/ui/widgets/motion_primitives.dart';
 /// highlights active titles in `accent400`, reveals [AnimatedSaveButton] on row
 /// hover (always visible if saved), and reveals [TrackMoreButton] on hover.
 class DesktopTrackRow extends StatefulWidget {
+  // Fixed slot widths shared with the list headers so header labels and row
+  // cells line up on the same left edge in every list view.
+  static const double leftCoverSlotWidth = 50; // 38 cover + 12 gap
+  static const double columnGapWidth = 12;
+  static const double playCountSlotWidth = 72; // 8 gap + 64
+  static const double badgeSlotWidth = 46;
+  static const double saveSlotWidth = 28;
+  static const double durationSlotWidth = 48;
+  static const double trailingActionSlotWidth = 36; // 4 gap + 32
+  static const double trailingBeforeDuration =
+      6 + badgeSlotWidth + 8 + saveSlotWidth + 6; // 94
+  static const double trailingAfterDuration = 6 + 32; // 38
+
   const DesktopTrackRow({
     super.key,
     required this.indexLabel,
@@ -232,35 +245,54 @@ class _DesktopTrackRowState extends State<DesktopTrackRow> {
                   ),
                 ),
               ],
-              if (widget.playCount != null && widget.playCount! > BigInt.zero)
-                Padding(
-                  padding: const EdgeInsets.only(right: 14),
-                  child: Text(
-                    t('{n} plays', {'n': widget.playCount}),
-                    style: AppTheme.monoStyle(
-                      fontSize: 11.5,
-                      color: AppTheme.zinc500,
+              if (widget.playCount != null) ...[
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 64,
+                  child: widget.playCount! > BigInt.zero
+                      ? Text(
+                          t('{n} plays', {'n': widget.playCount}),
+                          textAlign: TextAlign.left,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.monoStyle(
+                            fontSize: 11.5,
+                            color: AppTheme.zinc500,
+                          ),
+                        )
+                      : null,
+                ),
+              ],
+              const SizedBox(width: 6),
+              SizedBox(
+                width: DesktopTrackRow.badgeSlotWidth,
+                child: ctrl.showFormatBadges
+                    ? Align(
+                        alignment: Alignment.centerLeft,
+                        child: AudioFormatBadge(path: widget.track.path),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: DesktopTrackRow.saveSlotWidth,
+                child: Center(
+                  child: AnimatedSaveButton(
+                    isSaved: isFav,
+                    size: 16,
+                    revealOnHover: true,
+                    isRowHovered: _hovered,
+                    onPressed: () => handleTrackSaveTap(
+                      context: context,
+                      controller: ctrl,
+                      trackId: widget.track.id,
                     ),
                   ),
-                ),
-              if (ctrl.showFormatBadges) ...[
-                AudioFormatBadge(path: widget.track.path),
-                const SizedBox(width: 10),
-              ],
-              AnimatedSaveButton(
-                isSaved: isFav,
-                size: 16,
-                revealOnHover: true,
-                isRowHovered: _hovered,
-                onPressed: () => handleTrackSaveTap(
-                  context: context,
-                  controller: ctrl,
-                  trackId: widget.track.id,
                 ),
               ),
               const SizedBox(width: 6),
               SizedBox(
-                width: 56,
+                width: DesktopTrackRow.durationSlotWidth,
                 child: Text(
                   formatDurationMs(widget.track.durationMs),
                   textAlign: TextAlign.right,
@@ -270,22 +302,37 @@ class _DesktopTrackRowState extends State<DesktopTrackRow> {
                   ),
                 ),
               ),
-              if (widget.trailingAction != null)
-                AnimatedOpacity(
-                  opacity: _hovered ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 140),
-                  child: widget.trailingAction!,
+              if (widget.trailingAction != null) ...[
+                const SizedBox(width: 4),
+                SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: Center(
+                    child: AnimatedOpacity(
+                      opacity: _hovered ? 1.0 : 0.0,
+                      duration: const Duration(milliseconds: 140),
+                      child: widget.trailingAction!,
+                    ),
+                  ),
                 ),
-              AnimatedOpacity(
-                opacity: _hovered ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 140),
-                child: TrackMoreButton(
-                  track: widget.track,
-                  controller: ctrl,
-                  onPlay: widget.onPlay,
-                  onOpenArtist: widget.onOpenArtist,
-                  onOpenAlbum: widget.onOpenAlbum,
-                  onRemoveFromPlaylist: widget.onRemoveFromPlaylist,
+              ],
+              const SizedBox(width: 6),
+              SizedBox(
+                width: 32,
+                height: 32,
+                child: Center(
+                  child: AnimatedOpacity(
+                    opacity: _hovered ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 140),
+                    child: TrackMoreButton(
+                      track: widget.track,
+                      controller: ctrl,
+                      onPlay: widget.onPlay,
+                      onOpenArtist: widget.onOpenArtist,
+                      onOpenAlbum: widget.onOpenAlbum,
+                      onRemoveFromPlaylist: widget.onRemoveFromPlaylist,
+                    ),
+                  ),
                 ),
               ),
             ],

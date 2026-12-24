@@ -123,6 +123,9 @@ pub struct OnlineTrack {
     pub track_no: Option<u32>,
     pub disc_no: Option<u32>,
     pub year: Option<i32>,
+    /// Normalised genre when the source provides one (catalog lookups).
+    #[serde(default)]
+    pub genre: Option<String>,
     pub duration_seconds: Option<f64>,
     pub source_url: Option<String>,
     /// Local cached cover file inside `covers/online`, if downloaded.
@@ -2121,11 +2124,7 @@ fn download_one_track(
     if let Some(location) = ffmpeg_location {
         args.extend(["--ffmpeg-location", location]);
     }
-    if ffmpeg_available {
-        args.extend(["-x", "--audio-format", "m4a", "-f", "bestaudio/best"]);
-    } else {
-        args.extend(["-f", "bestaudio[ext=m4a]/bestaudio"]);
-    }
+    args.extend(audio_download_args(ffmpeg_available, false));
     args.extend(["-o", &out_tpl_str, "--", &query]);
 
     let lines = run_ytdlp_lines(ytdlp_bin, &args, YTDLP_DOWNLOAD_TIMEOUT, cancelled)?;
@@ -2151,6 +2150,43 @@ fn download_one_track(
         log::warn!("failed to write tags on {}: {e}", path.display());
     }
     Ok(path)
+}
+
+/// yt-dlp arguments for lossless audio extraction.
+///
+/// With ffmpeg available the Opus stream is preferred and remuxed to
+/// `.opus` (`--audio-format opus` with an Opus source is a stream copy, not
+/// a re-encode). Without ffmpeg an m4a stream is fetched directly. The
+/// `prefer_m4a` variant keeps a direct m4a stream and only remuxes it, so
+/// neither mode asks yt-dlp to transcode Opus to AAC.
+pub fn audio_download_args(ffmpeg_available: bool, prefer_m4a: bool) -> Vec<&'static str> {
+    if prefer_m4a {
+        if ffmpeg_available {
+            vec![
+                "-f",
+                "bestaudio[ext=m4a]/bestaudio",
+                "-x",
+                "--audio-format",
+                "m4a",
+                "--audio-quality",
+                "0",
+            ]
+        } else {
+            vec!["-f", "bestaudio[ext=m4a]/bestaudio"]
+        }
+    } else if ffmpeg_available {
+        vec![
+            "-f",
+            "bestaudio[acodec=opus]/bestaudio",
+            "-x",
+            "--audio-format",
+            "opus",
+            "--audio-quality",
+            "0",
+        ]
+    } else {
+        vec!["-f", "bestaudio[ext=m4a]/bestaudio"]
+    }
 }
 
 #[cfg(not(target_os = "android"))]
@@ -2912,6 +2948,7 @@ pub(crate) fn parse_deezer_album_detail(
             source_url: None,
             cover: album.cover.clone(),
             cover_url: album.cover_url.clone(),
+            genre: None,
         });
     }
     tracks.sort_by_key(|t| (t.disc_no.unwrap_or(1), t.track_no.unwrap_or(u32::MAX)));
@@ -2985,6 +3022,7 @@ pub(crate) fn parse_deezer_playlist_detail(
             source_url: None,
             cover: None,
             cover_url: track_cover_url,
+            genre: None,
         });
     }
     if album.track_count == 0 {
@@ -3226,6 +3264,7 @@ pub(crate) fn parse_spotify_embed_playlist(
                 source_url: None,
                 cover: None,
                 cover_url: cover_url.clone(),
+                genre: None,
             });
         }
     }
@@ -3370,6 +3409,7 @@ fn collect_innertube_playlist_videos(
                         source_url: Some(format!("https://www.youtube.com/watch?v={vid}")),
                         cover: None,
                         cover_url,
+                        genre: None,
                     });
                 }
             }
@@ -4022,6 +4062,13 @@ pub fn write_downloaded_tags(
             ..Timestamp::default()
         });
     }
+    if let Some(genre) = track
+        .genre
+        .as_deref()
+        .and_then(crate::metadata::catalog::normalize_genre)
+    {
+        tag.set_genre(genre);
+    }
     if let Some(bytes) = cover_bytes
         && let Some((mime, data)) = prepare_picture_bytes(bytes)
     {
@@ -4186,6 +4233,7 @@ pub fn parse_itunes_album_detail(
             source_url: None,
             cover: album.cover.clone(),
             cover_url: album.cover_url.clone(),
+            genre: None,
         });
     }
     tracks.sort_by_key(|t| (t.disc_no.unwrap_or(1), t.track_no.unwrap_or(u32::MAX)));
@@ -4320,6 +4368,7 @@ pub fn parse_ytdlp_flat_json(
                 source_url: Some(source_url),
                 cover: None,
                 cover_url: thumb,
+                genre: None,
             });
         }
 
@@ -4377,6 +4426,7 @@ pub fn parse_ytdlp_flat_json(
             source_url: Some(source_url),
             cover: None,
             cover_url: thumb,
+            genre: None,
         }],
     })
 }
@@ -4790,6 +4840,7 @@ async fn fetch_innertube_tracks(
                 source_url: Some(c.url),
                 cover: None,
                 cover_url: thumb,
+                genre: None,
             }
         })
         .collect();

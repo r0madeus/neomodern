@@ -403,6 +403,55 @@ mod tests {
             assert_eq!(raw, 1, "{file}: `{field}` used outside its gate method");
         }
     }
+
+    /// Guard: every external program is started with an argument array, never
+    /// through a shell command string (no `sh -c`, `cmd /C`, or `.raw_arg`).
+    /// This keeps user- or metadata-derived values from ever being parsed as
+    /// shell syntax.
+    #[test]
+    fn external_programs_never_go_through_a_shell() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut files = Vec::new();
+        rust_sources(&root, &mut files);
+        let mut checked = Vec::new();
+        for f in &files {
+            let text = std::fs::read_to_string(f).unwrap().replace("\r\n", "\n");
+            let text = text.split("#[cfg(test)]\nmod tests {").next().unwrap();
+            if !text.contains("Command::new(") {
+                continue;
+            }
+            let rel = f
+                .strip_prefix(&root)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            for forbidden in [
+                "Command::new(\"sh\"",
+                "Command::new(\"bash\"",
+                "Command::new(\"zsh\"",
+                "Command::new(\"cmd\"",
+                "Command::new(\"cmd.exe\"",
+                "Command::new(\"powershell",
+                "Command::new(\"pwsh",
+                ".raw_arg(",
+                "\"/C\"",
+                "\"-c\"",
+            ] {
+                assert!(
+                    !text.contains(forbidden),
+                    "{rel}: forbidden shell/raw argument `{forbidden}`"
+                );
+            }
+            checked.push(rel);
+        }
+        checked.sort();
+        assert_eq!(
+            checked,
+            ["online/mod.rs", "source_provider/cli.rs"],
+            "a new external program appeared: start it with an argument array \
+             (no shell) and keep this guard list in sync"
+        );
+    }
 }
 
 #[cfg(test)]

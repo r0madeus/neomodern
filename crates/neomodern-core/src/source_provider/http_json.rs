@@ -76,18 +76,27 @@ pub fn validate_base_url(raw: &str) -> Result<String, SourceProviderError> {
     Ok(url.as_str().trim_end_matches('/').to_owned())
 }
 
-/// Validates a resolved media stream URL (`http://` or `https://` only).
+/// Validates a resolved media stream URL (`http://` or `https://` only, with
+/// a host and without embedded credentials).
 fn validate_stream_url(raw: &str) -> Result<String, SourceProviderError> {
     let trimmed = raw.trim();
     let url = Url::parse(trimmed).map_err(|e| {
         SourceProviderError::Request(format!("provider returned invalid stream URL: {e}"))
     })?;
     match url.scheme() {
-        "http" | "https" if url.host_str().is_some_and(|h| !h.is_empty()) => Ok(url.into()),
-        _ => Err(SourceProviderError::Request(
-            "provider returned unsupported stream URL scheme".to_owned(),
-        )),
+        "http" | "https" if url.host_str().is_some_and(|h| !h.is_empty()) => {}
+        _ => {
+            return Err(SourceProviderError::Request(
+                "provider returned unsupported stream URL scheme".to_owned(),
+            ));
+        }
     }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(SourceProviderError::Request(
+            "provider returned a stream URL with embedded credentials".to_owned(),
+        ));
+    }
+    Ok(url.into())
 }
 
 /// Percent-encodes an `external_id` as a single safe path segment.
@@ -415,6 +424,38 @@ mod tests {
                     Err(SourceProviderError::InvalidConfig(_))
                 ),
                 "expected InvalidConfig for {bad:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn stream_url_validation_accepts_only_clean_http_and_https() {
+        assert_eq!(
+            validate_stream_url("https://cdn.example.invalid/a.flac?sig=1").unwrap(),
+            "https://cdn.example.invalid/a.flac?sig=1"
+        );
+        assert_eq!(
+            validate_stream_url("http://127.0.0.1:8787/stream/1").unwrap(),
+            "http://127.0.0.1:8787/stream/1"
+        );
+        for bad in [
+            "",
+            "   ",
+            "file:///etc/passwd",
+            "file://C:/Windows/win.ini",
+            "javascript:alert(1)",
+            "data:audio/mpeg;base64,AAAA",
+            "ftp://example.invalid/a.mp3",
+            "smb://server/share/a.mp3",
+            "https://user:pass@example.invalid/a.mp3",
+            "not a url",
+        ] {
+            assert!(
+                matches!(
+                    validate_stream_url(bad),
+                    Err(SourceProviderError::Request(_))
+                ),
+                "expected Request error for {bad:?}"
             );
         }
     }

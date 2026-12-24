@@ -71,6 +71,7 @@ class _HoverLinkTextState extends State<HoverLinkText> {
     if (widget.onTap == null) {
       return Text(
         widget.text,
+        textAlign: TextAlign.left,
         maxLines: widget.maxLines,
         overflow: TextOverflow.ellipsis,
         style: baseStyle,
@@ -85,6 +86,7 @@ class _HoverLinkTextState extends State<HoverLinkText> {
         onTap: widget.onTap,
         child: Text(
           widget.text,
+          textAlign: TextAlign.left,
           maxLines: widget.maxLines,
           overflow: TextOverflow.ellipsis,
           style: baseStyle.copyWith(
@@ -619,7 +621,13 @@ class TrackMoreButton extends StatelessWidget {
       tooltip: t('More options'),
       visualDensity: VisualDensity.compact,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+      constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+      style: IconButton.styleFrom(
+        minimumSize: const Size(32, 32),
+        maximumSize: const Size(32, 32),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
       icon: const Icon(
         AppIcons.more,
         size: 18,

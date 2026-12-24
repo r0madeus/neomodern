@@ -228,34 +228,51 @@ class _SongsViewState extends State<SongsView> {
                   ),
                   Expanded(
                     flex: 4,
-                    child: _SortableColumnHeader(
-                      label: t('Title'),
-                      active: ctrl.trackSortBy == 'title',
-                      ascending: ctrl.trackSortDir == 'asc',
-                      onTap: () => unawaited(ctrl.setTrackSort('title')),
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        left: DesktopTrackRow.leftCoverSlotWidth,
+                      ),
+                      child: _SortableColumnHeader(
+                        label: t('Title'),
+                        active: ctrl.trackSortBy == 'title',
+                        ascending: ctrl.trackSortDir == 'asc',
+                        onTap: () => unawaited(ctrl.setTrackSort('title')),
+                      ),
                     ),
                   ),
                   Expanded(
                     flex: 3,
-                    child: _SortableColumnHeader(
-                      label: t('Artist'),
-                      active: ctrl.trackSortBy == 'artist',
-                      ascending: ctrl.trackSortDir == 'asc',
-                      onTap: () => unawaited(ctrl.setTrackSort('artist')),
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        left: DesktopTrackRow.columnGapWidth,
+                      ),
+                      child: _SortableColumnHeader(
+                        label: t('Artist'),
+                        active: ctrl.trackSortBy == 'artist',
+                        ascending: ctrl.trackSortDir == 'asc',
+                        onTap: () => unawaited(ctrl.setTrackSort('artist')),
+                      ),
                     ),
                   ),
                   Expanded(
                     flex: 3,
-                    child: _SortableColumnHeader(
-                      label: t('Album'),
-                      active: ctrl.trackSortBy == 'album',
-                      ascending: ctrl.trackSortDir == 'asc',
-                      onTap: () => unawaited(ctrl.setTrackSort('album')),
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        left: DesktopTrackRow.columnGapWidth,
+                      ),
+                      child: _SortableColumnHeader(
+                        label: t('Album'),
+                        active: ctrl.trackSortBy == 'album',
+                        ascending: ctrl.trackSortDir == 'asc',
+                        onTap: () => unawaited(ctrl.setTrackSort('album')),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 36),
+                  const SizedBox(
+                    width: DesktopTrackRow.trailingBeforeDuration,
+                  ),
                   SizedBox(
-                    width: 58,
+                    width: DesktopTrackRow.durationSlotWidth,
                     child: _SortableColumnHeader(
                       label: t('Time'),
                       alignRight: true,
@@ -264,7 +281,9 @@ class _SongsViewState extends State<SongsView> {
                       onTap: () => unawaited(ctrl.setTrackSort('duration')),
                     ),
                   ),
-                  const SizedBox(width: 24),
+                  const SizedBox(
+                    width: DesktopTrackRow.trailingAfterDuration,
+                  ),
                 ],
               ),
             ),

@@ -98,17 +98,11 @@ class GenreCoverArt extends StatelessWidget {
       );
     }
 
-    return Container(
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(color: AppTheme.hairline),
-      ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(
-          (borderRadius - 1).clamp(0.0, borderRadius),
-        ),
+        borderRadius: BorderRadius.circular(borderRadius),
         child: inner,
       ),
     );

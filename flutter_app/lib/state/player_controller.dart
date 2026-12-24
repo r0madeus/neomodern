@@ -120,6 +120,7 @@ class PlayerController extends ChangeNotifier {
   bool _downloadsRefreshPending = false;
   UiNetSettings? _netSettings;
   UiArtistScanProgress? _artistScanProgress;
+  UiMetadataEnrichStatus? _metadataEnrichStatus;
   UiUpdateInfo? _updateInfo;
   bool _checkingUpdate = false;
   bool _downloadingUpdate = false;
@@ -277,6 +278,7 @@ class PlayerController extends ChangeNotifier {
       _downloads.where((j) => j.state == 'failed').length;
   UiNetSettings? get netSettings => _netSettings;
   UiArtistScanProgress? get artistScanProgress => _artistScanProgress;
+  UiMetadataEnrichStatus? get metadataEnrichProgress => _metadataEnrichStatus;
   UiUpdateInfo? get updateInfo => _updateInfo;
   bool get checkingUpdate => _checkingUpdate;
   bool get downloadingUpdate => _downloadingUpdate;
@@ -389,6 +391,7 @@ class PlayerController extends ChangeNotifier {
       unawaited(refreshDownloads());
       unawaited(refreshNetSettings());
       unawaited(refreshArtistEnrichStatus());
+      unawaited(refreshMetadataEnrichStatus());
       unawaited(_refreshAutoBackupQuietly());
       unawaited(_checkForUpdateQuietly());
       if (_uiPrefs.scanOnStartup && _folders.isNotEmpty && !_isScanning) {
@@ -490,6 +493,21 @@ class PlayerController extends ChangeNotifier {
         if (!running) {
           unawaited(refreshArtistEnrichStatus());
         }
+      case UiEvent_MetadataEnrichProgress(
+          :final running,
+          :final total,
+          :final done,
+          :final updated,
+          :final error,
+        ):
+        _metadataEnrichStatus = UiMetadataEnrichStatus(
+          running: running,
+          total: total,
+          done: done,
+          updated: updated,
+          error: error,
+        );
+        notifyListeners();
       case UiEvent_ToolInstallProgress():
         break;
       case UiEvent_UpdateProgress(:final received, :final total):
@@ -3068,6 +3086,39 @@ class PlayerController extends ChangeNotifier {
     try {
       await artistEnrichCancel();
       _artistScanProgress = await artistEnrichStatus();
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> startMetadataEnrich() async {
+    if (!_initialized) return;
+    try {
+      _metadataEnrichStatus = await metadataEnrichStart();
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshMetadataEnrichStatus() async {
+    if (!_initialized) return;
+    try {
+      _metadataEnrichStatus = await metadataEnrichStatus();
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> cancelMetadataEnrich() async {
+    if (!_initialized) return;
+    try {
+      await metadataEnrichCancel();
       notifyListeners();
     } catch (e) {
       _lastError = e.toString();

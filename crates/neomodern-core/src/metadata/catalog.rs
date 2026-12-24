@@ -9,11 +9,16 @@ use super::MetadataError;
 use crate::net::{Feature, NetPolicy, client_builder, read_json_limited};
 use reqwest::Url;
 use serde::Deserialize;
-use std::sync::Arc;
-use std::time::Duration;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
 const SEARCH_LIMIT: u32 = 10;
+/// Catalog answers are cached briefly: repeated opens of the same track or
+/// "Review tags" dialog should not hit iTunes/Deezer again.
+const CACHE_TTL: Duration = Duration::from_secs(6 * 60 * 60);
+const CACHE_MAX_ENTRIES: usize = 512;
 const USER_AGENT: &str = concat!(
     "NeoModern/",
     env!("CARGO_PKG_VERSION"),
@@ -75,6 +80,7 @@ pub struct CatalogClient {
     http: Option<reqwest::Client>,
     net: Arc<NetPolicy>,
     cfg: CatalogConfig,
+    cache: Mutex<HashMap<String, (Instant, Vec<CatalogHit>)>>,
 }
 
 impl CatalogClient {
@@ -88,6 +94,7 @@ impl CatalogClient {
             http: Some(http),
             net,
             cfg,
+            cache: Mutex::new(HashMap::new()),
         })
     }
 
@@ -97,6 +104,7 @@ impl CatalogClient {
             http: None,
             net,
             cfg: CatalogConfig::default(),
+            cache: Mutex::new(HashMap::new()),
         }
     }
 
@@ -125,6 +133,15 @@ impl CatalogClient {
         if term.is_empty() {
             return Vec::new();
         }
+        let key = term.to_lowercase();
+        {
+            let cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some((at, hits)) = cache.get(&key)
+                && at.elapsed() < CACHE_TTL
+            {
+                return hits.clone();
+            }
+        }
         let (itunes, deezer) = tokio::join!(self.search_itunes(&term), self.search_deezer(&term));
         let mut out = Vec::new();
         match itunes {
@@ -134,6 +151,18 @@ impl CatalogClient {
         match deezer {
             Ok(mut hits) => out.append(&mut hits),
             Err(e) => log::debug!("Deezer catalog search failed: {e}"),
+        }
+        // Cache non-empty answers so repeated lookups of the same track stop
+        // hitting the network (empty answers may be transient errors).
+        if !out.is_empty() {
+            let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+            if cache.len() >= CACHE_MAX_ENTRIES {
+                cache.retain(|_, (at, _)| at.elapsed() < CACHE_TTL);
+                if cache.len() >= CACHE_MAX_ENTRIES {
+                    cache.clear();
+                }
+            }
+            cache.insert(key, (Instant::now(), out.clone()));
         }
         out
     }
@@ -425,6 +454,36 @@ mod tests {
             dz.cover_url.as_deref(),
             Some("https://img.example.invalid/xl.jpg")
         );
+    }
+
+    #[test]
+    fn repeated_catalog_searches_are_cached() {
+        let itunes_hits = Arc::new(AtomicUsize::new(0));
+        let deezer_hits = Arc::new(AtomicUsize::new(0));
+        let itunes = serve_once(
+            r#"{"results":[{"trackId":1,"trackName":"Time","artistName":"Pink Floyd"}]}"#,
+            Arc::clone(&itunes_hits),
+        );
+        let deezer = serve_once(
+            r#"{"data":[{"id":1,"title":"Time","duration":1,"artist":{"name":"Pink Floyd"},"album":{"title":"X"}}]}"#,
+            Arc::clone(&deezer_hits),
+        );
+        let cfg = CatalogConfig {
+            itunes_base_url: itunes,
+            deezer_base_url: deezer,
+        };
+        let client = CatalogClient::new(Arc::new(NetPolicy::default()), cfg).unwrap();
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        assert_eq!(rt.block_on(client.search("Pink Floyd", "Time")).len(), 2);
+        assert_eq!(itunes_hits.load(Ordering::SeqCst), 1);
+        assert_eq!(deezer_hits.load(Ordering::SeqCst), 1);
+        // Same query, different case: served from the cache.
+        assert_eq!(rt.block_on(client.search("pink floyd", "TIME")).len(), 2);
+        assert_eq!(itunes_hits.load(Ordering::SeqCst), 1);
+        assert_eq!(deezer_hits.load(Ordering::SeqCst), 1);
     }
 
     #[test]

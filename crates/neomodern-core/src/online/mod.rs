@@ -262,6 +262,62 @@ pub struct OnlineService {
     tools: Option<tools::ToolsDir>,
 }
 
+/// Online cover cache cap: the directory is trimmed to this size on startup
+/// and entries older than [`COVER_CACHE_MAX_AGE`] are dropped.
+pub const COVER_CACHE_MAX_BYTES: u64 = 100 * 1024 * 1024;
+/// Age after which an online cover is removed from the cache.
+pub const COVER_CACHE_MAX_AGE: std::time::Duration =
+    std::time::Duration::from_secs(90 * 24 * 60 * 60);
+
+/// Drops files older than `max_age` from `dir` and then the oldest files
+/// until the directory fits `max_bytes`. Returns how many files were removed.
+pub fn prune_cache_dir(dir: &Path, max_bytes: u64, max_age: std::time::Duration) -> usize {
+    let now = std::time::SystemTime::now();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut files: Vec<(std::time::SystemTime, u64, PathBuf)> = Vec::new();
+    let mut total = 0u64;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        if !meta.is_file() {
+            continue;
+        }
+        let modified = meta.modified().unwrap_or(std::time::UNIX_EPOCH);
+        let size = meta.len();
+        total = total.saturating_add(size);
+        files.push((modified, size, path));
+    }
+    files.sort_by_key(|(modified, _, _)| *modified);
+    let mut removed = 0usize;
+    let mut keep = Vec::new();
+    for (modified, size, path) in files {
+        if now.duration_since(modified).unwrap_or_default() > max_age {
+            if std::fs::remove_file(&path).is_ok() {
+                removed += 1;
+                total = total.saturating_sub(size);
+            }
+        } else {
+            keep.push((modified, size, path));
+        }
+    }
+    if total > max_bytes {
+        for (_, size, path) in keep {
+            if total <= max_bytes {
+                break;
+            }
+            if std::fs::remove_file(&path).is_ok() {
+                removed += 1;
+                total = total.saturating_sub(size);
+            }
+        }
+    }
+    removed
+}
+
 /// Returns `true` when `path` points to an existing file named `yt-dlp` or `yt-dlp.exe`.
 pub fn is_valid_ytdlp_binary_path(path: &Path) -> bool {
     path.is_file()
@@ -280,6 +336,12 @@ impl OnlineService {
         on_jobs: JobsObserver,
         net: Arc<NetPolicy>,
     ) -> Self {
+        // Keep the re-downloadable online cover cache bounded (images in
+        // `artist_images_dir` are user data and untouched).
+        let pruned = prune_cache_dir(&covers_dir, COVER_CACHE_MAX_BYTES, COVER_CACHE_MAX_AGE);
+        if pruned > 0 {
+            log::info!("pruned {pruned} old online cover cache files");
+        }
         let (worker_tx, worker_rx) = mpsc::channel::<DownloadWork>();
         let jobs = Arc::new(Mutex::new(Vec::new()));
         let cancelled = Arc::new(Mutex::new(HashSet::new()));

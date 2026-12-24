@@ -1354,6 +1354,51 @@ impl Library {
         db::track_album(&self.conn(), track_id)
     }
 
+    /// Visible tracks missing a genre, year or track number, or in an album
+    /// without a cover file on disk. Used by the optional catalog enrichment.
+    pub fn tracks_missing_metadata(&self) -> Result<Vec<i64>> {
+        let conn = self.conn();
+        let mut st = conn.prepare(
+            "SELECT t.id FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
+             WHERE COALESCE(t.hidden, 0) = 0
+               AND (TRIM(COALESCE(t.genre, '')) = ''
+                    OR t.year IS NULL OR t.year <= 0
+                    OR t.track_no IS NULL OR t.track_no = 0
+                    OR a.id IS NULL OR a.cover IS NULL OR a.cover = '')",
+        )?;
+        let mut ids: Vec<i64> = st
+            .query_map([], |r| r.get(0))?
+            .collect::<std::result::Result<_, _>>()?;
+        // Albums whose stored cover path no longer has a file on disk.
+        let missing: Vec<i64> = {
+            let mut st = conn.prepare("SELECT id, cover FROM albums")?;
+            let rows: Vec<(i64, Option<String>)> = st
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<std::result::Result<_, _>>()?;
+            rows.into_iter()
+                .filter_map(|(id, cover)| {
+                    let has_file = cover
+                        .as_deref()
+                        .is_some_and(|c| std::path::Path::new(c).is_file());
+                    (!has_file).then_some(id)
+                })
+                .collect()
+        };
+        if !missing.is_empty() {
+            let mut by_album = conn
+                .prepare("SELECT id FROM tracks WHERE album_id = ?1 AND COALESCE(hidden, 0) = 0")?;
+            for album_id in missing {
+                let extra: Vec<i64> = by_album
+                    .query_map([album_id], |r| r.get(0))?
+                    .collect::<std::result::Result<_, _>>()?;
+                ids.extend(extra);
+            }
+        }
+        ids.sort_unstable();
+        ids.dedup();
+        Ok(ids)
+    }
+
     /// Sets an album's cover file (path inside the covers cache) and
     /// notifies the host.
     pub fn set_album_cover(&self, album_id: i64, cover: &str) -> Result<()> {

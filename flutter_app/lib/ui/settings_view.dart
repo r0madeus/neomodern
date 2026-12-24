@@ -1363,6 +1363,8 @@ class _SettingsViewState extends State<SettingsView> {
         if (_show(SettingsCategory.library)) ...[
           _buildArtistInfoSection(ctrl),
           const SizedBox(height: 20),
+          _buildMetadataEnrichSection(ctrl),
+          const SizedBox(height: 20),
           _buildLyricsSection(ctrl),
           const SizedBox(height: 20),
         ],
@@ -1657,6 +1659,96 @@ class _SettingsViewState extends State<SettingsView> {
         ] else
           Text(
             t('Scan all library artists to populate missing biographies and images.'),
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppTheme.zinc400,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildMetadataEnrichSection(PlayerController ctrl) {
+    final progress = ctrl.metadataEnrichProgress;
+    final running = progress?.running ?? false;
+    final done = progress?.done ?? 0;
+    final total = progress?.total ?? 0;
+    final fraction =
+        running && total > 0 ? (done / total).clamp(0.0, 1.0) : null;
+
+    return _SettingsSection(
+      title: t('Complete missing metadata'),
+      subtitle: t(
+        'Fills missing genre, year, track number and album artwork from the iTunes/Deezer catalogs with high-confidence (85%+) matches',
+      ),
+      trailing: running
+          ? OutlinedButton.icon(
+              onPressed: ctrl.cancelMetadataEnrich,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.danger,
+                side: const BorderSide(color: AppTheme.zinc800),
+              ),
+              icon: const Icon(AppIcons.close, size: 16),
+              label: Text(t('Cancel')),
+            )
+          : OutlinedButton.icon(
+              onPressed: ctrl.startMetadataEnrich,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.zinc100,
+                side: const BorderSide(color: AppTheme.zinc800),
+              ),
+              icon: const Icon(Icons.auto_awesome_rounded, size: 16),
+              label: Text(t('Complete missing metadata')),
+            ),
+      children: [
+        if (running) ...[
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  t('Completing metadata...'),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppTheme.zinc100,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '$done / $total',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.accent500,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          LinearProgressIndicator(
+            value: fraction,
+            backgroundColor: AppTheme.zinc950,
+            color: AppTheme.accent500,
+          ),
+        ] else if (progress != null &&
+            (progress.error != null || progress.updated > 0)) ...[
+          Text(
+            progress.error != null
+                ? progress.error!
+                : t('Updated {n} tracks.', {'n': progress.updated}),
+            style: TextStyle(
+              fontSize: 12.5,
+              color: progress.error != null
+                  ? AppTheme.danger
+                  : AppTheme.zinc400,
+            ),
+          ),
+        ] else
+          Text(
+            t(
+              'Matches only high-confidence (85%+) catalog results; applied changes are kept in tag history.',
+            ),
             style: const TextStyle(
               fontSize: 12.5,
               color: AppTheme.zinc400,

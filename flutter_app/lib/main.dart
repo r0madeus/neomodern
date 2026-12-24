@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/platform/android_audio_bridge.dart';
+import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/src/rust/frb_generated.dart';
 import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_theme.dart';
@@ -14,6 +16,24 @@ Future<void> main() async {
   PaintingBinding.instance.imageCache.maximumSize = 200;
   PaintingBinding.instance.imageCache.maximumSizeBytes = 48 << 20;
   await RustLib.init();
+  // Send Flutter errors to the app log file so "Report a problem" includes
+  // them; the Rust side also records panics.
+  FlutterError.onError = (details) {
+    unawaited(
+      appLog(
+        level: 'error',
+        message:
+            'FlutterError: ${details.exceptionAsString()}\n${details.stack ?? ''}',
+      ),
+    );
+    FlutterError.presentError(details);
+  };
+  ui.PlatformDispatcher.instance.onError = (error, stack) {
+    unawaited(
+      appLog(level: 'error', message: 'Unhandled error: $error\n$stack'),
+    );
+    return true;
+  };
   AndroidAudioBridge.instance.start();
   runApp(const NeoModernApp());
 }

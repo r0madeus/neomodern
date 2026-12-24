@@ -1664,6 +1664,15 @@ impl From<ArtistScanProgress> for UiArtistScanProgress {
 }
 
 #[derive(Debug, Clone)]
+pub struct UiMetadataEnrichStatus {
+    pub running: bool,
+    pub total: u32,
+    pub done: u32,
+    pub updated: u32,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone)]
 pub struct UiNetSettings {
     pub offline_mode: bool,
     pub online: bool,
@@ -1751,6 +1760,13 @@ pub enum UiEvent {
         total: u32,
         done: u32,
         current: Option<String>,
+        error: Option<String>,
+    },
+    MetadataEnrichProgress {
+        running: bool,
+        total: u32,
+        done: u32,
+        updated: u32,
         error: Option<String>,
     },
     ToolInstallProgress {
@@ -1983,6 +1999,22 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
 
         let data_path = PathBuf::from(&data_dir);
         let cache_path = PathBuf::from(&cache_dir);
+
+        // File logger first, so startup problems below are recorded for the
+        // in-app problem report.
+        if let Err(e) = neomodern_core::logging::init_file_logger(
+            &data_path.join("logs"),
+            neomodern_core::logging::MAX_LOG_BYTES,
+        ) {
+            eprintln!("could not open the application log file: {e}");
+        }
+        neomodern_core::logging::install_panic_hook();
+        log::info!(
+            "NeoModern {} starting ({}, {})",
+            neomodern_core::VERSION,
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        );
 
         // Apply any staged backup import before opening library.sqlite3 or
         // loading session.json.
@@ -5670,6 +5702,16 @@ pub fn app_set_close_to_tray(enabled: bool) -> Result<bool, String> {
     Ok(enabled)
 }
 
+/// Records a message from the Flutter side in the app log file.
+pub fn app_log(level: String, message: String) {
+    match level.as_str() {
+        "error" => log::error!("[ui] {message}"),
+        "warn" => log::warn!("[ui] {message}"),
+        "debug" => log::debug!("[ui] {message}"),
+        _ => log::info!("[ui] {message}"),
+    }
+}
+
 pub fn app_get_auto_process_downloads() -> Result<bool, String> {
     Ok(core()?.session.auto_process_downloads())
 }
@@ -5690,6 +5732,174 @@ pub fn app_set_auto_organize_downloads(enabled: bool) -> Result<bool, String> {
     state.session.set_auto_organize_downloads(enabled);
     state.session.save_now(&state.player.export_session());
     Ok(enabled)
+}
+
+// ---------------------------------------------------------------------
+// One-off catalog completion for incomplete library tracks
+// ---------------------------------------------------------------------
+
+static METADATA_ENRICH_RUNNING: AtomicBool = AtomicBool::new(false);
+static METADATA_ENRICH_CANCEL: AtomicBool = AtomicBool::new(false);
+static METADATA_ENRICH_STATUS: std::sync::OnceLock<Mutex<UiMetadataEnrichStatus>> =
+    std::sync::OnceLock::new();
+
+fn enrich_status_cell() -> &'static Mutex<UiMetadataEnrichStatus> {
+    METADATA_ENRICH_STATUS.get_or_init(|| {
+        Mutex::new(UiMetadataEnrichStatus {
+            running: false,
+            total: 0,
+            done: 0,
+            updated: 0,
+            error: None,
+        })
+    })
+}
+
+fn set_enrich_status(status: UiMetadataEnrichStatus, event_tx: &broadcast::Sender<UiEvent>) {
+    *enrich_status_cell()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner()) = status.clone();
+    let _ = event_tx.send(UiEvent::MetadataEnrichProgress {
+        running: status.running,
+        total: status.total,
+        done: status.done,
+        updated: status.updated,
+        error: status.error,
+    });
+}
+
+pub fn metadata_enrich_status() -> UiMetadataEnrichStatus {
+    enrich_status_cell()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
+
+pub fn metadata_enrich_cancel() {
+    METADATA_ENRICH_CANCEL.store(true, Ordering::SeqCst);
+}
+
+/// Starts a background pass over library tracks that miss genre, year, track
+/// number or an album cover. High-confidence (>= 85) catalog matches are
+/// applied and recorded in tag history; the pass can be cancelled.
+pub fn metadata_enrich_start() -> Result<UiMetadataEnrichStatus, String> {
+    let state = core()?;
+    if !state.session.net_allowed(Feature::Metadata) {
+        return Err("metadata matching is disabled in Settings".to_owned());
+    }
+    if METADATA_ENRICH_RUNNING
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return Ok(metadata_enrich_status());
+    }
+    let ids = match state.library.tracks_missing_metadata() {
+        Ok(ids) => ids,
+        Err(e) => {
+            METADATA_ENRICH_RUNNING.store(false, Ordering::SeqCst);
+            return Err(e.to_string());
+        }
+    };
+    METADATA_ENRICH_CANCEL.store(false, Ordering::SeqCst);
+    let total = u32::try_from(ids.len()).unwrap_or(u32::MAX);
+    let status = UiMetadataEnrichStatus {
+        running: !ids.is_empty(),
+        total,
+        done: 0,
+        updated: 0,
+        error: None,
+    };
+    set_enrich_status(status.clone(), &state.event_tx);
+    if ids.is_empty() {
+        METADATA_ENRICH_RUNNING.store(false, Ordering::SeqCst);
+        return Ok(status);
+    }
+
+    let lib = Arc::clone(&state.library);
+    let metadata = Arc::clone(&state.metadata);
+    let player = Arc::clone(&state.player);
+    let session = Arc::clone(&state.session);
+    let event_tx = state.event_tx.clone();
+    let spawned = std::thread::Builder::new()
+        .name("metadata-enrich".into())
+        .spawn(move || {
+            const MIN_SCORE: u8 = 85;
+            let mut done = 0u32;
+            let mut updated = 0u32;
+            let mut error = None;
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                else {
+                    return;
+                };
+                rt.block_on(async {
+                    for id in ids {
+                        if METADATA_ENRICH_CANCEL.load(Ordering::SeqCst)
+                            || !session.net_allowed(Feature::Metadata)
+                        {
+                            break;
+                        }
+                        let cands = metadata.match_track(&lib, id).await.unwrap_or_default();
+                        if let Some(best) = cands.into_iter().find(|c| c.score >= MIN_SCORE) {
+                            let cover_missing = lib
+                                .track_album(id)
+                                .ok()
+                                .flatten()
+                                .map(|a| {
+                                    !a.cover.as_deref().is_some_and(|c| Path::new(c).is_file())
+                                })
+                                .unwrap_or(false);
+                            let mut proposal = best.proposal;
+                            proposal.cover = cover_missing;
+                            if let Ok(outcome) =
+                                metadata.apply(&lib, proposal, player.current_path()).await
+                                && (outcome.updated > 0 || outcome.cover.is_some())
+                            {
+                                refresh_player_meta(&lib, &player, &outcome.updated_paths);
+                                updated += 1;
+                            }
+                        }
+                        done += 1;
+                        set_enrich_status(
+                            UiMetadataEnrichStatus {
+                                running: true,
+                                total,
+                                done,
+                                updated,
+                                error: None,
+                            },
+                            &event_tx,
+                        );
+                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                    }
+                });
+            }));
+            if result.is_err() {
+                error = Some("metadata enrichment worker panicked".to_owned());
+                log::error!("metadata-enrich worker panicked");
+            }
+            if updated > 0 {
+                let _ = event_tx.send(UiEvent::LibraryChanged);
+            }
+            set_enrich_status(
+                UiMetadataEnrichStatus {
+                    running: false,
+                    total,
+                    done,
+                    updated,
+                    error,
+                },
+                &event_tx,
+            );
+            METADATA_ENRICH_RUNNING.store(false, Ordering::SeqCst);
+        });
+    if let Err(e) = spawned {
+        METADATA_ENRICH_RUNNING.store(false, Ordering::SeqCst);
+        return Err(format!("could not start metadata enrichment: {e}"));
+    }
+    Ok(status)
 }
 
 pub fn app_get_acoustid_api_key() -> Result<String, String> {

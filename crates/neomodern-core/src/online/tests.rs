@@ -1306,3 +1306,31 @@ fn album_folder_segments_match_the_download_layout() {
         ["AC_DC", "Back_ In Black (1980)"]
     );
 }
+
+#[test]
+fn prune_cache_dir_drops_old_and_oversized_files() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let old = dir.join("old.jpg");
+    let fresh = dir.join("fresh.jpg");
+    std::fs::write(&old, vec![1u8; 100]).unwrap();
+    std::fs::write(&fresh, vec![2u8; 1000]).unwrap();
+    let f = std::fs::File::options().write(true).open(&old).unwrap();
+    f.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(100 * 24 * 3600))
+        .unwrap();
+    drop(f);
+    // The old file goes by age, the fresh one by the byte cap.
+    assert_eq!(
+        prune_cache_dir(dir, 500, std::time::Duration::from_secs(90 * 24 * 3600)),
+        2
+    );
+    assert!(!old.exists() && !fresh.exists());
+    // Within both limits nothing is removed.
+    let ok = dir.join("ok.jpg");
+    std::fs::write(&ok, vec![3u8; 50]).unwrap();
+    assert_eq!(
+        prune_cache_dir(dir, 500, std::time::Duration::from_secs(90 * 24 * 3600)),
+        0
+    );
+    assert!(ok.exists());
+}

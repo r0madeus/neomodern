@@ -19,14 +19,14 @@ class DesktopTrackRow extends StatefulWidget {
   // cells line up on the same left edge in every list view.
   static const double leftCoverSlotWidth = 50; // 38 cover + 12 gap
   static const double columnGapWidth = 12;
-  static const double playCountSlotWidth = 72; // 8 gap + 64
-  static const double badgeSlotWidth = 46;
-  static const double saveSlotWidth = 28;
-  static const double durationSlotWidth = 48;
-  static const double trailingActionSlotWidth = 36; // 4 gap + 32
+  static const double playCountSlotWidth = 84; // 12 gap + 72
+  static const double badgeSlotWidth = 48;
+  static const double saveSlotWidth = 30;
+  static const double durationSlotWidth = 52;
+  static const double trailingActionSlotWidth = 40; // 8 gap + 32
   static const double trailingBeforeDuration =
-      6 + badgeSlotWidth + 8 + saveSlotWidth + 6; // 94
-  static const double trailingAfterDuration = 6 + 32; // 38
+      14 + badgeSlotWidth + 14 + saveSlotWidth + 12; // 118
+  static const double trailingAfterDuration = 10 + 32; // 42
 
   const DesktopTrackRow({
     super.key,
@@ -246,13 +246,13 @@ class _DesktopTrackRowState extends State<DesktopTrackRow> {
                 ),
               ],
               if (widget.playCount != null) ...[
-                const SizedBox(width: 8),
+                const SizedBox(width: 12),
                 SizedBox(
-                  width: 64,
+                  width: 72,
                   child: widget.playCount! > BigInt.zero
                       ? Text(
                           t('{n} plays', {'n': widget.playCount}),
-                          textAlign: TextAlign.left,
+                          textAlign: TextAlign.right,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTheme.monoStyle(
@@ -263,17 +263,17 @@ class _DesktopTrackRowState extends State<DesktopTrackRow> {
                       : null,
                 ),
               ],
-              const SizedBox(width: 6),
+              const SizedBox(width: 14),
               SizedBox(
                 width: DesktopTrackRow.badgeSlotWidth,
                 child: ctrl.showFormatBadges
                     ? Align(
-                        alignment: Alignment.centerLeft,
+                        alignment: Alignment.centerRight,
                         child: AudioFormatBadge(path: widget.track.path),
                       )
                     : null,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 14),
               SizedBox(
                 width: DesktopTrackRow.saveSlotWidth,
                 child: Center(
@@ -290,7 +290,7 @@ class _DesktopTrackRowState extends State<DesktopTrackRow> {
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 12),
               SizedBox(
                 width: DesktopTrackRow.durationSlotWidth,
                 child: Text(
@@ -303,7 +303,7 @@ class _DesktopTrackRowState extends State<DesktopTrackRow> {
                 ),
               ),
               if (widget.trailingAction != null) ...[
-                const SizedBox(width: 4),
+                const SizedBox(width: 8),
                 SizedBox(
                   width: 32,
                   height: 32,
@@ -316,7 +316,7 @@ class _DesktopTrackRowState extends State<DesktopTrackRow> {
                   ),
                 ),
               ],
-              const SizedBox(width: 6),
+              const SizedBox(width: 10),
               SizedBox(
                 width: 32,
                 height: 32,

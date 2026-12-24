@@ -22,9 +22,10 @@ class AppScrollBehavior extends MaterialScrollBehavior {
 }
 
 /// A [ScrollController] whose [ScrollPosition] intercepts discrete desktop
-/// mouse-wheel [PointerScrollEvent]s and smoothly animates (`150ms`,
+/// mouse-wheel [PointerScrollEvent]s and smoothly animates (`90ms`,
 /// [Curves.easeOutCubic]) toward an accumulated target offset clamped to
-/// `[minScrollExtent, maxScrollExtent]`.
+/// `[minScrollExtent, maxScrollExtent]`. Kept short so wheel scrolling feels
+/// crisp instead of trailing behind the input.
 ///
 /// Trackpad and touch scrolling bypasses wheel smoothing and cancels any
 /// in-flight wheel animation cleanly.
@@ -33,7 +34,7 @@ class SmoothScrollController extends ScrollController {
     super.initialScrollOffset,
     super.keepScrollOffset,
     super.debugLabel,
-    this.duration = const Duration(milliseconds: 150),
+    this.duration = const Duration(milliseconds: 90),
     this.curve = Curves.easeOutCubic,
   });
 
@@ -147,7 +148,7 @@ class SmoothScrollWrapper extends StatefulWidget {
   const SmoothScrollWrapper({
     super.key,
     this.controller,
-    this.duration = const Duration(milliseconds: 150),
+    this.duration = const Duration(milliseconds: 90),
     this.curve = Curves.easeOutCubic,
     this.builder,
     this.child,

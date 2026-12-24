@@ -121,6 +121,83 @@ static void hide_tray_icon(MyApplication* self) {
 }
 G_GNUC_END_IGNORE_DEPRECATIONS
 
+static void install_window_css() {
+  GtkCssProvider* provider = gtk_css_provider_new();
+  gtk_css_provider_load_from_data(
+      provider,
+      "headerbar.neomodern-titlebar {"
+      "  background-image: none;"
+      "  background-color: #09090B;"
+      "  border-bottom: 1px solid #27272C;"
+      "  box-shadow: none;"
+      "  min-height: 34px;"
+      "  padding: 0 6px;"
+      "}"
+      "headerbar.neomodern-titlebar:backdrop {"
+      "  background-color: #09090B;"
+      "}"
+      "headerbar.neomodern-titlebar label.neomodern-title {"
+      "  color: #FAFAFA;"
+      "  font-size: 13px;"
+      "  font-weight: 600;"
+      "}"
+      "headerbar.neomodern-titlebar label.neomodern-title-rec {"
+      "  color: #E5484D;"
+      "  font-size: 8px;"
+      "}"
+      "headerbar.neomodern-titlebar button.titlebutton {"
+      "  background-image: none;"
+      "  background-color: transparent;"
+      "  border: none;"
+      "  box-shadow: none;"
+      "  min-width: 26px;"
+      "  min-height: 26px;"
+      "  margin: 0 2px;"
+      "  padding: 0;"
+      "  border-radius: 4px;"
+      "  color: #FAFAFA;"
+      "}"
+      "headerbar.neomodern-titlebar button.titlebutton:hover {"
+      "  background-color: #18181D;"
+      "}"
+      "headerbar.neomodern-titlebar button.titlebutton.close:hover {"
+      "  background-color: #E5484D;"
+      "  color: #FAFAFA;"
+      "}",
+      -1, nullptr);
+  gtk_style_context_add_provider_for_screen(
+      gdk_screen_get_default(), GTK_STYLE_PROVIDER(provider),
+      GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+  g_object_unref(provider);
+}
+
+// A native GTK header bar keeps window dragging, snapping and edge resize on
+// GNOME/Wayland, while the CSS above matches the app's Monochrome + REC
+// canvas instead of the stock grey GTK title bar.
+static void attach_titlebar(GtkWindow* window) {
+  GtkWidget* header = gtk_header_bar_new();
+  gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header), TRUE);
+  gtk_header_bar_set_decoration_layout(GTK_HEADER_BAR(header),
+                                       ":minimize,maximize,close");
+  gtk_style_context_add_class(gtk_widget_get_style_context(header),
+                              "neomodern-titlebar");
+
+  GtkWidget* title_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 7);
+  gtk_widget_set_valign(title_box, GTK_ALIGN_CENTER);
+  GtkWidget* rec = gtk_label_new("\u25cf");
+  gtk_style_context_add_class(gtk_widget_get_style_context(rec),
+                              "neomodern-title-rec");
+  GtkWidget* title = gtk_label_new("NeoModern");
+  gtk_style_context_add_class(gtk_widget_get_style_context(title),
+                              "neomodern-title");
+  gtk_box_pack_start(GTK_BOX(title_box), rec, FALSE, FALSE, 0);
+  gtk_box_pack_start(GTK_BOX(title_box), title, FALSE, FALSE, 0);
+  gtk_widget_show_all(title_box);
+  gtk_header_bar_set_custom_title(GTK_HEADER_BAR(header), title_box);
+  gtk_widget_show_all(header);
+  gtk_window_set_titlebar(window, header);
+}
+
 static gboolean on_window_delete_event(GtkWidget* widget, GdkEvent* event,
                                        gpointer user_data) {
   MyApplication* self = MY_APPLICATION(user_data);
@@ -205,6 +282,7 @@ static void my_application_activate(GApplication* application) {
   gtk_window_set_default_size(window, 1280, 720);
   gtk_window_set_title(window, "NeoModern");
   gtk_window_set_icon_name(window, "neomodern");
+  attach_titlebar(window);
   g_signal_connect(window, "delete-event", G_CALLBACK(on_window_delete_event),
                    self);
 
@@ -284,6 +362,7 @@ static void my_application_startup(GApplication* application) {
   // initialize on non-C Linux desktops (en_US.UTF-8, tr_TR.UTF-8, etc.).
   std::setlocale(LC_NUMERIC, "C");
 
+  install_window_css();
   GtkSettings* settings = gtk_settings_get_default();
   if (settings != nullptr) {
     g_object_set(settings, "gtk-application-prefer-dark-theme", TRUE, nullptr);

@@ -106,6 +106,8 @@ struct CoreState {
     cover_colors: Mutex<HashMap<String, Option<u32>>>,
     metadata_proposals: Mutex<HashMap<(i64, String), Proposal>>,
     track_metadata_proposals: Mutex<HashMap<(i64, String), Proposal>>,
+    /// Post-download matches awaiting user confirmation ("Review tags").
+    tag_reviews: Arc<Mutex<Vec<UiTagReviewItem>>>,
     ui_prefs_path: PathBuf,
     ui_prefs: Mutex<UiPrefs>,
     #[cfg(not(target_os = "android"))]
@@ -1397,6 +1399,20 @@ pub struct UiTrackMatchCandidate {
     pub track: UiMetadataTrackDiff,
 }
 
+/// A downloaded track whose best metadata match was only medium-confidence
+/// (55–84). Shown in the downloads view under "Review tags" for one-click
+/// confirmation instead of being silently dropped.
+#[derive(Debug, Clone)]
+pub struct UiTagReviewItem {
+    pub track_id: i64,
+    pub path: String,
+    pub title: String,
+    pub artist: String,
+    pub suggested_title: String,
+    pub suggested_artist: String,
+    pub score: u8,
+}
+
 #[derive(Debug, Clone)]
 pub struct UiOnlineStatus {
     pub ytdlp_available: bool,
@@ -1535,6 +1551,7 @@ impl From<UiOnlineTrack> for OnlineTrack {
             track_no: t.track_no,
             disc_no: t.disc_no,
             year: t.year,
+            genre: None,
             duration_seconds: t.duration_seconds,
             source_url: t.source_url,
             cover: t.cover,
@@ -2192,6 +2209,8 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
         let post_lyrics = Arc::clone(&lyrics);
         let post_player = Arc::clone(&player);
         let post_session = Arc::clone(&session);
+        let tag_reviews: Arc<Mutex<Vec<UiTagReviewItem>>> = Arc::new(Mutex::new(Vec::new()));
+        let post_tag_reviews = Arc::clone(&tag_reviews);
         let post_tx = event_tx.clone();
         let online = OnlineService::new(
             cache_path.join("online-covers"),
@@ -2209,6 +2228,7 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
                 Arc::clone(&post_lyrics),
                 Arc::clone(&post_player),
                 Arc::clone(&post_session),
+                Arc::clone(&post_tag_reviews),
                 post_tx.clone(),
                 paths,
             );
@@ -2293,6 +2313,7 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
             cover_colors: Mutex::new(HashMap::new()),
             metadata_proposals: Mutex::new(HashMap::new()),
             track_metadata_proposals: Mutex::new(HashMap::new()),
+            tag_reviews,
             ui_prefs_path,
             ui_prefs: Mutex::new(loaded_ui_prefs),
             #[cfg(not(target_os = "android"))]
@@ -4722,6 +4743,7 @@ impl neomodern_core::sync::jam::host::JamOnlineBridge for CoreJamOnlineBridge {
                     track_no: None,
                     disc_no: None,
                     year: None,
+                    genre: None,
                     duration_seconds: None,
                     cover: None,
                     cover_url: None,
@@ -5028,6 +5050,7 @@ pub async fn source_provider_play(
                                 Arc::clone(&lyrics),
                                 Arc::clone(&player),
                                 Arc::clone(&session),
+                                Arc::clone(&state.tag_reviews),
                                 event_tx.clone(),
                                 vec![saved_path],
                             );
@@ -5302,6 +5325,7 @@ pub fn stream_cache_save_to_library(key: String) -> Result<String, String> {
         Arc::clone(&state.lyrics),
         Arc::clone(&state.player),
         Arc::clone(&state.session),
+        Arc::clone(&state.tag_reviews),
         state.event_tx.clone(),
         vec![saved.clone()],
     );
@@ -5312,15 +5336,20 @@ pub fn stream_cache_save_to_library(key: String) -> Result<String, String> {
 /// finish:
 /// 1. Waits briefly for the library scanner to index the new audio file(s).
 /// 2. If `Feature::Metadata` is allowed and the track has missing tags or cover,
-///    runs MusicBrainz matching and auto-applies ONLY high-confidence (>= 85%) matches.
+///    parses the title/uploader into hypotheses, checks them against the
+///    keyless iTunes/Deezer catalogs and MusicBrainz, and auto-applies only
+///    high-confidence (>= 85) matches. Medium-confidence matches (55–84) are
+///    queued for one-click review ("Review tags") instead of being dropped.
 /// 3. If `Feature::Lyrics` is allowed, pre-fetches synced/plain lyrics via LRCLIB
 ///    so downloaded tracks are ready for offline playback.
+#[allow(clippy::too_many_arguments)]
 fn spawn_post_download_pipeline(
     lib: Arc<Library>,
     metadata: Arc<MetadataService>,
     lyrics: Arc<LyricsService>,
     player: Arc<Player>,
     session: Arc<SessionStore>,
+    tag_reviews: Arc<Mutex<Vec<UiTagReviewItem>>>,
     event_tx: broadcast::Sender<UiEvent>,
     paths: Vec<PathBuf>,
 ) {
@@ -5338,6 +5367,7 @@ fn spawn_post_download_pipeline(
             };
             rt.block_on(async move {
                 const AUTO_APPLY_MIN_SCORE: u8 = 85;
+                const REVIEW_MIN_SCORE: u8 = 55;
                 let mut any_updated = false;
 
                 for (idx, path) in paths.into_iter().enumerate() {
@@ -5362,7 +5392,8 @@ fn spawn_post_download_pipeline(
                         continue;
                     };
 
-                    // Step 1: High-confidence MusicBrainz tag & cover completion when incomplete.
+                    // Step 1: multi-tier metadata chain (MusicBrainz + keyless
+                    // iTunes/Deezer catalogs) with title/uploader hypotheses.
                     if session.net_allowed(Feature::Metadata) {
                         let album_trimmed = row.album.trim();
                         let album_missing = album_trimmed.is_empty()
@@ -5375,16 +5406,24 @@ fn spawn_post_download_pipeline(
                             .flatten()
                             .and_then(|a| a.cover)
                             .is_none();
+                        let title_looks_split = row.title.contains(" - ")
+                            || row.title.contains(" – ")
+                            || row.title.contains(" — ")
+                            || row.title.contains(" | ")
+                            || row.artist.contains(" - Topic");
 
-                        if album_missing || year_missing || track_no_missing || cover_missing {
-                            let mut best =
-                                metadata
-                                    .match_track(&lib, row.id)
-                                    .await
-                                    .ok()
-                                    .and_then(|cands| {
-                                        cands.into_iter().find(|c| c.score >= AUTO_APPLY_MIN_SCORE)
-                                    });
+                        if album_missing
+                            || year_missing
+                            || track_no_missing
+                            || cover_missing
+                            || title_looks_split
+                        {
+                            let cands =
+                                metadata.match_track(&lib, row.id).await.unwrap_or_default();
+                            let mut best = cands
+                                .iter()
+                                .find(|c| c.score >= AUTO_APPLY_MIN_SCORE)
+                                .cloned();
                             if best.is_none() {
                                 let acoustid_key = session.acoustid_api_key();
                                 if !acoustid_key.is_empty() {
@@ -5408,10 +5447,32 @@ fn spawn_post_download_pipeline(
                                 {
                                     refresh_player_meta(&lib, &player, &outcome.updated_paths);
                                     any_updated = true;
+                                    tag_reviews
+                                        .lock()
+                                        .unwrap_or_else(|e| e.into_inner())
+                                        .retain(|r| r.track_id != row.id);
                                     if let Ok(Some(refreshed)) = lib.track_row_by_path(&path_str) {
                                         row = refreshed;
                                     }
                                 }
+                            } else if let Some(guess) =
+                                cands.first().filter(|c| c.score >= REVIEW_MIN_SCORE)
+                            {
+                                // Medium confidence: keep it for a one-click
+                                // review instead of dropping it silently.
+                                let mut queue =
+                                    tag_reviews.lock().unwrap_or_else(|e| e.into_inner());
+                                queue.retain(|r| r.track_id != row.id);
+                                queue.push(UiTagReviewItem {
+                                    track_id: row.id,
+                                    path: path_str.clone(),
+                                    title: row.title.clone(),
+                                    artist: row.artist.clone(),
+                                    suggested_title: guess.title.clone(),
+                                    suggested_artist: guess.artist.clone(),
+                                    score: guess.score,
+                                });
+                                any_updated = true;
                             }
                             // If album cover is still missing (e.g. MusicBrainz below 85% or CAA 404),
                             // try iTunes (1000×1000) -> Deezer (1000×1000) directly.
@@ -6096,7 +6157,34 @@ pub async fn metadata_apply_track(track_id: i64, candidate_id: String) -> Result
             .join("; ");
         return Err(msg);
     }
+    // Applying a match (manually or from the review queue) clears the
+    // pending "Review tags" entry for this track.
+    state
+        .tag_reviews
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|r| r.track_id != track_id);
     Ok(u32::try_from(outcome.updated).unwrap_or(u32::MAX))
+}
+
+/// Downloaded tracks whose best metadata match was medium-confidence and
+/// are waiting for a one-click review.
+pub fn metadata_tag_review_queue() -> Result<Vec<UiTagReviewItem>, String> {
+    Ok(core()?
+        .tag_reviews
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone())
+}
+
+/// Removes one track from the review queue (dismissed or after applying).
+pub fn metadata_tag_review_dismiss(track_id: i64) -> Result<(), String> {
+    core()?
+        .tag_reviews
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|r| r.track_id != track_id);
+    Ok(())
 }
 
 // ---------------------------------------------------------------------

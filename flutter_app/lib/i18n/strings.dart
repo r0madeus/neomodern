@@ -206,6 +206,8 @@ class AppStrings {
     'Replace': 'Değiştir',
     'Edit cover': 'Kapağı düzenle',
     'Done': 'Bitti',
+    'Review tags': 'Etiketleri İncele',
+    'Review': 'İncele',
 
     // Songs view
     'Search songs, artists, albums...': 'Şarkı, sanatçı, albüm ara...',

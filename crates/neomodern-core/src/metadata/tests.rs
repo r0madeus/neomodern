@@ -937,3 +937,99 @@ fn live_musicbrainz_search_and_lookup() {
         println!("cover bytes: {:?}", cover.map(|c| c.len()));
     });
 }
+
+fn serve_json_once(body: &'static str, hits: Arc<AtomicUsize>) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { break };
+            let mut buf = [0u8; 4096];
+            let _ = stream.read(&mut buf);
+            hits.fetch_add(1, Ordering::SeqCst);
+            let raw = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = stream.write_all(raw.as_bytes());
+        }
+    });
+    format!("http://{addr}")
+}
+
+#[test]
+fn soft_duration_band_and_catalog_scoring() {
+    use super::catalog::CatalogHit;
+    use super::scoring::{DURATION_SOFT_MS, duration_within, score_catalog_hit};
+
+    assert_eq!(DURATION_SOFT_MS, 15_000);
+    // A 12 s longer YouTube clip is kept; 16 s away is rejected.
+    assert!(duration_within(Some(200_000), Some(212_000)));
+    assert!(!duration_within(Some(200_000), Some(216_000)));
+
+    let hit = CatalogHit {
+        source_id: "itunes:1".into(),
+        source: "iTunes",
+        title: "Time".into(),
+        artist: "Pink Floyd".into(),
+        album: "The Dark Side of the Moon".into(),
+        year: Some(1973),
+        track_no: Some(4),
+        genre: Some("Rock".into()),
+        cover_url: None,
+        duration_ms: Some(413_000),
+    };
+    let exact = score_catalog_hit("Time", "Pink Floyd", Some(413_000), &hit);
+    let clip = score_catalog_hit("Time", "Pink Floyd", Some(425_000), &hit);
+    let wrong = score_catalog_hit("Comfortably Numb", "Someone Else", Some(413_000), &hit);
+    assert!(exact >= 95, "{exact}");
+    assert!(clip < exact && clip >= 85, "clip {clip} exact {exact}");
+    assert!(wrong < 50, "{wrong}");
+}
+
+#[test]
+fn match_track_merges_catalog_hits_writes_genre_and_undo_restores_it() {
+    let env = env();
+    let mock = Mock::start(handler());
+    let itunes_hits = Arc::new(AtomicUsize::new(0));
+    let deezer_hits = Arc::new(AtomicUsize::new(0));
+    let itunes = serve_json_once(
+        r#"{"resultCount":1,"results":[{"trackId":1,"trackName":"Night Signals","artistName":"The Lanterns","collectionName":"Night Signals (Catalog Edition)","releaseDate":"2019-01-01T00:00:00Z","trackNumber":1,"primaryGenreName":"rock","artworkUrl100":"https://img.example.invalid/100x100bb.jpg","trackTimeMillis":1000}]}"#,
+        Arc::clone(&itunes_hits),
+    );
+    let deezer = serve_json_once(r#"{"data":[]}"#, Arc::clone(&deezer_hits));
+    let svc = MetadataService::with_config_and_catalog(
+        mock.config(),
+        super::catalog::CatalogConfig {
+            itunes_base_url: itunes,
+            deezer_base_url: deezer,
+        },
+    )
+    .unwrap();
+    let track_id = env.lib.album(env.album_id()).unwrap().tracks[0].id;
+
+    let candidates = block_on(svc.match_track(&env.lib, track_id)).unwrap();
+    assert!(itunes_hits.load(Ordering::SeqCst) >= 1);
+    assert!(deezer_hits.load(Ordering::SeqCst) >= 1);
+    let cat = candidates
+        .iter()
+        .find(|c| c.recording_id == "itunes:1")
+        .expect("catalog candidate present");
+    assert_eq!(cat.format.as_deref(), Some("iTunes"));
+    assert_eq!(cat.artist, "The Lanterns");
+    let fields: Vec<&str> = cat.track.fields.iter().map(|f| f.field).collect();
+    assert!(
+        fields.contains(&"genre"),
+        "genre should be proposed: {fields:?}"
+    );
+    assert_eq!(cat.proposal.tracks[0].genre.as_deref(), Some("Rock"));
+
+    let outcome = block_on(svc.apply(&env.lib, cat.proposal.clone(), None)).unwrap();
+    assert_eq!(outcome.updated, 1);
+    let tag = read_tags(&env.files[0]).unwrap();
+    assert_eq!(tag.genre.as_deref(), Some("Rock"));
+
+    // Undo restores the previous genre (none).
+    block_on(svc.undo(&env.lib, outcome.batch_id, None)).unwrap();
+    assert_eq!(read_tags(&env.files[0]).unwrap().genre, None);
+}

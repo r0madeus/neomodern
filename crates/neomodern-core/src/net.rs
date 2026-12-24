@@ -314,6 +314,8 @@ mod tests {
             ("metadata/musicbrainz.rs", "client_builder()", 1),
             // AcoustID audio fingerprint lookup: gated by Feature::Metadata in AcoustIdClient::lookup().
             ("metadata/acoustid.rs", "client_builder()", 1),
+            // Keyless iTunes/Deezer metadata catalogs: gated by Feature::Metadata in CatalogClient::http().
+            ("metadata/catalog.rs", "client_builder()", 1),
             // Online search, streaming, downloads and artist info: via OnlineService::http().
             ("online/mod.rs", "client_builder()", 1),
             ("online/mod.rs", "reqwest::Client::new()", 1),

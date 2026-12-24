@@ -7,7 +7,9 @@
 //! - Android arm64: `NeoModern-*-android-arm64.apk` (release-signed; skips `-testkey`)
 //!
 //! Every downloaded artifact is verified against the release's `SHA256SUMS.txt`
-//! before being exposed to the platform installer.
+//! and its detached Minisign signature before being exposed to the platform
+//! installer. The public key is compiled into the app, so even a compromised
+//! GitHub account cannot publish an update this copy would install.
 
 use crate::net::{Feature, NetPolicy};
 use serde::{Deserialize, Serialize};
@@ -22,10 +24,17 @@ pub const RELEASES_PREFIX: &str = "https://github.com/r0madeus/neomodern/release
 const DOWNLOAD_PREFIX: &str = "https://github.com/r0madeus/neomodern/releases/download/";
 /// Unified checksum list uploaded by the release workflow.
 const UNIFIED_SUMS: &str = "SHA256SUMS.txt";
-/// Legacy/per-platform checksum lists accepted as fallback.
-const APK_SUMS: &str = "SHA256SUMS-android.txt";
-const WINDOWS_SUMS: &str = "SHA256SUMS-windows.txt";
-const LINUX_SUMS: &str = "SHA256SUMS-linux.txt";
+/// Detached Minisign signature of [`UNIFIED_SUMS`] (`minisign -S ... -x`).
+const UNIFIED_SUMS_SIGNATURE: &str = "SHA256SUMS.txt.minisig";
+/// Minisign (Ed25519) public key that signs the release checksum list.
+/// The matching secret key lives only in the release workflow's
+/// `MINISIGN_SECRET_KEY` secret (docs/UPDATE-SIGNING.md).
+pub const UPDATE_PUBLIC_KEY: &str = "RWSPJSbadTp/0WY156M5N0VuYyCMYHtGjODjx6BAX0OlSqkajdoMYQrY";
+/// Upper bounds for the two small metadata downloads.
+const MAX_SUMS_BYTES: usize = 1024 * 1024;
+const MAX_SIGNATURE_BYTES: usize = 64 * 1024;
+/// Shown when a release's checksum list is missing, unsigned or tampered with.
+const BAD_SIGNATURE: &str = "The update signature is invalid. Refusing the update.";
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -79,14 +88,6 @@ impl PlatformTarget {
             Self::AndroidArm64 => {
                 name.starts_with("NeoModern-") && name.ends_with("-android-arm64.apk")
             }
-        }
-    }
-
-    fn fallback_sums_name(self) -> &'static str {
-        match self {
-            Self::WindowsX64 => WINDOWS_SUMS,
-            Self::LinuxAppImage => LINUX_SUMS,
-            Self::AndroidArm64 => APK_SUMS,
         }
     }
 
@@ -193,30 +194,58 @@ struct Asset {
     browser_download_url: String,
 }
 
-/// Picks the release artifact and its checksum list for `target`.
-fn pick_asset_for(assets: &[Asset], target: PlatformTarget) -> Option<(Asset, Asset)> {
-    pick_asset_for_prefix(assets, target, DOWNLOAD_PREFIX)
-}
-
+/// Picks the release artifact, its checksum list and the detached Minisign
+/// signature of that list for `target`. Releases without a signature are not
+/// installable.
 fn pick_asset_for_prefix(
     assets: &[Asset],
     target: PlatformTarget,
     allowed_prefix: &str,
-) -> Option<(Asset, Asset)> {
+) -> Option<(Asset, Asset, Asset)> {
     let ok = |a: &&Asset| a.browser_download_url.starts_with(allowed_prefix);
     let artifact = assets
         .iter()
         .filter(ok)
         .find(|a| target.matches_asset(&a.name))?;
-    let sums = assets
+    let sums = assets.iter().filter(ok).find(|a| a.name == UNIFIED_SUMS)?;
+    let signature = assets
         .iter()
         .filter(ok)
-        .find(|a| a.name == UNIFIED_SUMS)
-        .or_else(|| {
-            let fallback = target.fallback_sums_name();
-            assets.iter().filter(ok).find(|a| a.name == fallback)
-        })?;
-    Some((artifact.clone(), sums.clone()))
+        .find(|a| a.name == UNIFIED_SUMS_SIGNATURE)?;
+    Some((artifact.clone(), sums.clone(), signature.clone()))
+}
+
+/// Picks the release artifact and its signed checksum list from the project's
+/// own release downloads.
+fn pick_asset_for(assets: &[Asset], target: PlatformTarget) -> Option<(Asset, Asset, Asset)> {
+    pick_asset_for_prefix(assets, target, DOWNLOAD_PREFIX)
+}
+
+/// Downloads a small metadata file (checksum list or signature) with an
+/// upper bound on its size.
+async fn fetch_small(http: &reqwest::Client, url: &str, limit: usize) -> Result<Vec<u8>, String> {
+    let resp = http
+        .get(url)
+        .send()
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(|e| e.to_string())?;
+    crate::net::read_body_limited(resp, limit)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Verifies the detached Minisign signature of `SHA256SUMS.txt` against the
+/// compiled-in public key and returns the signed list as text. Only pre-hashed
+/// Ed25519 signatures are accepted (`allow_legacy = false`).
+fn verify_checksum_list(list: &[u8], signature: &str, public_key: &str) -> Result<String, String> {
+    let key = minisign_verify::PublicKey::from_base64(public_key.trim())
+        .map_err(|_| "The built-in update public key is invalid.".to_owned())?;
+    let sig =
+        minisign_verify::Signature::decode(signature).map_err(|_| BAD_SIGNATURE.to_owned())?;
+    key.verify(list, &sig, false)
+        .map_err(|_| BAD_SIGNATURE.to_owned())?;
+    String::from_utf8(list.to_vec()).map_err(|_| BAD_SIGNATURE.to_owned())
 }
 
 /// The SHA-256 listed for `name` in a `sha256sum` list.
@@ -375,6 +404,7 @@ pub async fn download_update_detailed(
         policy,
         dir,
         explicit_base,
+        UPDATE_PUBLIC_KEY,
         progress,
     )
     .await
@@ -396,6 +426,7 @@ pub async fn download_apk(
         policy,
         dir,
         None,
+        UPDATE_PUBLIC_KEY,
         progress,
     )
     .await
@@ -438,6 +469,7 @@ async fn download_for_target_at(
     policy: &NetPolicy,
     dir: &Path,
     explicit_base: Option<&Path>,
+    public_key: &str,
     progress: &(dyn Fn(DownloadProgress) + Sync),
 ) -> Result<DownloadOutcome, String> {
     let gate = || policy.require(Feature::Updates).map_err(str::to_owned);
@@ -446,20 +478,23 @@ async fn download_for_target_at(
         .await
         .map_err(|e| e.to_string())?
         .ok_or("NeoModern is up to date.")?;
-    let (artifact, sums) = pick_asset_for_prefix(&release.assets, target, allowed_download_prefix)
-        .ok_or_else(|| target.missing_asset_message().to_owned())?;
+    let (artifact, sums, signature_asset) =
+        pick_asset_for_prefix(&release.assets, target, allowed_download_prefix)
+            .ok_or_else(|| target.missing_asset_message().to_owned())?;
     let http = client(Duration::from_secs(15 * 60)).map_err(|e| e.to_string())?;
 
+    // The checksum list only counts if its Minisign signature verifies against
+    // the compiled-in public key; nothing is downloaded or installed otherwise.
     gate()?;
-    let list = http
-        .get(&sums.browser_download_url)
-        .send()
-        .await
-        .and_then(reqwest::Response::error_for_status)
-        .map_err(|e| e.to_string())?
-        .text()
-        .await
-        .map_err(|e| e.to_string())?;
+    let list_bytes = fetch_small(&http, &sums.browser_download_url, MAX_SUMS_BYTES).await?;
+    let sig_bytes = fetch_small(
+        &http,
+        &signature_asset.browser_download_url,
+        MAX_SIGNATURE_BYTES,
+    )
+    .await?;
+    let sig_text = std::str::from_utf8(&sig_bytes).map_err(|_| BAD_SIGNATURE.to_owned())?;
+    let list = verify_checksum_list(&list_bytes, sig_text, public_key)?;
     let expected = checksum_for(&list, &artifact.name)
         .ok_or_else(|| format!("{} is not in {}", artifact.name, sums.name))?;
 
@@ -826,6 +861,22 @@ mod tests {
         }
     }
 
+    /// Test-only Minisign key pair (generated for these tests; never the
+    /// production key in `UPDATE_PUBLIC_KEY`).
+    const TEST_PUBLIC_KEY: &str = "RWRBPBiBlO3FRvBfNJ5KDTML0hqYKOybVamkZ70j0AEny3H0qKNbDrhY";
+    const TEST_ASSET: &str = "NeoModern_99.0.0_x64-setup.exe";
+    const TEST_DIGEST: &str = "dd2aa8e0d42d199f041ad8801d416b8b1aa939b0fb679d1cc646b0aad7b5e352";
+    const TEST_SIG_GOOD: &str = "untrusted comment: signature from minisign secret key
+RURBPBiBlO3FRmhCwd2zNVHsdnMApNOQn8vH/H7ALk4ELDUaPpCmO+OnfYS3VUocibU8YKKdy+qb95fttGeNfgO8yYr8PAiCLQs=
+trusted comment: timestamp:1798118312\tfile:test-sums-good.txt\thashed
+cULq9MeADHhnC93TijQDo2wx0vpGtKaJmdfPTl63hBj274f6JBJCU1Y/az0sriPHtujtqoBhrOGt4bEiOeKaBQ==";
+    const TEST_SIG_BAD: &str = "untrusted comment: signature from minisign secret key
+RURBPBiBlO3FRtVmRkwBu8ixK5cY2IgTGDgEWCEHkuFxgUt/XVnMPNO8N7vA3c7WasJhHGsJ8TsZ+QmSEOLFCpJTsCbMol4VQwA=
+trusted comment: timestamp:1798118312\tfile:test-sums-bad.txt\thashed
+tul/tZ/JosEzAGe+g6mtB21GKT9Vd3b2kc6TAm2kqpDcrnxcoVF2djP3Vgg60Pts7VmdtN8j6AK4ZbeXoVPdAw==";
+    const TEST_BAD_DIGEST: &str =
+        "0000000000000000000000000000000000000000000000000000000000000000";
+
     #[test]
     fn skips_incomplete_releases_without_assets_or_checksums() {
         let base = "https://github.com/r0madeus/neomodern/releases/download/v1.0.0/";
@@ -852,7 +903,7 @@ mod tests {
             assert!(!is_release_complete(&without_sums));
             assert!(!can_install(&without_sums));
 
-            let complete = Release {
+            let unsigned = Release {
                 tag_name: "v1.0.0".into(),
                 html_url: "https://github.com/r0madeus/neomodern/releases/tag/v1.0.0".into(),
                 draft: false,
@@ -862,13 +913,30 @@ mod tests {
                     asset("SHA256SUMS.txt", &format!("{base}SHA256SUMS.txt")),
                 ],
             };
+            assert!(!is_release_complete(&unsigned));
+            assert!(!can_install(&unsigned));
+
+            let complete = Release {
+                tag_name: "v1.0.0".into(),
+                html_url: "https://github.com/r0madeus/neomodern/releases/tag/v1.0.0".into(),
+                draft: false,
+                prerelease: false,
+                assets: vec![
+                    asset("NeoModern_1.0.0_x64-setup.exe", &format!("{base}a.exe")),
+                    asset("SHA256SUMS.txt", &format!("{base}SHA256SUMS.txt")),
+                    asset(
+                        UNIFIED_SUMS_SIGNATURE,
+                        &format!("{base}{UNIFIED_SUMS_SIGNATURE}"),
+                    ),
+                ],
+            };
             assert!(is_release_complete(&complete));
             assert!(can_install(&complete));
         }
     }
 
     #[test]
-    fn picks_platform_assets_with_unified_or_fallback_sums() {
+    fn picks_platform_assets_with_signed_checksums() {
         let base = "https://github.com/r0madeus/neomodern/releases/download/v1.0.0/";
         let assets = vec![
             asset(
@@ -886,40 +954,93 @@ mod tests {
             ),
             asset("NeoModern-1.0.0-android-arm64.apk", &format!("{base}r.apk")),
             asset("SHA256SUMS.txt", &format!("{base}SHA256SUMS.txt")),
+            asset(
+                UNIFIED_SUMS_SIGNATURE,
+                &format!("{base}{UNIFIED_SUMS_SIGNATURE}"),
+            ),
         ];
 
-        let (win, sums) = pick_asset_for(&assets, PlatformTarget::WindowsX64).unwrap();
+        let (win, sums, sig) = pick_asset_for(&assets, PlatformTarget::WindowsX64).unwrap();
         assert_eq!(win.name, "NeoModern_1.0.0_x64-setup.exe");
         assert_eq!(sums.name, "SHA256SUMS.txt");
+        assert_eq!(sig.name, "SHA256SUMS.txt.minisig");
 
-        let (lin, sums) = pick_asset_for(&assets, PlatformTarget::LinuxAppImage).unwrap();
+        let (lin, sums, sig) = pick_asset_for(&assets, PlatformTarget::LinuxAppImage).unwrap();
         assert_eq!(lin.name, "NeoModern-1.0.0-linux-x86_64.AppImage");
         assert_eq!(sums.name, "SHA256SUMS.txt");
+        assert_eq!(sig.name, "SHA256SUMS.txt.minisig");
 
-        let (apk, sums) = pick_asset_for(&assets, PlatformTarget::AndroidArm64).unwrap();
+        let (apk, sums, sig) = pick_asset_for(&assets, PlatformTarget::AndroidArm64).unwrap();
         assert_eq!(apk.name, "NeoModern-1.0.0-android-arm64.apk");
         assert_eq!(sums.name, "SHA256SUMS.txt");
+        assert_eq!(sig.name, "SHA256SUMS.txt.minisig");
 
-        // Legacy per-platform checksum fallback still works.
+        // A release with a checksum list but no signature is not installable,
+        // and the old per-platform lists are no longer accepted.
+        assert!(pick_asset_for(&assets[..6], PlatformTarget::AndroidArm64).is_none());
+        assert!(pick_asset_for(&assets[..6], PlatformTarget::WindowsX64).is_none());
         let legacy_android = vec![
             asset("NeoModern-1.0.0-android-arm64.apk", &format!("{base}r.apk")),
             asset("SHA256SUMS-android.txt", &format!("{base}sums")),
+            asset(
+                UNIFIED_SUMS_SIGNATURE,
+                &format!("{base}{UNIFIED_SUMS_SIGNATURE}"),
+            ),
         ];
-        let (_, fallback_sums) =
-            pick_asset_for(&legacy_android, PlatformTarget::AndroidArm64).unwrap();
-        assert_eq!(fallback_sums.name, "SHA256SUMS-android.txt");
+        assert!(pick_asset_for(&legacy_android, PlatformTarget::AndroidArm64).is_none());
 
-        // Only a test-key APK, missing sums, or foreign URL: rejected.
+        // Only a test-key APK, or any asset hosted off the release prefix:
+        // rejected.
         assert!(pick_asset_for(&assets[..4], PlatformTarget::AndroidArm64).is_none());
         assert!(pick_asset_for(&assets[..5], PlatformTarget::AndroidArm64).is_none());
-        let foreign = vec![
+        let foreign_artifact = vec![
             asset(
                 "NeoModern-1.0.0-android-arm64.apk",
                 "https://example.com/r.apk",
             ),
             assets[5].clone(),
+            assets[6].clone(),
         ];
-        assert!(pick_asset_for(&foreign, PlatformTarget::AndroidArm64).is_none());
+        assert!(pick_asset_for(&foreign_artifact, PlatformTarget::AndroidArm64).is_none());
+        let foreign_signature = vec![
+            assets[4].clone(),
+            assets[5].clone(),
+            asset(
+                UNIFIED_SUMS_SIGNATURE,
+                "https://example.com/SHA256SUMS.txt.minisig",
+            ),
+        ];
+        assert!(pick_asset_for(&foreign_signature, PlatformTarget::AndroidArm64).is_none());
+    }
+
+    #[test]
+    fn verifies_the_minisign_signature_of_the_checksum_list() {
+        let good = format!("{TEST_DIGEST}  {TEST_ASSET}\n");
+        assert_eq!(
+            verify_checksum_list(good.as_bytes(), TEST_SIG_GOOD, TEST_PUBLIC_KEY).unwrap(),
+            good
+        );
+
+        // A tampered list no longer matches the signature.
+        let tampered = format!("{}  {TEST_ASSET}\n", "f".repeat(64));
+        assert_eq!(
+            verify_checksum_list(tampered.as_bytes(), TEST_SIG_GOOD, TEST_PUBLIC_KEY).unwrap_err(),
+            BAD_SIGNATURE
+        );
+        // A signature made for a different list is refused too.
+        let bad = format!("{TEST_BAD_DIGEST}  {TEST_ASSET}\n");
+        assert_eq!(
+            verify_checksum_list(bad.as_bytes(), TEST_SIG_GOOD, TEST_PUBLIC_KEY).unwrap_err(),
+            BAD_SIGNATURE
+        );
+        // Empty, garbage or foreign-key signatures never pass.
+        assert!(verify_checksum_list(good.as_bytes(), "", TEST_PUBLIC_KEY).is_err());
+        assert!(verify_checksum_list(good.as_bytes(), "not a signature", TEST_PUBLIC_KEY).is_err());
+        // Public example key from the minisign-verify docs; not a secret.
+        let other_key = "RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3"; // gitleaks:allow
+        assert!(verify_checksum_list(good.as_bytes(), TEST_SIG_GOOD, other_key).is_err());
+        // The production key is a valid Minisign public key.
+        assert!(minisign_verify::PublicKey::from_base64(UPDATE_PUBLIC_KEY).is_ok());
     }
 
     #[test]
@@ -952,6 +1073,7 @@ mod tests {
                 &policy,
                 dir.path(),
                 None,
+                TEST_PUBLIC_KEY,
                 &|_| {},
             ))
             .unwrap_err();
@@ -992,35 +1114,43 @@ mod tests {
         base
     }
 
+    fn release_json(base: &str, include_signature: bool) -> String {
+        let mut assets = format!(
+            r#"{{"name":"{TEST_ASSET}","browser_download_url":"{base}/setup.exe"}},{{"name":"SHA256SUMS.txt","browser_download_url":"{base}/SHA256SUMS.txt"}}"#
+        );
+        if include_signature {
+            assets.push_str(&format!(
+                r#",{{"name":"SHA256SUMS.txt.minisig","browser_download_url":"{base}/SHA256SUMS.txt.minisig"}}"#
+            ));
+        }
+        format!(
+            r#"{{"tag_name":"v99.0.0","html_url":"https://github.com/r0madeus/neomodern/releases/tag/v99.0.0","assets":[{assets}]}}"#
+        )
+    }
+
     #[test]
-    fn downloads_and_verifies_checksum_and_rejects_corruption() {
+    fn downloads_and_verifies_signed_checksums_and_rejects_corruption() {
         let payload = "fake-installer-binary-payload-for-neomodern";
+        // The test fixture digest is the real SHA-256 of the payload.
         let digest: String = Sha256::digest(payload.as_bytes())
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
-        let asset_name = "NeoModern_99.0.0_x64-setup.exe";
-
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let addr = listener.local_addr().unwrap();
-        drop(listener);
-        let _ = addr;
-
-        // Happy path: valid SHA-256.
-        let base_ok = serve_routes(vec![
-            ("/SHA256SUMS.txt", format!("{digest}  {asset_name}\n")),
-            ("/setup.exe", payload.to_owned()),
-        ]);
-        let release_ok = format!(
-            r#"{{"tag_name":"v99.0.0","html_url":"https://github.com/r0madeus/neomodern/releases/tag/v99.0.0","assets":[{{"name":"{asset_name}","browser_download_url":"{base_ok}/setup.exe"}},{{"name":"SHA256SUMS.txt","browser_download_url":"{base_ok}/SHA256SUMS.txt"}}]}}"#
-        );
-        let latest_ok = serve_routes(vec![("/latest", release_ok)]);
+        assert_eq!(digest, TEST_DIGEST);
 
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .unwrap();
         let policy = NetPolicy::default();
+
+        // Happy path: valid signature and matching SHA-256.
+        let base_ok = serve_routes(vec![
+            ("/SHA256SUMS.txt", format!("{digest}  {TEST_ASSET}\n")),
+            ("/SHA256SUMS.txt.minisig", TEST_SIG_GOOD.to_owned()),
+            ("/setup.exe", payload.to_owned()),
+        ]);
+        let latest_ok = serve_routes(vec![("/latest", release_json(&base_ok, true))]);
         let dir = tempfile::tempdir().unwrap();
         let last_progress = std::sync::Mutex::new(None::<DownloadProgress>);
         let outcome = rt
@@ -1032,12 +1162,13 @@ mod tests {
                 &policy,
                 dir.path(),
                 None,
+                TEST_PUBLIC_KEY,
                 &|p| {
                     *last_progress.lock().unwrap() = Some(p);
                 },
             ))
             .unwrap();
-        assert_eq!(outcome.path, dir.path().join(asset_name));
+        assert_eq!(outcome.path, dir.path().join(TEST_ASSET));
         assert!(!outcome.used_delta);
         assert_eq!(outcome.downloaded_bytes, payload.len() as u64);
         assert_eq!(outcome.final_bytes, payload.len() as u64);
@@ -1046,16 +1177,17 @@ mod tests {
         assert_eq!(prog.received, payload.len() as u64);
         assert_eq!(prog.total, Some(payload.len() as u64));
 
-        // Corrupted payload: rejected and partial file cleaned up.
-        let bad_digest = "0".repeat(64);
+        // Signed list with the wrong digest for the payload: checksum
+        // mismatch, partial file cleaned up.
         let base_bad = serve_routes(vec![
-            ("/SHA256SUMS.txt", format!("{bad_digest}  {asset_name}\n")),
+            (
+                "/SHA256SUMS.txt",
+                format!("{TEST_BAD_DIGEST}  {TEST_ASSET}\n"),
+            ),
+            ("/SHA256SUMS.txt.minisig", TEST_SIG_BAD.to_owned()),
             ("/setup.exe", payload.to_owned()),
         ]);
-        let release_bad = format!(
-            r#"{{"tag_name":"v99.0.0","html_url":"https://github.com/r0madeus/neomodern/releases/tag/v99.0.0","assets":[{{"name":"{asset_name}","browser_download_url":"{base_bad}/setup.exe"}},{{"name":"SHA256SUMS.txt","browser_download_url":"{base_bad}/SHA256SUMS.txt"}}]}}"#
-        );
-        let latest_bad = serve_routes(vec![("/latest", release_bad)]);
+        let latest_bad = serve_routes(vec![("/latest", release_json(&base_bad, true))]);
         let dir_bad = tempfile::tempdir().unwrap();
         let err = rt
             .block_on(download_for_target_at(
@@ -1066,12 +1198,73 @@ mod tests {
                 &policy,
                 dir_bad.path(),
                 None,
+                TEST_PUBLIC_KEY,
                 &|_| {},
             ))
             .unwrap_err();
         assert!(err.contains("checksum mismatch"), "unexpected error: {err}");
-        assert!(!dir_bad.path().join(format!("{asset_name}.part")).exists());
-        assert!(!dir_bad.path().join(asset_name).exists());
+        assert!(!dir_bad.path().join(format!("{TEST_ASSET}.part")).exists());
+        assert!(!dir_bad.path().join(TEST_ASSET).exists());
+
+        // Tampered checksum list under a valid signature for another list:
+        // refused before the installer is downloaded.
+        let base_tampered = serve_routes(vec![
+            (
+                "/SHA256SUMS.txt",
+                format!("{}  {TEST_ASSET}\n", "f".repeat(64)),
+            ),
+            ("/SHA256SUMS.txt.minisig", TEST_SIG_GOOD.to_owned()),
+            ("/setup.exe", payload.to_owned()),
+        ]);
+        let latest_tampered = serve_routes(vec![("/latest", release_json(&base_tampered, true))]);
+        let dir_tampered = tempfile::tempdir().unwrap();
+        let err = rt
+            .block_on(download_for_target_at(
+                &format!("{latest_tampered}/latest"),
+                &base_tampered,
+                PlatformTarget::WindowsX64,
+                "0.12.0",
+                &policy,
+                dir_tampered.path(),
+                None,
+                TEST_PUBLIC_KEY,
+                &|_| {},
+            ))
+            .unwrap_err();
+        assert_eq!(err, BAD_SIGNATURE);
+        assert!(!dir_tampered.path().join(TEST_ASSET).exists());
+        assert!(
+            !dir_tampered
+                .path()
+                .join(format!("{TEST_ASSET}.part"))
+                .exists()
+        );
+
+        // A release without the signature asset is not installable.
+        let base_unsigned = serve_routes(vec![
+            ("/SHA256SUMS.txt", format!("{digest}  {TEST_ASSET}\n")),
+            ("/setup.exe", payload.to_owned()),
+        ]);
+        let latest_unsigned = serve_routes(vec![("/latest", release_json(&base_unsigned, false))]);
+        let dir_unsigned = tempfile::tempdir().unwrap();
+        let err = rt
+            .block_on(download_for_target_at(
+                &format!("{latest_unsigned}/latest"),
+                &base_unsigned,
+                PlatformTarget::WindowsX64,
+                "0.12.0",
+                &policy,
+                dir_unsigned.path(),
+                None,
+                TEST_PUBLIC_KEY,
+                &|_| {},
+            ))
+            .unwrap_err();
+        assert!(
+            err.contains("no Windows installer"),
+            "unexpected error: {err}"
+        );
+        assert!(!dir_unsigned.path().join(TEST_ASSET).exists());
     }
 
     #[test]

@@ -688,6 +688,44 @@ jobs:
           sha256sum -c SHA256SUMS.txt
           ls -lh "$assets_dir"
 
+      # Signs SHA256SUMS.txt with the update signing key; the app verifies the
+      # signature against the public key compiled into crates/neomodern-core
+      # (docs/UPDATE-SIGNING.md). Fails closed: without the secret no release
+      # is published.
+      - name: Sign checksums (Minisign Ed25519)
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          assets_dir="$RUNNER_TEMP/release-assets"
+          if [ -z "${MINISIGN_SECRET_KEY:-}" ]; then
+            echo "::error::MINISIGN_SECRET_KEY secret is not set; refusing to publish an unsigned update (docs/UPDATE-SIGNING.md)."
+            exit 1
+          fi
+          # Minisign 2.0.1 (the version that generated the key), pinned by
+          # version and SHA-256.
+          minisign_version=2.0.1
+          minisign_sha256=a6e6f0eb5affcd13b730fcd04acc0537c9260ef03eee0b510af2c35255c4273d
+          curl -fsSL -o "$RUNNER_TEMP/minisign.tar.gz" \
+            "https://github.com/jedisct1/minisign/releases/download/${minisign_version}/minisign-${minisign_version}-linux.tar.gz"
+          echo "${minisign_sha256}  $RUNNER_TEMP/minisign.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/minisign"
+          tar -xzf "$RUNNER_TEMP/minisign.tar.gz" -C "$RUNNER_TEMP/minisign"
+          minisign_bin="$RUNNER_TEMP/minisign/minisign-linux/x86_64/minisign"
+
+          key="$RUNNER_TEMP/minisign.key"
+          printf '%s\n' "$MINISIGN_SECRET_KEY" > "$key"
+          chmod 600 "$key"
+          trap 'rm -f "$key"' EXIT
+
+          "$minisign_bin" -S -W -s "$key" \
+            -x "$assets_dir/SHA256SUMS.txt.minisig" \
+            -m "$assets_dir/SHA256SUMS.txt"
+          "$minisign_bin" -V -q \
+            -P "RWSPJSbadTp/0WY156M5N0VuYyCMYHtGjODjx6BAX0OlSqkajdoMYQrY" \
+            -m "$assets_dir/SHA256SUMS.txt"
+          ls -lh "$assets_dir/SHA256SUMS.txt.minisig"
+
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

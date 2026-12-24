@@ -35,7 +35,7 @@ mod validate;
 #[cfg(test)]
 mod tests;
 
-pub use backup::{BACKUP_INTERVAL_MS, BACKUPS_KEPT, backup_if_due};
+pub use backup::{BACKUP_INTERVAL_MS, BACKUPS_KEPT, backup_if_due, is_due};
 pub use changes::{changes_since, max_seq};
 pub use ctx::{device_id, device_name, forget_link_device_id, link_device_id, set_device_name};
 pub use hlc::Hlc;
@@ -303,9 +303,13 @@ pub fn apply(conn: &Connection, batch: &Batch, opts: &ApplyOptions) -> Result<Ap
     }
     if let Some(dir) = &opts.backup_dir
         && !batch.is_empty()
+        && backup::is_due(dir, opts.now_ms)?
     {
         // VACUUM INTO cannot run inside the apply transaction, so the
         // (read-only) plan decides first whether this batch changes data.
+        // Only done when a backup is actually due (every 6 h at most);
+        // otherwise the extra capture + Resolver load was pure overhead on
+        // every incoming batch.
         let p = plan(conn, opts.profile, batch, opts.now_ms)?;
         if p.changes_anything() && (p.guard.is_none() || opts.allow_mass_delete) {
             backup_if_due(conn, dir, opts.now_ms)?;

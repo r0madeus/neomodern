@@ -5377,7 +5377,7 @@ fn spawn_post_download_pipeline(
                     if idx > 0 {
                         tokio::time::sleep(std::time::Duration::from_millis(150)).await;
                     }
-                    let path_str = path.to_string_lossy().into_owned();
+                    let mut path_str = path.to_string_lossy().into_owned();
 
                     // Wait up to 8s for the asynchronous library scan to index the file.
                     let mut track_row = None;
@@ -5453,6 +5453,50 @@ fn spawn_post_download_pipeline(
                                         .retain(|r| r.track_id != row.id);
                                     if let Ok(Some(refreshed)) = lib.track_row_by_path(&path_str) {
                                         row = refreshed;
+                                    }
+                                    // Optional: put the file into the same
+                                    // Artist/Album (Year) layout the downloader
+                                    // uses. Queued/playing files are skipped.
+                                    if session.auto_organize_downloads()
+                                        && player.queue_track_meta(&path_str).is_none()
+                                    {
+                                        let album_artist = lib
+                                            .track_album(row.id)
+                                            .ok()
+                                            .flatten()
+                                            .map(|a| a.album_artist)
+                                            .unwrap_or_default();
+                                        let segments =
+                                            neomodern_core::online::album_folder_segments(
+                                                &row.artist,
+                                                &album_artist,
+                                                &row.album,
+                                                row.year,
+                                            );
+                                        let current_path = player.current_path();
+                                        match lib.organize_track(
+                                            row.id,
+                                            &segments,
+                                            current_path.as_deref(),
+                                        ) {
+                                            Ok(neomodern_core::library::relocate::TrackMoveOutcome::Moved {
+                                                new_path,
+                                                ..
+                                            }) => {
+                                                path_str = new_path;
+                                                if let Ok(Some(refreshed)) =
+                                                    lib.track_row_by_path(&path_str)
+                                                {
+                                                    row = refreshed;
+                                                }
+                                                any_updated = true;
+                                            }
+                                            Ok(_) => {}
+                                            Err(e) => log::warn!(
+                                                "could not organize {}: {e}",
+                                                path_str
+                                            ),
+                                        }
                                     }
                                 }
                             } else if let Some(guess) =
@@ -5633,6 +5677,17 @@ pub fn app_get_auto_process_downloads() -> Result<bool, String> {
 pub fn app_set_auto_process_downloads(enabled: bool) -> Result<bool, String> {
     let state = core()?;
     state.session.set_auto_process_downloads(enabled);
+    state.session.save_now(&state.player.export_session());
+    Ok(enabled)
+}
+
+pub fn app_get_auto_organize_downloads() -> Result<bool, String> {
+    Ok(core()?.session.auto_organize_downloads())
+}
+
+pub fn app_set_auto_organize_downloads(enabled: bool) -> Result<bool, String> {
+    let state = core()?;
+    state.session.set_auto_organize_downloads(enabled);
     state.session.save_now(&state.player.export_session());
     Ok(enabled)
 }

@@ -213,6 +213,11 @@ pub struct SessionState {
     /// and pre-fetch lyrics right after online downloads complete.
     #[serde(default = "default_true")]
     pub auto_process_downloads: bool,
+    /// Move a downloaded file into `Artist/Album (Year)/` inside its library
+    /// folder when the post-download metadata match was applied automatically.
+    /// Off by default; never overwrites an existing file.
+    #[serde(default)]
+    pub auto_organize_downloads: bool,
     /// Optional AcoustID client API key for Chromaprint audio fingerprinting.
     #[serde(default)]
     pub acoustid_api_key: String,
@@ -301,6 +306,7 @@ impl Default for SessionState {
             trash_auto_purge_days: default_trash_auto_purge_days(),
             download_dir: None,
             auto_process_downloads: true,
+            auto_organize_downloads: false,
             acoustid_api_key: String::new(),
             ytdlp_path: None,
             pinned: Vec::new(),
@@ -463,6 +469,7 @@ pub struct SessionStore {
     trash_auto_purge_days: std::sync::atomic::AtomicU32,
     download_dir: Mutex<Option<PathBuf>>,
     auto_process_downloads: AtomicBool,
+    auto_organize_downloads: AtomicBool,
     acoustid_api_key: Mutex<String>,
     ytdlp_path: Mutex<Option<PathBuf>>,
     pinned: Mutex<Vec<PinnedRef>>,
@@ -489,6 +496,7 @@ impl SessionStore {
             ),
             download_dir: Mutex::new(None),
             auto_process_downloads: AtomicBool::new(true),
+            auto_organize_downloads: AtomicBool::new(false),
             acoustid_api_key: Mutex::new(String::new()),
             ytdlp_path: Mutex::new(None),
             pinned: Mutex::new(Vec::new()),
@@ -527,6 +535,8 @@ impl SessionStore {
             clean_opt_path(state.download_dir.clone());
         self.auto_process_downloads
             .store(state.auto_process_downloads, Ordering::SeqCst);
+        self.auto_organize_downloads
+            .store(state.auto_organize_downloads, Ordering::SeqCst);
         *self
             .acoustid_api_key
             .lock()
@@ -711,6 +721,15 @@ impl SessionStore {
         self.auto_process_downloads.store(enabled, Ordering::SeqCst);
     }
 
+    pub fn auto_organize_downloads(&self) -> bool {
+        self.auto_organize_downloads.load(Ordering::SeqCst)
+    }
+
+    pub fn set_auto_organize_downloads(&self, enabled: bool) {
+        self.auto_organize_downloads
+            .store(enabled, Ordering::SeqCst);
+    }
+
     pub fn acoustid_api_key(&self) -> String {
         self.acoustid_api_key
             .lock()
@@ -804,6 +823,7 @@ impl SessionStore {
         state.trash_auto_purge_days = self.trash_auto_purge_days();
         state.download_dir = self.download_dir();
         state.auto_process_downloads = self.auto_process_downloads();
+        state.auto_organize_downloads = self.auto_organize_downloads();
         state.acoustid_api_key = self.acoustid_api_key();
         state.ytdlp_path = self.ytdlp_path();
         state.pinned = self.pinned();
@@ -962,6 +982,7 @@ mod tests {
             trash_auto_purge_days: 30,
             download_dir: Some(PathBuf::from("/music/downloads")),
             auto_process_downloads: true,
+            auto_organize_downloads: false,
             acoustid_api_key: String::new(),
             ytdlp_path: None,
             pinned: vec![

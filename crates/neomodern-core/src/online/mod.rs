@@ -3971,35 +3971,51 @@ pub fn safe_segment(raw: &str) -> String {
         .to_owned()
 }
 
-pub fn target_track_stem(track: &OnlineTrack) -> (Vec<String>, String) {
-    let title = safe_segment(&track.title);
-    if track.album.trim().is_empty() {
-        let artist = if track.artist.trim().is_empty() {
+/// Destination folders below a library folder for these tags: `[Artist,
+/// "Album (Year)"]`, or `[Artist]` when the album is empty. Shared by the
+/// downloader and post-download organisation so both use one layout.
+pub fn album_folder_segments(
+    artist: &str,
+    album_artist: &str,
+    album: &str,
+    year: Option<i32>,
+) -> Vec<String> {
+    if album.trim().is_empty() {
+        let artist = if artist.trim().is_empty() {
             "Singles".into()
         } else {
-            safe_segment(&track.artist)
+            safe_segment(artist)
         };
-        return (vec![artist], title);
+        return vec![artist];
     }
 
-    let artist = if !track.album_artist.trim().is_empty() {
-        safe_segment(&track.album_artist)
-    } else if !track.artist.trim().is_empty() {
-        safe_segment(&track.artist)
+    let artist = if !album_artist.trim().is_empty() {
+        safe_segment(album_artist)
+    } else if !artist.trim().is_empty() {
+        safe_segment(artist)
     } else {
         "Unknown".into()
     };
-    let album_name = safe_segment(&track.album);
-    let album_dir = match track.year {
+    let album_name = safe_segment(album);
+    let album_dir = match year {
         Some(y) if (1..=9999).contains(&y) => format!("{album_name} ({y})"),
         _ => album_name,
     };
+    vec![artist, album_dir]
+}
+
+pub fn target_track_stem(track: &OnlineTrack) -> (Vec<String>, String) {
+    let title = safe_segment(&track.title);
+    let dirs = album_folder_segments(&track.artist, &track.album_artist, &track.album, track.year);
+    if track.album.trim().is_empty() {
+        return (dirs, title);
+    }
     let stem = match (track.disc_no, track.track_no) {
         (Some(d), Some(n)) if d > 1 => format!("{d}-{n:02} - {title}"),
         (_, Some(n)) => format!("{n:02} - {title}"),
         _ => title,
     };
-    (vec![artist, album_dir], stem)
+    (dirs, stem)
 }
 
 pub use crate::library::tags::clean_online_title;

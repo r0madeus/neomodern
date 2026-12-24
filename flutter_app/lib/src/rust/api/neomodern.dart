@@ -966,6 +966,14 @@ Future<bool> appSetAutoProcessDownloads({required bool enabled}) => RustLib
     .api
     .crateApiNeomodernAppSetAutoProcessDownloads(enabled: enabled);
 
+Future<bool> appGetAutoOrganizeDownloads() =>
+    RustLib.instance.api.crateApiNeomodernAppGetAutoOrganizeDownloads();
+
+Future<bool> appSetAutoOrganizeDownloads({required bool enabled}) => RustLib
+    .instance
+    .api
+    .crateApiNeomodernAppSetAutoOrganizeDownloads(enabled: enabled);
+
 Future<String> appGetAcoustidApiKey() =>
     RustLib.instance.api.crateApiNeomodernAppGetAcoustidApiKey();
 

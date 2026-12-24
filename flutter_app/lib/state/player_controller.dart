@@ -199,7 +199,9 @@ class PlayerController extends ChangeNotifier {
   bool get closeToTray => _closeToTray;
 
   bool _autoProcessDownloads = true;
+  bool _autoOrganizeDownloads = false;
   bool get autoProcessDownloads => _autoProcessDownloads;
+  bool get autoOrganizeDownloads => _autoOrganizeDownloads;
   String _acoustidApiKey = '';
   String get acoustidApiKey => _acoustidApiKey;
 
@@ -2805,6 +2807,7 @@ class PlayerController extends ChangeNotifier {
   Future<void> _loadAutoProcessDownloads() async {
     try {
       _autoProcessDownloads = await appGetAutoProcessDownloads();
+      _autoOrganizeDownloads = await appGetAutoOrganizeDownloads();
       _acoustidApiKey = await appGetAcoustidApiKey();
       notifyListeners();
     } catch (_) {}
@@ -2816,6 +2819,18 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
     try {
       await appSetAutoProcessDownloads(enabled: enabled);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> setAutoOrganizeDownloads(bool enabled) async {
+    if (_autoOrganizeDownloads == enabled) return;
+    _autoOrganizeDownloads = enabled;
+    notifyListeners();
+    try {
+      await appSetAutoOrganizeDownloads(enabled: enabled);
     } catch (e) {
       _lastError = e.toString();
       notifyListeners();

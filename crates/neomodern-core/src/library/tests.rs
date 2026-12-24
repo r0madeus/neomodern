@@ -2881,3 +2881,216 @@ fn local_search_suggestions_ranks_prefixes_and_folds_turkish() {
     // Single-character queries return empty.
     assert!(e.lib.search_suggestions("s", 6).unwrap().is_empty());
 }
+
+#[test]
+fn organize_track_moves_file_and_keeps_ids_history_and_playlists() {
+    use super::NewListenEvent;
+    use super::relocate::TrackMoveOutcome;
+
+    let e = env();
+    let src = e.music.join("MüzikPlay").join("01 - Şarkı.wav");
+    tagged_wav(
+        &src,
+        &Meta {
+            title: "Şarkı",
+            artist: "MüzikPlay",
+            album: "Albüm",
+            year: 2020,
+            ..Default::default()
+        },
+    );
+    e.scan();
+    let track = e
+        .tracks(SortOrder::Title)
+        .into_iter()
+        .find(|t| Path::new(&t.path).file_name() == Some(std::ffi::OsStr::new("01 - Şarkı.wav")))
+        .unwrap();
+    let track_id = track.id;
+    let old_path = track.path.clone();
+
+    e.lib.set_favorites(&[track_id], true).unwrap();
+    let pl = e.lib.create_playlist("Liste", &[track_id]).unwrap();
+    e.lib
+        .record_listen_event(NewListenEvent {
+            path: old_path.clone(),
+            title: "Şarkı".into(),
+            artist: "MüzikPlay".into(),
+            duration_ms: Some(1000),
+            started_at: 1_700_000_000_000,
+            ended_at: 1_700_000_001_000,
+            listened_ms: 1000,
+            completed: true,
+            skipped: false,
+        })
+        .unwrap();
+    let history_id = e
+        .lib
+        .save_tag_history(1, Some(track_id), &old_path, "{}")
+        .unwrap();
+    assert!(history_id > 0);
+
+    let segments = vec!["Sanatçı".to_string(), "Albüm (2020)".to_string()];
+    let outcome = e.lib.organize_track(track_id, &segments, None).unwrap();
+    let TrackMoveOutcome::Moved {
+        old_path: moved_from,
+        new_path,
+    } = outcome
+    else {
+        panic!("expected a move, got {outcome:?}");
+    };
+    assert_eq!(moved_from, old_path);
+    assert!(!src.exists());
+    let new_file = Path::new(&new_path);
+    assert!(new_file.is_file());
+    assert_eq!(
+        new_file.file_name(),
+        Some(std::ffi::OsStr::new("01 - Şarkı.wav"))
+    );
+    assert_eq!(
+        new_file.parent().unwrap(),
+        e.music
+            .canonicalize()
+            .unwrap()
+            .join("Sanatçı")
+            .join("Albüm (2020)")
+    );
+
+    // Track id is kept and every stored path follows the file.
+    let row = e.lib.track_by_id(track_id).unwrap().unwrap();
+    assert_eq!(row.path, new_path);
+    let favs = e.lib.favorites().unwrap();
+    assert!(
+        favs.iter()
+            .any(|f| f.track_id == track_id && f.path == new_path),
+        "{favs:?}"
+    );
+    let pl_tracks = e.lib.playlist_tracks(pl.id, 0, 10).unwrap();
+    assert!(
+        pl_tracks
+            .iter()
+            .any(|t| t.id == track_id && t.path == new_path),
+        "{pl_tracks:?}"
+    );
+    let conn = e.lib.conn();
+    let listen_path: String = conn
+        .query_row(
+            "SELECT path FROM listen_events WHERE track_id = ?1",
+            [track_id],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(listen_path, new_path);
+    let history_path: String = conn
+        .query_row(
+            "SELECT path FROM tag_history WHERE id = ?1",
+            [history_id],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(history_path, new_path);
+    drop(conn);
+
+    // Running it again into the same folder is a no-op.
+    assert!(matches!(
+        e.lib.organize_track(track_id, &segments, None).unwrap(),
+        TrackMoveOutcome::Unchanged { .. }
+    ));
+}
+
+#[test]
+fn organize_track_skips_conflicts_playing_and_unsafe_segments() {
+    use super::relocate::TrackMoveOutcome;
+
+    let e = env();
+    let src = e.music.join("Wrong").join("song.wav");
+    let conflict = e.music.join("Sanatçı").join("Albüm").join("song.wav");
+    tagged_wav(
+        &src,
+        &Meta {
+            title: "Song",
+            artist: "Wrong",
+            ..Default::default()
+        },
+    );
+    write_wav(&conflict);
+    e.scan();
+    let track = e
+        .tracks(SortOrder::Title)
+        .into_iter()
+        .find(|t| Path::new(&t.path) == src.canonicalize().unwrap())
+        .unwrap();
+    let track_id = track.id;
+    let old_path = track.path.clone();
+
+    // Destination already has a file with the same name: nothing is touched.
+    let outcome = e
+        .lib
+        .organize_track(
+            track_id,
+            &["Sanatçı".to_string(), "Albüm".to_string()],
+            None,
+        )
+        .unwrap();
+    assert!(matches!(
+        outcome,
+        TrackMoveOutcome::Skipped {
+            reason: "destination exists",
+            ..
+        }
+    ));
+    assert!(src.is_file() && conflict.is_file());
+    assert_eq!(e.lib.track_by_id(track_id).unwrap().unwrap().path, old_path);
+
+    // The currently playing file is never moved.
+    let outcome = e
+        .lib
+        .organize_track(track_id, &["Other".to_string()], Some(&old_path))
+        .unwrap();
+    assert!(matches!(
+        outcome,
+        TrackMoveOutcome::Skipped {
+            reason: "playing",
+            ..
+        }
+    ));
+    assert!(src.is_file());
+
+    // Empty, relative or nested segments are refused.
+    for bad in [vec![], vec!["..".to_string()], vec!["a/b".to_string()]] {
+        let outcome = e.lib.organize_track(track_id, &bad, None).unwrap();
+        assert!(
+            matches!(
+                outcome,
+                TrackMoveOutcome::Skipped {
+                    reason: "invalid folder",
+                    ..
+                }
+            ),
+            "{bad:?}: {outcome:?}"
+        );
+    }
+
+    // Already in its requested folder: unchanged.
+    assert!(matches!(
+        e.lib
+            .organize_track(track_id, &["Wrong".to_string()], None)
+            .unwrap(),
+        TrackMoveOutcome::Unchanged { .. }
+    ));
+
+    // A free destination moves the file and keeps the id.
+    let outcome = e
+        .lib
+        .organize_track(
+            track_id,
+            &["Sanatçı".to_string(), "Albüm (2020)".to_string()],
+            None,
+        )
+        .unwrap();
+    let TrackMoveOutcome::Moved { new_path, .. } = outcome else {
+        panic!("expected a move, got {outcome:?}");
+    };
+    assert!(!src.exists());
+    assert!(Path::new(&new_path).is_file());
+    assert_eq!(e.lib.track_by_id(track_id).unwrap().unwrap().path, new_path);
+}

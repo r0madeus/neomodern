@@ -1,0 +1,69 @@
+# Dependency policy for NeoModern (checked by cargo-deny in CI).
+# Docs: https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+all-features = true
+
+[advisories]
+# Security advisories from the RustSec database fail CI. Each ignore needs a
+# written reason and should be revisited when the upstream crate catches up.
+ignore = [
+    # curve25519-dalek 4.1.3's AVX-512 bug only applies to nightly builds
+    # with the AVX-512 backend; our stable toolchains never enable it.
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 via snow/spake2; AVX-512 backend is nightly-only and our stable builds are unaffected. Revisit when spake2 allows curve25519-dalek >= 5.1.0." },
+    # The remaining entries are unmaintained notices, not vulnerabilities,
+    # from transitive dependencies that have no upgrade path at their pinned
+    # direct dependency.
+    { id = "RUSTSEC-2024-0436", reason = "paste (build-time proc-macro) is pulled in by lofty 0.25.5; remove when lofty is bumped." },
+    { id = "RUSTSEC-2026-0370", reason = "zvariant is unmaintained, not a vulnerability; pulled in by souvlaki 0.9.3 / zbus 5.x. Revisit when souvlaki supports zbus 6." },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names is unmaintained, not a vulnerability; pulled in by souvlaki 0.9.3 / zbus 5.x. Revisit when souvlaki supports zbus 6." },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive is unmaintained, not a vulnerability; pulled in by souvlaki 0.9.3 / zbus 5.x. Revisit when souvlaki supports zbus 6." },
+]
+
+[licenses]
+# NeoModern is GPL-3.0-only; every dependency must be GPL-compatible or a
+# permissive license. New licenses need an explicit review, not a wildcard.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-1-Clause",
+    "BSD-3-Clause",
+    "0BSD",
+    "ISC",
+    "Unlicense",
+    "Zlib",
+    "BSL-1.0",
+    "Unicode-3.0",
+    "MPL-2.0",
+    "CDLA-Permissive-2.0",
+    "LGPL-2.1-or-later",
+    "GPL-3.0-only",
+]
+confidence-threshold = 0.9
+exceptions = [
+    # libmpv-rs (the safe Rust wrapper, not libmpv itself) declares the
+    # deprecated SPDX id `LGPL-2.1`; upstream libmpv is LGPL-2.1-or-later.
+    { crate = "libmpv2", allow = ["LGPL-2.1"] },
+    { crate = "libmpv2-sys", allow = ["LGPL-2.1"] },
+]
+
+[licenses.private]
+ignore = false
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+highlight = "all"
+workspace-default-features = "allow"
+external-default-features = "allow"
+allow = []
+deny = []
+skip = []
+skip-tree = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

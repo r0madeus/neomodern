@@ -21,6 +21,33 @@ const int _cdSig = 0x02014b50;
 const int _lfhSig = 0x04034b50;
 const int _maxZipFiles = 100;
 const int _maxEntryBytes = 16 * 1024 * 1024;
+const int _maxTotalBytes = 32 * 1024 * 1024;
+
+class _ZipEntryTooLarge implements Exception {
+  const _ZipEntryTooLarge();
+}
+
+/// Collects decompressed bytes and aborts as soon as an entry would exceed
+/// [limit], so a deflate bomb is never fully expanded in memory.
+class _LimitedBytesSink implements Sink<List<int>> {
+  _LimitedBytesSink(this.limit);
+
+  final int limit;
+  final BytesBuilder _builder = BytesBuilder(copy: false);
+  int _length = 0;
+
+  @override
+  void add(List<int> data) {
+    _length += data.length;
+    if (_length > limit) throw const _ZipEntryTooLarge();
+    _builder.add(data);
+  }
+
+  @override
+  void close() {}
+
+  Uint8List takeBytes() => _builder.takeBytes();
+}
 
 /// Returns true when a playlist filename looks like Spotify "Liked Songs" or
 /// YouTube Music "Favorites / Beğenilenler".
@@ -63,7 +90,7 @@ List<ZipPlaylistFile> extractPlaylistFilesFromZip(Uint8List bytes) {
   final out = <ZipPlaylistFile>[];
   int pos = cdOffset;
   final cdEnd = cdOffset + cdSize;
-  final rawDeflate = ZLibDecoder(raw: true);
+  int totalBytes = 0;
 
   while (pos + 46 <= cdEnd && out.length < _maxZipFiles) {
     if (bd.getUint32(pos, Endian.little) != _cdSig) break;
@@ -84,7 +111,15 @@ List<ZipPlaylistFile> extractPlaylistFilesFromZip(Uint8List bytes) {
     pos = nameStart + nameLen + extraLen + commentLen;
 
     if (rawPath.endsWith('/') || rawPath.contains('__MACOSX/')) continue;
-    final baseName = rawPath.split('/').last.split('\\').last.trim();
+    // Nothing is written to disk; only the final path segment is kept as a
+    // display/playlist name, so `../` entries cannot escape anywhere.
+    final baseName = rawPath
+        .split('/')
+        .last
+        .split('\\')
+        .last
+        .replaceAll(RegExp(r'[\x00-\x1f\x7f]'), '')
+        .trim();
     if (baseName.isEmpty || baseName.startsWith('._')) continue;
     final lower = baseName.toLowerCase();
     if (!lower.endsWith('.csv') &&
@@ -105,10 +140,19 @@ List<ZipPlaylistFile> extractPlaylistFilesFromZip(Uint8List bytes) {
     final slice = Uint8List.sublistView(bytes, dataStart, dataEnd);
     List<int> decoded;
     if (method == 0) {
+      if (slice.length > _maxEntryBytes) continue;
       decoded = slice;
     } else if (method == 8) {
+      // The decoded length is bounded while inflating; the header's declared
+      // uncompressed size is only used for the cheap early rejection above.
+      final limited = _LimitedBytesSink(_maxEntryBytes);
       try {
-        decoded = rawDeflate.convert(slice);
+        final sink = ZLibDecoder(raw: true).startChunkedConversion(limited);
+        sink.add(slice);
+        sink.close();
+        decoded = limited.takeBytes();
+      } on _ZipEntryTooLarge {
+        continue;
       } catch (_) {
         continue;
       }
@@ -116,6 +160,10 @@ List<ZipPlaylistFile> extractPlaylistFilesFromZip(Uint8List bytes) {
       continue;
     }
     if (decoded.length > _maxEntryBytes) continue;
+    totalBytes += decoded.length;
+    if (totalBytes > _maxTotalBytes) {
+      throw const FormatException('ZIP archive contains too much playlist data.');
+    }
 
     final text = utf8.decode(decoded, allowMalformed: true);
     if (text.trim().isEmpty) continue;

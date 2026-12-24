@@ -435,10 +435,24 @@ fn load_tagged(rows: &[crate::library::TrackRow]) -> Result<Vec<LocalTagged>> {
 // Service
 // ---------------------------------------------------------------------
 
+/// How long a track's match result is reused (the post-download pipeline and
+/// the "Review tags" dialog open seconds apart).
+const TRACK_CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+const TRACK_CACHE_MAX: usize = 256;
+
+struct TrackMatchCacheEntry {
+    at: std::time::Instant,
+    title: String,
+    artist: String,
+    duration_ms: Option<u64>,
+    candidates: Vec<TrackCandidate>,
+}
+
 pub struct MetadataService {
     mb: MbClient,
     acoustid: acoustid::AcoustIdClient,
     catalog: CatalogClient,
+    track_cache: Mutex<std::collections::HashMap<i64, TrackMatchCacheEntry>>,
     /// Serialises apply and undo: a batch id is `MAX(batch_id) + 1`, so two
     /// writes at once would otherwise share one and undo together.
     writes: Arc<Mutex<()>>,
@@ -463,6 +477,7 @@ impl MetadataService {
             mb: MbClient::new(cfg)?,
             acoustid: acoustid::AcoustIdClient::new(Arc::clone(&net))?,
             catalog,
+            track_cache: Mutex::new(std::collections::HashMap::new()),
             writes: Arc::new(Mutex::new(())),
             net,
         })
@@ -476,6 +491,7 @@ impl MetadataService {
             mb: MbClient::new(cfg)?,
             acoustid: acoustid::AcoustIdClient::new(Arc::clone(&net))?,
             catalog: CatalogClient::new(Arc::clone(&net), catalog_cfg)?,
+            track_cache: Mutex::new(std::collections::HashMap::new()),
             writes: Arc::new(Mutex::new(())),
             net,
         })
@@ -672,6 +688,17 @@ impl MetadataService {
                 "the track needs a title and an artist to be searched".into(),
             ));
         }
+        {
+            let cache = self.track_cache.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(entry) = cache.get(&track_id)
+                && entry.at.elapsed() < TRACK_CACHE_TTL
+                && entry.title == raw_title
+                && entry.artist == raw_artist
+                && entry.duration_ms == local.track.duration_ms
+            {
+                return Ok(entry.candidates.clone());
+            }
+        }
         let hypotheses = parse::title_hypotheses(&raw_title, &raw_artist);
 
         // Step 1: score each hypothesis against the catalogs.
@@ -693,6 +720,10 @@ impl MetadataService {
             }
         }
         let chosen = parse::choose_best_hypothesis(&hypotheses, &hypothesis_scores);
+        // Catalogs already resolved the track with high confidence: skip the
+        // MusicBrainz search (saves its ~1.1 s rate limit per downloaded track).
+        let catalog_confident =
+            hypothesis_scores.get(chosen).copied().unwrap_or(0) >= scoring::RECOMMENDED_SCORE;
 
         enum Pending {
             Mb {
@@ -706,8 +737,10 @@ impl MetadataService {
         }
         let mut pending: Vec<(u8, bool, Pending)> = Vec::new();
 
-        // Step 2: MusicBrainz with the chosen hypothesis (one search).
-        if let Some(h) = hypotheses.get(chosen)
+        // Step 2: MusicBrainz with the chosen hypothesis (one search) unless
+        // the catalogs already produced a high-confidence match.
+        if !catalog_confident
+            && let Some(h) = hypotheses.get(chosen)
             && !h.title.trim().is_empty()
         {
             let effective = LocalTrack {
@@ -815,6 +848,25 @@ impl MetadataService {
                 }
             }
         }
+        {
+            let mut cache = self.track_cache.lock().unwrap_or_else(|e| e.into_inner());
+            if cache.len() >= TRACK_CACHE_MAX {
+                cache.retain(|_, e| e.at.elapsed() < TRACK_CACHE_TTL);
+                if cache.len() >= TRACK_CACHE_MAX {
+                    cache.clear();
+                }
+            }
+            cache.insert(
+                track_id,
+                TrackMatchCacheEntry {
+                    at: std::time::Instant::now(),
+                    title: raw_title,
+                    artist: raw_artist,
+                    duration_ms: local.track.duration_ms,
+                    candidates: out.clone(),
+                },
+            );
+        }
         Ok(out)
     }
 
@@ -914,6 +966,13 @@ impl MetadataService {
             outcome.cover = self
                 .add_missing_cover(lib, &proposal, &cover_track_ids, outcome.batch_id)
                 .await;
+        }
+        // Tags changed: any cached match for these tracks is stale.
+        {
+            let mut cache = self.track_cache.lock().unwrap_or_else(|e| e.into_inner());
+            for t in &proposal.tracks {
+                cache.remove(&t.track_id);
+            }
         }
         Ok(outcome)
     }

@@ -3094,3 +3094,54 @@ fn organize_track_skips_conflicts_playing_and_unsafe_segments() {
     assert!(Path::new(&new_path).is_file());
     assert_eq!(e.lib.track_by_id(track_id).unwrap().unwrap().path, new_path);
 }
+
+#[test]
+fn tracks_missing_metadata_lists_incomplete_tracks() {
+    let e = env();
+    tagged_wav(
+        &e.music.join("A").join("one.wav"),
+        &Meta {
+            title: "One",
+            artist: "A",
+            album: "AlbA",
+            track: 1,
+            year: 2020,
+            ..Default::default()
+        },
+    );
+    tagged_wav(
+        &e.music.join("B").join("two.wav"),
+        &Meta {
+            title: "Two",
+            artist: "B",
+            album: "AlbB",
+            track: 2,
+            year: 2021,
+            ..Default::default()
+        },
+    );
+    e.scan();
+    let tracks = e.tracks(SortOrder::Title);
+    let a = tracks.iter().find(|t| t.title == "One").unwrap();
+    let b = tracks.iter().find(|t| t.title == "Two").unwrap();
+
+    // No genres and no cover files yet: both albums are incomplete.
+    let missing = e.lib.tracks_missing_metadata().unwrap();
+    assert!(missing.contains(&a.id), "{missing:?}");
+    assert!(missing.contains(&b.id), "{missing:?}");
+
+    // Give B a genre and a real cover file; only A stays on the list.
+    let album_b = e.lib.track_album(b.id).unwrap().unwrap();
+    let cover = e._tmp.path().join("cover.jpg");
+    std::fs::write(&cover, b"jpeg").unwrap();
+    e.lib
+        .set_album_cover(album_b.id, cover.to_str().unwrap())
+        .unwrap();
+    e.lib
+        .conn()
+        .execute("UPDATE tracks SET genre = 'Rock' WHERE id = ?1", [b.id])
+        .unwrap();
+    let missing = e.lib.tracks_missing_metadata().unwrap();
+    assert!(missing.contains(&a.id), "{missing:?}");
+    assert!(!missing.contains(&b.id), "{missing:?}");
+}

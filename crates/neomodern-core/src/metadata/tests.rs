@@ -1011,6 +1011,8 @@ fn match_track_merges_catalog_hits_writes_genre_and_undo_restores_it() {
     let candidates = block_on(svc.match_track(&env.lib, track_id)).unwrap();
     assert!(itunes_hits.load(Ordering::SeqCst) >= 1);
     assert!(deezer_hits.load(Ordering::SeqCst) >= 1);
+    // The catalogs matched with high confidence, so MusicBrainz was skipped.
+    assert!(mock.targets().is_empty(), "{:?}", mock.targets());
     let cat = candidates
         .iter()
         .find(|c| c.recording_id == "itunes:1")
@@ -1023,6 +1025,15 @@ fn match_track_merges_catalog_hits_writes_genre_and_undo_restores_it() {
         "genre should be proposed: {fields:?}"
     );
     assert_eq!(cat.proposal.tracks[0].genre.as_deref(), Some("Rock"));
+
+    // A second lookup within the cache window repeats no catalog requests.
+    let before = itunes_hits.load(Ordering::SeqCst) + deezer_hits.load(Ordering::SeqCst);
+    let again = block_on(svc.match_track(&env.lib, track_id)).unwrap();
+    assert_eq!(again.len(), candidates.len());
+    assert_eq!(
+        itunes_hits.load(Ordering::SeqCst) + deezer_hits.load(Ordering::SeqCst),
+        before
+    );
 
     let outcome = block_on(svc.apply(&env.lib, cat.proposal.clone(), None)).unwrap();
     assert_eq!(outcome.updated, 1);

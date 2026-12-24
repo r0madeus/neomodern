@@ -494,6 +494,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiMetadataApplyResult dco_decode_ui_metadata_apply_result(dynamic raw);
 
   @protected
+  UiMetadataEnrichStatus dco_decode_ui_metadata_enrich_status(dynamic raw);
+
+  @protected
   UiMetadataFieldDiff dco_decode_ui_metadata_field_diff(dynamic raw);
 
   @protected
@@ -1301,6 +1304,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiMetadataApplyResult sse_decode_ui_metadata_apply_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiMetadataEnrichStatus sse_decode_ui_metadata_enrich_status(
     SseDeserializer deserializer,
   );
 
@@ -2317,6 +2325,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_ui_metadata_apply_result(
     UiMetadataApplyResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_metadata_enrich_status(
+    UiMetadataEnrichStatus self,
     SseSerializer serializer,
   );
 

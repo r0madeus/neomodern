@@ -519,6 +519,13 @@ class AppStrings {
         'Harici araç olarak eklensin mi? NeoModern bu araçları hiçbir zaman otomatik olarak indirmez.',
     'Add detected tools': 'Algılanan araçları ekle',
     'Dismiss': 'Yoksay',
+    'Complete missing metadata': 'Eksik bilgileri tamamla',
+    'Fills missing genre, year, track number and album artwork from the iTunes/Deezer catalogs with high-confidence (85%+) matches':
+        'Eksik tür, yıl, parça numarası ve albüm kapağını iTunes/Deezer kataloglarından yüksek güvenli (≥%85) eşleşmelerle doldurur',
+    'Completing metadata...': 'Bilgiler tamamlanıyor...',
+    'Updated {n} tracks.': 'Güncellenen parça: {n}.',
+    'Matches only high-confidence (85%+) catalog results; applied changes are kept in tag history.':
+        'Yalnız yüksek güvenli (≥%85) katalog sonuçlarını uygular; yapılan değişiklikler etiket geçmişinde saklanır.',
     'Organize downloads into Artist/Album folders':
         'İndirilenleri Sanatçı/Albüm klasörlerine yerleştir',
     'Moves newly downloaded tracks that matched with high confidence into Artist/Album (Year) folders inside the library. Existing files are never overwritten.':

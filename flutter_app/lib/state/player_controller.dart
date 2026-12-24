@@ -115,6 +115,7 @@ class PlayerController extends ChangeNotifier {
   UiOnlineStatus? _onlineStatus;
   List<UiDownloadJob> _downloads = const [];
   Timer? _scanNotifyTimer;
+  List<UiTagReviewItem> _tagReviews = const [];
   Timer? _downloadsThrottleTimer;
   bool _downloadsRefreshPending = false;
   UiNetSettings? _netSettings;
@@ -263,6 +264,10 @@ class PlayerController extends ChangeNotifier {
 
   UiOnlineStatus? get onlineStatus => _onlineStatus;
   List<UiDownloadJob> get downloads => _downloads;
+
+  /// Downloaded tracks whose best metadata match is waiting for a one-click
+  /// review (medium confidence, 55–84).
+  List<UiTagReviewItem> get tagReviews => _tagReviews;
   int get activeDownloadCount => _downloads
       .where((j) => j.state == 'queued' || j.state == 'downloading')
       .length;
@@ -3255,11 +3260,41 @@ class PlayerController extends ChangeNotifier {
     if (!_initialized) return;
     try {
       _downloads = await onlineDownloads();
+      _tagReviews = await metadataTagReviewQueue();
       notifyListeners();
     } catch (_) {}
   }
 
-  Future<void> refreshDownloads() => _runDownloadsCmd(onlineDownloads);
+  Future<void> refreshDownloads() async {
+    if (!_initialized) return;
+    await _runDownloadsCmd(onlineDownloads);
+    try {
+      _tagReviews = await metadataTagReviewQueue();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> refreshTagReviews() async {
+    if (!_initialized) return;
+    try {
+      _tagReviews = await metadataTagReviewQueue();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> dismissTagReview(int trackId) async {
+    if (!_initialized) return;
+    try {
+      await metadataTagReviewDismiss(trackId: trackId);
+      _tagReviews = _tagReviews
+          .where((r) => r.trackId != trackId)
+          .toList(growable: false);
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
 
   Future<void> cancelDownload(BigInt id) =>
       _runDownloadsCmd(() => onlineCancelDownload(id: id));

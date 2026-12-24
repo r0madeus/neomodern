@@ -10,9 +10,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'neomodern.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `auto_backup_to_ui`, `build_net_settings`, `build_profiles_state`, `build_tracks`, `cache_album_proposals`, `cache_track_proposals`, `cached_cover_color_only`, `cadence_to_string`, `compute_and_cache_cover_color`, `core`, `current_online_status`, `find_track_id_for_path`, `generate_provider_id`, `genre_row_to_ui`, `load_ui_prefs`, `lyrics_for_track_inner`, `map_apply_outcome`, `map_field_diff`, `map_lyrics_result`, `map_share_status`, `map_source_configs`, `map_track_candidates`, `norm_lib_match_key`, `normalize_language`, `online_queue_entry`, `parse_cadence`, `parse_pinned_kind`, `playlist_cover_mode_and_value`, `prefer_turkish_bio`, `qr_parts`, `refresh_player_meta`, `resolve_stream_save_folder`, `rgb_to_argb`, `sanitize_width`, `save_ui_prefs`, `share_block_label`, `source_label`, `spawn_post_download_pipeline`, `stats_to_ui`, `track_candidate_id`, `validate_and_normalize_ui_prefs`
+// These functions are ignored because they are not marked as `pub`: `auto_backup_to_ui`, `build_net_settings`, `build_profiles_state`, `build_tracks`, `cache_album_proposals`, `cache_track_proposals`, `cached_cover_color_only`, `cadence_to_string`, `compute_and_cache_cover_color`, `core`, `current_online_status`, `find_track_id_for_path`, `generate_provider_id`, `genre_row_to_ui`, `load_ui_prefs`, `lyrics_for_track_inner`, `map_apply_outcome`, `map_field_diff`, `map_lyrics_result`, `map_share_status`, `map_source_configs`, `map_track_candidates`, `norm_lib_match_key`, `normalize_language`, `online_queue_entry`, `parse_cadence`, `parse_pinned_kind`, `playlist_cover_mode_and_value`, `prefer_turkish_bio`, `qr_parts`, `refresh_player_meta`, `resolve_stream_save_folder`, `rgb_to_argb`, `sanitize_width`, `save_ui_prefs`, `share_block_label`, `source_label`, `spawn_missing_album_covers`, `spawn_post_download_pipeline`, `stats_to_ui`, `track_candidate_id`, `validate_and_normalize_ui_prefs`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CoreEventSink`, `CoreJamOnlineBridge`, `CoreState`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `cached_path_for_url`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `emit`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `resolve_and_cache`, `search_online`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `cached_path_for_url`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `emit`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `resolve_and_cache`, `search_online`
 
 Future<UiPlayerSnapshot> initCore({
   required String dataDir,
@@ -1070,6 +1070,17 @@ Future<int> metadataApplyTrack({
   trackId: trackId,
   candidateId: candidateId,
 );
+
+/// Downloaded tracks whose best metadata match was medium-confidence and
+/// are waiting for a one-click review.
+Future<List<UiTagReviewItem>> metadataTagReviewQueue() =>
+    RustLib.instance.api.crateApiNeomodernMetadataTagReviewQueue();
+
+/// Removes one track from the review queue (dismissed or after applying).
+Future<void> metadataTagReviewDismiss({required PlatformInt64 trackId}) =>
+    RustLib.instance.api.crateApiNeomodernMetadataTagReviewDismiss(
+      trackId: trackId,
+    );
 
 Future<UiOnlineStatus> onlineStatus() =>
     RustLib.instance.api.crateApiNeomodernOnlineStatus();
@@ -4489,6 +4500,52 @@ class UiSyncedLine {
           runtimeType == other.runtimeType &&
           timeMs == other.timeMs &&
           text == other.text;
+}
+
+/// A downloaded track whose best metadata match was only medium-confidence
+/// (55–84). Shown in the downloads view under "Review tags" for one-click
+/// confirmation instead of being silently dropped.
+class UiTagReviewItem {
+  final PlatformInt64 trackId;
+  final String path;
+  final String title;
+  final String artist;
+  final String suggestedTitle;
+  final String suggestedArtist;
+  final int score;
+
+  const UiTagReviewItem({
+    required this.trackId,
+    required this.path,
+    required this.title,
+    required this.artist,
+    required this.suggestedTitle,
+    required this.suggestedArtist,
+    required this.score,
+  });
+
+  @override
+  int get hashCode =>
+      trackId.hashCode ^
+      path.hashCode ^
+      title.hashCode ^
+      artist.hashCode ^
+      suggestedTitle.hashCode ^
+      suggestedArtist.hashCode ^
+      score.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiTagReviewItem &&
+          runtimeType == other.runtimeType &&
+          trackId == other.trackId &&
+          path == other.path &&
+          title == other.title &&
+          artist == other.artist &&
+          suggestedTitle == other.suggestedTitle &&
+          suggestedArtist == other.suggestedArtist &&
+          score == other.score;
 }
 
 class UiTopAlbumStat {

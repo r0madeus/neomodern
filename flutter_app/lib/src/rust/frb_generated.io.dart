@@ -274,6 +274,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiSyncedLine> dco_decode_list_ui_synced_line(dynamic raw);
 
   @protected
+  List<UiTagReviewItem> dco_decode_list_ui_tag_review_item(dynamic raw);
+
+  @protected
   List<UiTopAlbumStat> dco_decode_list_ui_top_album_stat(dynamic raw);
 
   @protected
@@ -636,6 +639,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiSyncedLine dco_decode_ui_synced_line(dynamic raw);
+
+  @protected
+  UiTagReviewItem dco_decode_ui_tag_review_item(dynamic raw);
 
   @protected
   UiTopAlbumStat dco_decode_ui_top_album_stat(dynamic raw);
@@ -1021,6 +1027,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiSyncedLine> sse_decode_list_ui_synced_line(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiTagReviewItem> sse_decode_list_ui_tag_review_item(
     SseDeserializer deserializer,
   );
 
@@ -1477,6 +1488,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiSyncedLine sse_decode_ui_synced_line(SseDeserializer deserializer);
+
+  @protected
+  UiTagReviewItem sse_decode_ui_tag_review_item(SseDeserializer deserializer);
 
   @protected
   UiTopAlbumStat sse_decode_ui_top_album_stat(SseDeserializer deserializer);
@@ -1958,6 +1972,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_ui_synced_line(
     List<UiSyncedLine> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_tag_review_item(
+    List<UiTagReviewItem> self,
     SseSerializer serializer,
   );
 
@@ -2545,6 +2565,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ui_synced_line(UiSyncedLine self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_tag_review_item(
+    UiTagReviewItem self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_ui_top_album_stat(

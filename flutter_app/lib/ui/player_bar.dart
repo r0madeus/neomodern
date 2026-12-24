@@ -344,7 +344,8 @@ class _PlayerBarState extends State<PlayerBar> {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      ValueListenableBuilder<double>(
+                      RepaintBoundary(
+                        child: ValueListenableBuilder<double>(
                         valueListenable: ctrl.positionNotifier,
                         builder: (context, pos, _) {
                           final maxDur =
@@ -400,6 +401,7 @@ class _PlayerBarState extends State<PlayerBar> {
                             ],
                           );
                         },
+                      ),
                       ),
                     ],
                   ),

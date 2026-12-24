@@ -120,7 +120,8 @@ class PlayerController extends ChangeNotifier {
   bool _downloadsRefreshPending = false;
   UiNetSettings? _netSettings;
   UiArtistScanProgress? _artistScanProgress;
-  UiMetadataEnrichStatus? _metadataEnrichStatus;
+  final ValueNotifier<UiMetadataEnrichStatus?> metadataEnrichNotifier =
+      ValueNotifier<UiMetadataEnrichStatus?>(null);
   UiUpdateInfo? _updateInfo;
   bool _checkingUpdate = false;
   bool _downloadingUpdate = false;
@@ -278,7 +279,8 @@ class PlayerController extends ChangeNotifier {
       _downloads.where((j) => j.state == 'failed').length;
   UiNetSettings? get netSettings => _netSettings;
   UiArtistScanProgress? get artistScanProgress => _artistScanProgress;
-  UiMetadataEnrichStatus? get metadataEnrichProgress => _metadataEnrichStatus;
+  UiMetadataEnrichStatus? get metadataEnrichProgress =>
+      metadataEnrichNotifier.value;
   UiUpdateInfo? get updateInfo => _updateInfo;
   bool get checkingUpdate => _checkingUpdate;
   bool get downloadingUpdate => _downloadingUpdate;
@@ -500,14 +502,16 @@ class PlayerController extends ChangeNotifier {
           :final updated,
           :final error,
         ):
-        _metadataEnrichStatus = UiMetadataEnrichStatus(
+        // Progress ticks every ~100 ms while a bulk pass runs; keep them on a
+        // dedicated notifier so only the Settings section rebuilds instead of
+        // the whole shell.
+        metadataEnrichNotifier.value = UiMetadataEnrichStatus(
           running: running,
           total: total,
           done: done,
           updated: updated,
           error: error,
         );
-        notifyListeners();
       case UiEvent_ToolInstallProgress():
         break;
       case UiEvent_UpdateProgress(:final received, :final total):
@@ -3096,7 +3100,7 @@ class PlayerController extends ChangeNotifier {
   Future<void> startMetadataEnrich() async {
     if (!_initialized) return;
     try {
-      _metadataEnrichStatus = await metadataEnrichStart();
+      metadataEnrichNotifier.value = await metadataEnrichStart();
       notifyListeners();
     } catch (e) {
       _lastError = e.toString();
@@ -3107,7 +3111,7 @@ class PlayerController extends ChangeNotifier {
   Future<void> refreshMetadataEnrichStatus() async {
     if (!_initialized) return;
     try {
-      _metadataEnrichStatus = await metadataEnrichStatus();
+      metadataEnrichNotifier.value = await metadataEnrichStatus();
       notifyListeners();
     } catch (e) {
       _lastError = e.toString();
@@ -3630,6 +3634,7 @@ class PlayerController extends ChangeNotifier {
     _downloadsThrottleTimer?.cancel();
     _eventSub?.cancel();
     positionNotifier.dispose();
+    metadataEnrichNotifier.dispose();
     super.dispose();
   }
 }

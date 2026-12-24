@@ -590,13 +590,15 @@ class _AppShellState extends State<AppShell> {
                 children: [
                   Scaffold(
                     backgroundColor: AppTheme.zinc950,
-                    bottomNavigationBar: PlayerBar(
-                      controller: ctrl,
-                      rightPanelOpen: _rightPanelOpen,
-                      rightPanelTab: _rightPanelTab,
-                      onTogglePanel: _toggleRightPanel,
-                      onOpenArtist: _openArtist,
-                      onOpenAlbum: _openAlbum,
+                    bottomNavigationBar: RepaintBoundary(
+                      child: PlayerBar(
+                        controller: ctrl,
+                        rightPanelOpen: _rightPanelOpen,
+                        rightPanelTab: _rightPanelTab,
+                        onTogglePanel: _toggleRightPanel,
+                        onOpenArtist: _openArtist,
+                        onOpenAlbum: _openAlbum,
+                      ),
                     ),
                     body: Stack(
                       children: [
@@ -606,7 +608,8 @@ class _AppShellState extends State<AppShell> {
                             Expanded(
                               child: Row(
                                 children: [
-                                  _Sidebar(
+                                  RepaintBoundary(
+                                    child: _Sidebar(
                                     width: sidebarWidth,
                                     collapsed: _sidebarCollapsed,
                                     dragging: _draggingSidebar,
@@ -640,6 +643,7 @@ class _AppShellState extends State<AppShell> {
                                     onOpenProfiles: () =>
                                         showProfilesDialog(context, ctrl),
                                   ),
+                                  ),
                                   _ResizeHandle(
                                     tooltip: t('Resize sidebar'),
                                     onDragStart: _handleSidebarDragStart,
@@ -647,10 +651,12 @@ class _AppShellState extends State<AppShell> {
                                     onDragEnd: _handleSidebarDragEnd,
                                   ),
                                   Expanded(
-                                    child: _buildMainContent(
-                                      activeTab,
-                                      routeKey,
-                                      ctrl,
+                                    child: RepaintBoundary(
+                                      child: _buildMainContent(
+                                        activeTab,
+                                        routeKey,
+                                        ctrl,
+                                      ),
                                     ),
                                   ),
                                   if (_rightPanelOpen) ...[
@@ -663,17 +669,19 @@ class _AppShellState extends State<AppShell> {
                                       onDragEnd: () =>
                                           unawaited(ctrl.saveUiPrefs()),
                                     ),
-                                    RightPanel(
-                                      width: ctrl.rightPanelWidth
-                                          .clamp(270.0, 480.0),
-                                      controller: ctrl,
-                                      activeTab: _rightPanelTab,
-                                      onTabChanged: (t) =>
-                                          setState(() => _rightPanelTab = t),
-                                      onClose: () => setState(
-                                          () => _rightPanelOpen = false),
-                                      onOpenArtist: _openArtist,
-                                      onOpenAlbum: _openAlbum,
+                                    RepaintBoundary(
+                                      child: RightPanel(
+                                        width: ctrl.rightPanelWidth
+                                            .clamp(270.0, 480.0),
+                                        controller: ctrl,
+                                        activeTab: _rightPanelTab,
+                                        onTabChanged: (t) =>
+                                            setState(() => _rightPanelTab = t),
+                                        onClose: () => setState(
+                                            () => _rightPanelOpen = false),
+                                        onOpenArtist: _openArtist,
+                                        onOpenAlbum: _openAlbum,
+                                      ),
                                     ),
                                   ],
                                 ],

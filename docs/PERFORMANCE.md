@@ -159,7 +159,9 @@ mostly chronological and were cheaper than measured here.
    2.3 s and stamps 222 140 rows (listens are copied into `sync_listens`,
    +65 MB). `apply` also runs `quick_check` (275 ms) whenever data changed,
    and `backup_if_due` 0.6 s plus 160 MB per backup. All of this holds the
-   library lock. Fix: skip capture when no local table changed (a dirty flag
+   library lock. Fixed: the extra `plan` for the backup now only runs when a
+   6 h backup is actually due (`backup::is_due`), not on every incoming
+   batch. Still open: skip capture when no local table changed (a dirty flag
    or `PRAGMA data_version`), keep a cached `Resolver` per library version,
    run `plan` and `apply` from one `Resolver`, and run the first capture in
    chunks off the lock.

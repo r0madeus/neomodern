@@ -13,13 +13,16 @@
 //! Nothing is written to a file before `apply` is called with a proposal.
 
 pub mod acoustid;
+pub mod catalog;
 pub mod musicbrainz;
+pub mod parse;
 pub mod scoring;
 
 use crate::library::scan::cover_file_name;
 use crate::library::tags::{self, EditableTags, MbIds, TagChanges};
 use crate::library::{AlbumRow, Library};
 use crate::net::{Feature, NetPolicy};
+use catalog::{CatalogClient, CatalogConfig, CatalogHit};
 use musicbrainz::{MbClient, MbConfig, MbRecording, MbRelease, credit_string};
 use scoring::{CandRelease, LocalAlbum, LocalTrack, MIN_SCORE};
 use serde::{Deserialize, Serialize};
@@ -90,7 +93,7 @@ where
 #[serde(rename_all = "camelCase")]
 pub struct FieldDiff {
     /// camelCase field name: title, artist, album, albumArtist, trackNo,
-    /// discNo, year.
+    /// discNo, year, genre.
     pub field: &'static str,
     pub old: Option<String>,
     pub new: Option<String>,
@@ -123,6 +126,8 @@ pub struct TrackProposal {
     pub track_no: Option<u32>,
     pub disc_no: Option<u32>,
     pub year: Option<i32>,
+    /// Normalised genre from the catalog (iTunes primary genre).
+    pub genre: Option<String>,
     pub mb_release_id: Option<String>,
     pub mb_release_group_id: Option<String>,
     pub mb_recording_id: Option<String>,
@@ -147,11 +152,11 @@ impl TrackProposal {
             track_no: self.track_no.map(Some),
             disc_no: self.disc_no.map(Some),
             year: self.year.map(Some),
+            genre: self.genre.clone().map(Some),
             mb_release_id: self.mb_release_id.clone().map(Some),
             mb_release_group_id: self.mb_release_group_id.clone().map(Some),
             mb_recording_id: self.mb_recording_id.clone().map(Some),
             mb_track_id: self.mb_track_id.clone().map(Some),
-            ..TagChanges::default()
         }
     }
 }
@@ -236,6 +241,8 @@ struct OldTags {
     track_no: Option<u32>,
     disc_no: Option<u32>,
     year: Option<i32>,
+    #[serde(default)]
+    genre: Option<String>,
     #[serde(flatten)]
     mb: MbIds,
 }
@@ -251,6 +258,7 @@ impl OldTags {
             track_no: t.track_no,
             disc_no: t.disc_no,
             year: t.year,
+            genre: t.genre,
             mb: tags::read_mb_ids(path)?,
         })
     }
@@ -265,11 +273,11 @@ impl OldTags {
             track_no: Some(self.track_no),
             disc_no: Some(self.disc_no),
             year: Some(self.year),
+            genre: Some(self.genre.clone()),
             mb_release_id: Some(self.mb.release_id.clone()),
             mb_release_group_id: Some(self.mb.release_group_id.clone()),
             mb_recording_id: Some(self.mb.recording_id.clone()),
             mb_track_id: Some(self.mb.track_id.clone()),
-            ..TagChanges::default()
         }
     }
 }
@@ -324,6 +332,7 @@ struct NewValues<'a> {
     track_no: Option<u32>,
     disc_no: Option<u32>,
     year: Option<i32>,
+    genre: Option<&'a str>,
     release_id: &'a str,
     release_group_id: &'a str,
     recording_id: &'a str,
@@ -371,6 +380,7 @@ fn diff_track(
         new.year.map(i64::from),
     )
     .and_then(|n| i32::try_from(n).ok());
+    p.genre = text_diff(&mut fields, "genre", old.genre.as_deref(), new.genre);
     // Ids are written silently: they are not something the user reads.
     let id = |old: &Option<String>, new: &str| {
         (!new.is_empty() && old.as_deref() != Some(new)).then(|| new.to_owned())
@@ -428,6 +438,7 @@ fn load_tagged(rows: &[crate::library::TrackRow]) -> Result<Vec<LocalTagged>> {
 pub struct MetadataService {
     mb: MbClient,
     acoustid: acoustid::AcoustIdClient,
+    catalog: CatalogClient,
     /// Serialises apply and undo: a batch id is `MAX(batch_id) + 1`, so two
     /// writes at once would otherwise share one and undo together.
     writes: Arc<Mutex<()>>,
@@ -441,9 +452,30 @@ impl MetadataService {
 
     pub fn with_config(cfg: MbConfig) -> Result<Self> {
         let net = Arc::new(NetPolicy::default());
+        // Unit tests point MusicBrainz at a local mock server; never call
+        // the public iTunes/Deezer APIs from those hermetic tests.
+        let catalog = if cfg.mb_base_url.starts_with("https://musicbrainz.org") {
+            CatalogClient::new(Arc::clone(&net), CatalogConfig::default())?
+        } else {
+            CatalogClient::disabled(Arc::clone(&net))
+        };
         Ok(Self {
             mb: MbClient::new(cfg)?,
             acoustid: acoustid::AcoustIdClient::new(Arc::clone(&net))?,
+            catalog,
+            writes: Arc::new(Mutex::new(())),
+            net,
+        })
+    }
+
+    /// A service with explicit catalog base URLs (tests and self-hosted
+    /// mirrors).
+    pub fn with_config_and_catalog(cfg: MbConfig, catalog_cfg: CatalogConfig) -> Result<Self> {
+        let net = Arc::new(NetPolicy::default());
+        Ok(Self {
+            mb: MbClient::new(cfg)?,
+            acoustid: acoustid::AcoustIdClient::new(Arc::clone(&net))?,
+            catalog: CatalogClient::new(Arc::clone(&net), catalog_cfg)?,
             writes: Arc::new(Mutex::new(())),
             net,
         })
@@ -456,6 +488,8 @@ impl MetadataService {
         if let Ok(client) = acoustid::AcoustIdClient::new(Arc::clone(&policy)) {
             self.acoustid = client;
         }
+        let catalog = self.catalog;
+        self.catalog = catalog.with_policy(Arc::clone(&policy));
         self.net = policy;
         self
     }
@@ -593,6 +627,15 @@ impl MetadataService {
 
     // ----- single track -----------------------------------------------
 
+    /// Multi-tier track matching for downloads and "Find info":
+    ///
+    /// 1. Build title/uploader hypotheses (A: `Artist - Title` split,
+    ///    B: uploader as artist with the full title).
+    /// 2. Probe every hypothesis against the keyless catalogs (iTunes and
+    ///    Deezer) and pick the best-scoring reading; generic uploader
+    ///    suffixes only break ties.
+    /// 3. Search MusicBrainz with the chosen reading (soft ±15 s duration
+    ///    band) and merge those candidates with the catalog hits.
     pub async fn match_track(
         &self,
         lib: &Arc<Library>,
@@ -612,47 +655,165 @@ impl MetadataService {
             })
             .await??
         };
-        let title = local.tags.title.clone().unwrap_or_default();
-        let artist = local.tags.artist.clone().unwrap_or_default();
-        if title.is_empty() || artist.is_empty() {
+        let raw_title = local
+            .tags
+            .title
+            .clone()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| local.track.title.clone());
+        let raw_artist = local
+            .tags
+            .artist
+            .clone()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| local.track.artist.clone());
+        if raw_title.trim().is_empty() && raw_artist.trim().is_empty() {
             return Err(MetadataError::Invalid(
                 "the track needs a title and an artist to be searched".into(),
             ));
         }
-        let recordings = self.mb.search_recordings(&title, &artist).await?;
+        let hypotheses = parse::title_hypotheses(&raw_title, &raw_artist);
 
-        let mut scored: Vec<(u8, &MbRecording, &MbRelease)> = recordings
-            .iter()
-            .filter(|r| scoring::duration_within(local.track.duration_ms, r.length))
-            .filter_map(|r| {
-                let release = scoring::pick_release(&r.releases)?;
-                Some((scoring::score_recording(&local.track, r), r, release))
-            })
-            .filter(|(s, _, _)| *s >= MIN_SCORE)
-            .collect();
-        scored.sort_by_key(|(s, _, _)| std::cmp::Reverse(*s));
-        scored.truncate(MAX_TRACK_CANDIDATES);
+        // Step 1: score each hypothesis against the catalogs.
+        let mut hypothesis_scores = vec![0u8; hypotheses.len()];
+        let mut catalog_candidates: Vec<(usize, CatalogHit, u8)> = Vec::new();
+        for (hi, h) in hypotheses.iter().enumerate() {
+            if h.title.trim().is_empty() {
+                continue;
+            }
+            for hit in self.catalog.search(&h.artist, &h.title).await {
+                let score =
+                    scoring::score_catalog_hit(&h.title, &h.artist, local.track.duration_ms, &hit);
+                if score > hypothesis_scores[hi] {
+                    hypothesis_scores[hi] = score;
+                }
+                if score >= MIN_SCORE {
+                    catalog_candidates.push((hi, hit, score));
+                }
+            }
+        }
+        let chosen = parse::choose_best_hypothesis(&hypotheses, &hypothesis_scores);
 
-        let mut out = Vec::with_capacity(scored.len());
-        for (i, (score, rec, release)) in scored.into_iter().enumerate() {
-            let rg = release
-                .release_group
-                .as_ref()
-                .map(|g| g.id.clone())
-                .unwrap_or_default();
-            let cover_preview = if i < MAX_PREVIEWS {
-                self.preview(lib, &rg).await
-            } else {
-                None
+        enum Pending {
+            Mb {
+                rec: Box<MbRecording>,
+                release: Box<MbRelease>,
+                release_group_id: String,
+            },
+            Catalog {
+                hit: CatalogHit,
+            },
+        }
+        let mut pending: Vec<(u8, bool, Pending)> = Vec::new();
+
+        // Step 2: MusicBrainz with the chosen hypothesis (one search).
+        if let Some(h) = hypotheses.get(chosen)
+            && !h.title.trim().is_empty()
+        {
+            let effective = LocalTrack {
+                id: local.track.id,
+                path: local.track.path.clone(),
+                title: h.title.clone(),
+                artist: h.artist.clone(),
+                track_no: local.track.track_no,
+                disc_no: local.track.disc_no,
+                duration_ms: local.track.duration_ms,
             };
-            out.push(build_track_candidate(
-                &local,
-                rec,
-                release,
-                &rg,
-                score,
-                cover_preview,
-            ));
+            match self.mb.search_recordings(&h.title, &h.artist).await {
+                Ok(recordings) => {
+                    for rec in recordings {
+                        if !scoring::duration_within(local.track.duration_ms, rec.length) {
+                            continue;
+                        }
+                        let Some(release) = scoring::pick_release(&rec.releases).cloned() else {
+                            continue;
+                        };
+                        let score = scoring::score_recording(&effective, &rec);
+                        if score < MIN_SCORE {
+                            continue;
+                        }
+                        let release_group_id = release
+                            .release_group
+                            .as_ref()
+                            .map(|g| g.id.clone())
+                            .unwrap_or_default();
+                        pending.push((
+                            score,
+                            true,
+                            Pending::Mb {
+                                rec: Box::new(rec),
+                                release: Box::new(release),
+                                release_group_id,
+                            },
+                        ));
+                    }
+                }
+                Err(e) => {
+                    // Catalog hits can still stand on their own; only fail
+                    // when there is nothing else to offer.
+                    if catalog_candidates.is_empty() {
+                        return Err(e);
+                    }
+                    log::warn!("MusicBrainz track search failed: {e}");
+                }
+            }
+        }
+
+        // Step 3: catalog hits (deduplicated later against each other).
+        for (hi, hit, score) in catalog_candidates {
+            pending.push((score, hi == chosen, Pending::Catalog { hit }));
+        }
+
+        // Best score first; on a tie prefer candidates from the chosen
+        // hypothesis, then catalog hits in provider order.
+        pending.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+        let mut seen: Vec<(String, String, String)> = Vec::new();
+        let mut out = Vec::with_capacity(MAX_TRACK_CANDIDATES);
+        for (score, _, item) in pending {
+            if out.len() >= MAX_TRACK_CANDIDATES {
+                break;
+            }
+            match item {
+                Pending::Mb {
+                    rec,
+                    release,
+                    release_group_id,
+                } => {
+                    let key = (
+                        scoring::normalize(&rec.title),
+                        scoring::normalize(&credit_string(&rec.artist_credit)),
+                        scoring::normalize(&release.title),
+                    );
+                    if !seen.contains(&key) {
+                        seen.push(key);
+                        let i = out.len();
+                        let cover_preview = if i < MAX_PREVIEWS {
+                            self.preview(lib, &release_group_id).await
+                        } else {
+                            None
+                        };
+                        out.push(build_track_candidate(
+                            &local,
+                            &rec,
+                            &release,
+                            &release_group_id,
+                            score,
+                            cover_preview,
+                        ));
+                    }
+                }
+                Pending::Catalog { hit } => {
+                    let key = (
+                        scoring::normalize(&hit.title),
+                        scoring::normalize(&hit.artist),
+                        scoring::normalize(&hit.album),
+                    );
+                    if !seen.contains(&key) {
+                        seen.push(key);
+                        out.push(build_catalog_candidate(&local, &hit, score, None));
+                    }
+                }
+            }
         }
         Ok(out)
     }
@@ -1083,6 +1244,7 @@ fn build_album_candidate(
             track_no: Some(ct.position),
             disc_no: Some(ct.disc),
             year,
+            genre: None,
             release_id: &cand.id,
             release_group_id: &cand.release_group_id,
             recording_id: &ct.recording_id,
@@ -1160,6 +1322,7 @@ fn build_track_candidate(
         track_no: number,
         disc_no: disc,
         year,
+        genre: None,
         release_id: &release.id,
         release_group_id,
         recording_id: &rec.id,
@@ -1184,6 +1347,56 @@ fn build_track_candidate(
         proposal: Proposal {
             release_id: release.id.clone(),
             release_group_id: release_group_id.to_owned(),
+            tracks: vec![p],
+            cover: true,
+        },
+    }
+}
+
+/// Builds a single-track candidate from an iTunes/Deezer hit. Catalog hits
+/// carry no MusicBrainz ids; the source id keeps the candidate id unique for
+/// the UI proposal cache. `album_artist` follows the duet rule (primary artist).
+fn build_catalog_candidate(
+    local: &LocalTagged,
+    hit: &CatalogHit,
+    score: u8,
+    cover_preview: Option<String>,
+) -> TrackCandidate {
+    let album = hit.album.trim();
+    let album_artist = parse::album_artist_for(&hit.artist);
+    let new = NewValues {
+        title: Some(&hit.title),
+        artist: Some(&hit.artist),
+        album: (!album.is_empty()).then_some(album),
+        album_artist: (!album_artist.is_empty()).then_some(album_artist.as_str()),
+        track_no: hit.track_no,
+        disc_no: None,
+        year: hit.year,
+        genre: hit.genre.as_deref(),
+        release_id: "",
+        release_group_id: "",
+        recording_id: "",
+        track_id: "",
+    };
+    let (p, diff) = diff_track(&local.track, &local.tags, &local.ids, &new);
+    TrackCandidate {
+        recording_id: hit.source_id.clone(),
+        release_id: String::new(),
+        release_group_id: String::new(),
+        title: hit.title.clone(),
+        artist: hit.artist.clone(),
+        album: album.to_owned(),
+        year: hit.year,
+        country: None,
+        format: Some(hit.source.to_owned()),
+        status: None,
+        score,
+        label: scoring::label_for(score),
+        cover_preview,
+        track: diff,
+        proposal: Proposal {
+            release_id: String::new(),
+            release_group_id: String::new(),
             tracks: vec![p],
             cover: true,
         },

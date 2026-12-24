@@ -1277,3 +1277,32 @@ fn extracts_and_parses_youtube_innertube_playlist() {
     assert_eq!(detail.tracks[0].artist, "Tarkan");
     assert_eq!(detail.tracks[0].duration_seconds, Some(255.0));
 }
+
+#[test]
+fn album_folder_segments_match_the_download_layout() {
+    assert_eq!(
+        album_folder_segments("Pink Floyd", "", "The Wall", Some(1979)),
+        ["Pink Floyd", "The Wall (1979)"]
+    );
+    assert_eq!(
+        album_folder_segments("Daft Punk", "", "Discovery", None),
+        ["Daft Punk", "Discovery"]
+    );
+    // Album artist wins over track artist when present.
+    assert_eq!(
+        album_folder_segments("Sanatçı", "Albüm Sanatçısı", "Albüm", Some(2020)),
+        ["Albüm Sanatçısı", "Albüm (2020)"]
+    );
+    // No album: just the artist folder (Singles when the artist is empty).
+    assert_eq!(album_folder_segments("Solo", "", "", None), ["Solo"]);
+    assert_eq!(album_folder_segments("", "", "", None), ["Singles"]);
+    assert_eq!(
+        album_folder_segments("", "", "Albüm", None),
+        ["Unknown", "Albüm"]
+    );
+    // Unsafe characters are replaced by the shared segment sanitizer.
+    assert_eq!(
+        album_folder_segments("AC/DC", "", "Back: In Black", Some(1980)),
+        ["AC_DC", "Back_ In Black (1980)"]
+    );
+}

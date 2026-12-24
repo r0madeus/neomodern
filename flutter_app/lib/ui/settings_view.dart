@@ -1489,6 +1489,19 @@ class _SettingsViewState extends State<SettingsView> {
         ),
         const Divider(height: 20, color: AppTheme.zinc800),
         _SettingRow(
+          title: t('Organize downloads into Artist/Album folders'),
+          subtitle: t(
+            'Moves newly downloaded tracks that matched with high confidence into Artist/Album (Year) folders inside the library. Existing files are never overwritten.',
+          ),
+          trailing: Switch(
+            value: ctrl.autoOrganizeDownloads,
+            onChanged: ctrl.autoProcessDownloads
+                ? ctrl.setAutoOrganizeDownloads
+                : null,
+          ),
+        ),
+        const Divider(height: 20, color: AppTheme.zinc800),
+        _SettingRow(
           title: t('Custom yt-dlp Path'),
           subtitle: status?.ytdlpPath?.isNotEmpty == true
               ? status!.ytdlpPath!

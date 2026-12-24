@@ -519,6 +519,10 @@ class AppStrings {
         'Harici araç olarak eklensin mi? NeoModern bu araçları hiçbir zaman otomatik olarak indirmez.',
     'Add detected tools': 'Algılanan araçları ekle',
     'Dismiss': 'Yoksay',
+    'Organize downloads into Artist/Album folders':
+        'İndirilenleri Sanatçı/Albüm klasörlerine yerleştir',
+    'Moves newly downloaded tracks that matched with high confidence into Artist/Album (Year) folders inside the library. Existing files are never overwritten.':
+        'Yüksek güvenle eşleşen yeni indirmeleri kütüphane içindeki Sanatçı/Albüm (Yıl) klasörlerine taşır. Mevcut dosyaların üzerine asla yazılmaz.',
     'Downloads': 'İndirilenler',
     'Download': 'İndir',
     'Download Track': 'Parçayı İndir',

@@ -8,6 +8,7 @@ import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
+import 'package:neomodern/ui/track_metadata_match_dialog.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 
 enum _DownloadFilter { all, active, failed, completed }
@@ -22,11 +23,13 @@ class DownloadsView extends StatefulWidget {
     required this.controller,
     this.compact = false,
     this.jobsOverride,
+    this.reviewsOverride,
   });
 
   final PlayerController controller;
   final bool compact;
   final List<UiDownloadJob>? jobsOverride;
+  final List<UiTagReviewItem>? reviewsOverride;
 
   @override
   State<DownloadsView> createState() => _DownloadsViewState();
@@ -76,6 +79,7 @@ class _DownloadsViewState extends State<DownloadsView> {
       listenable: ctrl,
       builder: (context, _) {
         final jobs = widget.jobsOverride ?? ctrl.downloads;
+        final reviews = widget.reviewsOverride ?? ctrl.tagReviews;
         final activeCount = jobs.where(_isActive).length;
         final failedCount = jobs.where((j) => j.state == 'failed').length;
         final doneCount = jobs.where((j) => j.state == 'done').length;
@@ -214,6 +218,14 @@ class _DownloadsViewState extends State<DownloadsView> {
                 ],
               ),
             ),
+            if (reviews.isNotEmpty)
+              _TagReviewSection(
+                reviews: reviews,
+                hPad: hPad,
+                compact: widget.compact,
+                onReview: (item) => _openReview(item),
+                onDismiss: ctrl.dismissTagReview,
+              ),
             const Divider(height: 1, thickness: 1, color: AppTheme.hairline),
             Expanded(
               child: filtered.isEmpty
@@ -257,6 +269,26 @@ class _DownloadsViewState extends State<DownloadsView> {
     );
   }
 
+  Future<void> _openReview(UiTagReviewItem item) async {
+    final ctrl = widget.controller;
+    final row = UiTrackRow(
+      id: item.trackId,
+      title: item.title,
+      artist: item.artist,
+      album: '',
+      albumId: null,
+      trackNo: null,
+      discNo: null,
+      year: null,
+      durationMs: null,
+      path: item.path,
+      cover: null,
+      plays: 0,
+    );
+    await showTrackMetadataMatchDialog(context, ctrl, row);
+    await ctrl.refreshTagReviews();
+  }
+
   Widget _buildEmptyState(bool noJobsAtAll) {
     final msg = noJobsAtAll
         ? t('Active and recent downloads appear here.')
@@ -289,6 +321,143 @@ class _DownloadsViewState extends State<DownloadsView> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Downloaded tracks whose metadata match was only medium confidence.
+/// Each row opens the regular metadata dialog for a one-click confirmation.
+class _TagReviewSection extends StatelessWidget {
+  const _TagReviewSection({
+    required this.reviews,
+    required this.hPad,
+    required this.compact,
+    required this.onReview,
+    required this.onDismiss,
+  });
+
+  final List<UiTagReviewItem> reviews;
+  final double hPad;
+  final bool compact;
+  final ValueChanged<UiTagReviewItem> onReview;
+  final ValueChanged<int> onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppTheme.zinc900,
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+          border: Border.all(color: AppTheme.hairline),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.tune_rounded,
+                  size: 16,
+                  color: AppTheme.accent400,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${t('Review tags')} (${reviews.length})',
+                    style: AppTheme.monoStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.accent400,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (var i = 0; i < reviews.length; i++) ...[
+              if (i > 0) const SizedBox(height: 8),
+              _TagReviewRow(
+                item: reviews[i],
+                onReview: () => onReview(reviews[i]),
+                onDismiss: () => onDismiss(reviews[i].trackId),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TagReviewRow extends StatelessWidget {
+  const _TagReviewRow({
+    required this.item,
+    required this.onReview,
+    required this.onDismiss,
+  });
+
+  final UiTagReviewItem item;
+  final VoidCallback onReview;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = item.artist.trim().isEmpty
+        ? item.title
+        : '${item.title} — ${item.artist}';
+    final suggested = item.suggestedArtist.trim().isEmpty
+        ? item.suggestedTitle
+        : '${item.suggestedTitle} — ${item.suggestedArtist}';
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                current,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.zinc100,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '→ $suggested',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: AppTheme.zinc400),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          '${item.score}%',
+          style: AppTheme.monoStyle(fontSize: 11, color: AppTheme.zinc400),
+        ),
+        const SizedBox(width: 4),
+        TextButton(
+          onPressed: onReview,
+          style: TextButton.styleFrom(
+            foregroundColor: AppTheme.accent400,
+            visualDensity: VisualDensity.compact,
+          ),
+          child: Text(t('Review')),
+        ),
+        IconButton(
+          tooltip: t('Dismiss'),
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.close_rounded, size: 16, color: AppTheme.zinc400),
+          onPressed: onDismiss,
+        ),
+      ],
     );
   }
 }

@@ -2,7 +2,7 @@
 //! network, all fast.
 
 use super::pair::test_support::client_opening;
-use super::pair::{from_hex, random_code, to_hex};
+use super::pair::{MAX_WRONG_ATTEMPTS, WRONG_CODE_COOLDOWN, from_hex, random_code, to_hex};
 use super::*;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::time::Instant;
@@ -175,7 +175,9 @@ async fn pairing_gives_both_sides_the_same_secret() {
 
 #[tokio::test]
 async fn wrong_codes_are_counted_and_the_third_invalidates_the_code() {
-    let window = Arc::new(PairingWindow::new());
+    // No cooldown here so the three attempts can run back to back; the
+    // cooldown itself is covered by the next test.
+    let window = Arc::new(PairingWindow::with_ttl(CODE_TTL));
     let code = window.open().unwrap();
     let wrong = other_code(&code);
 
@@ -202,6 +204,44 @@ async fn wrong_codes_are_counted_and_the_third_invalidates_the_code() {
     let code = window.open().unwrap();
     let (client, _) = run_pairing(&window, &code).await;
     assert!(client.is_ok());
+}
+
+#[tokio::test]
+async fn wrong_code_attempts_are_rate_limited_by_a_cooldown() {
+    // The pairing window stays short and the attempt budget small.
+    assert_eq!(MAX_WRONG_ATTEMPTS, 3);
+    assert_eq!(CODE_TTL, Duration::from_secs(120));
+    assert!(!WRONG_CODE_COOLDOWN.is_zero());
+
+    let window = Arc::new(PairingWindow::with_cooldown(
+        CODE_TTL,
+        Duration::from_millis(60),
+    ));
+    let code = window.open().unwrap();
+    let wrong = other_code(&code);
+    let (client, server) = run_pairing(&window, &wrong).await;
+    assert!(matches!(client, Err(LinkError::WrongCode)), "{client:?}");
+    assert!(matches!(server, Err(LinkError::WrongCode)));
+
+    // During the cooldown every attempt is refused as busy before a SPAKE2
+    // exchange starts, even with the right code.
+    let (client, server) = run_pairing(&window, &code).await;
+    assert!(matches!(client, Err(LinkError::PairingBusy)), "{client:?}");
+    assert!(matches!(server, Err(LinkError::PairingBusy)));
+
+    // Opening a fresh code clears the cooldown.
+    let fresh = window.open().unwrap();
+    let (client, _) = run_pairing(&window, &fresh).await;
+    assert!(client.is_ok(), "{client:?}");
+
+    // After a wrong attempt the cooldown elapses and the code works again.
+    let code2 = window.open().unwrap();
+    let wrong2 = other_code(&code2);
+    let (client, _) = run_pairing(&window, &wrong2).await;
+    assert!(matches!(client, Err(LinkError::WrongCode)), "{client:?}");
+    tokio::time::sleep(Duration::from_millis(90)).await;
+    let (client, _) = run_pairing(&window, &code2).await;
+    assert!(client.is_ok(), "{client:?}");
 }
 
 #[tokio::test]
@@ -991,7 +1031,7 @@ struct TestJam {
 impl TestJam {
     fn new(room: usize) -> Arc<Self> {
         Arc::new(Self {
-            window: PairingWindow::jam(),
+            window: PairingWindow::jam_without_cooldown(),
             room,
             guests: std::sync::Mutex::new(Vec::new()),
         })
@@ -1057,7 +1097,9 @@ async fn guests_join_with_the_jam_code_and_the_code_stays() {
 
 #[tokio::test]
 async fn jam_codes_and_pairing_codes_never_cross() {
-    let pairing = Arc::new(PairingWindow::new());
+    // No wrong-code cooldown: this test makes two wrong attempts and then
+    // expects the same pairing code to still be usable for the right one.
+    let pairing = Arc::new(PairingWindow::with_ttl(CODE_TTL));
     let jam = TestJam::new(8);
     // Both windows hold the same code: only the kind decides.
     pairing.open_with("424242");

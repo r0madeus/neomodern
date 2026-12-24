@@ -456,7 +456,7 @@ class _PlaylistsViewState extends State<PlaylistsView> {
               ),
               child: Row(
                 children: [
-                  const SizedBox(width: 28),
+                  const SizedBox(width: 26),
                   const SizedBox(
                     width: 34,
                     child: Text(
@@ -466,37 +466,58 @@ class _PlaylistsViewState extends State<PlaylistsView> {
                   ),
                   Expanded(
                     flex: 4,
-                    child: Text(
-                      t('Title'),
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: AppTheme.zinc500,
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        left: DesktopTrackRow.leftCoverSlotWidth,
+                      ),
+                      child: Text(
+                        t('Title'),
+                        textAlign: TextAlign.left,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppTheme.zinc500,
+                        ),
                       ),
                     ),
                   ),
                   Expanded(
                     flex: 3,
-                    child: Text(
-                      t('Artist'),
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: AppTheme.zinc500,
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        left: DesktopTrackRow.columnGapWidth,
+                      ),
+                      child: Text(
+                        t('Artist'),
+                        textAlign: TextAlign.left,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppTheme.zinc500,
+                        ),
                       ),
                     ),
                   ),
                   Expanded(
                     flex: 3,
-                    child: Text(
-                      t('Album'),
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: AppTheme.zinc500,
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        left: DesktopTrackRow.columnGapWidth,
+                      ),
+                      child: Text(
+                        t('Album'),
+                        textAlign: TextAlign.left,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppTheme.zinc500,
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 36),
+                  const SizedBox(
+                    width: DesktopTrackRow.trailingBeforeDuration +
+                        DesktopTrackRow.trailingActionSlotWidth,
+                  ),
                   SizedBox(
-                    width: 52,
+                    width: DesktopTrackRow.durationSlotWidth,
                     child: Text(
                       t('Time'),
                       textAlign: TextAlign.right,
@@ -506,7 +527,9 @@ class _PlaylistsViewState extends State<PlaylistsView> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 60),
+                  const SizedBox(
+                    width: DesktopTrackRow.trailingAfterDuration,
+                  ),
                 ],
               ),
             ),

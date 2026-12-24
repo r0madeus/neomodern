@@ -1,10 +1,16 @@
 //! Pure matching logic: text similarity, album scoring, release choice.
 //! Nothing here touches the network, the database or the disk.
 
+use super::catalog::CatalogHit;
 use super::musicbrainz::{MbRecording, MbRelease, MbTrack, credit_string};
 
-/// Durations closer than this count as "the same recording".
+/// Durations closer than this count as "the same recording" (full marks).
 pub const DURATION_TOLERANCE_MS: u64 = 3000;
+/// Downloaded YouTube clips often have intros/outros: a recording up to
+/// this far from the local duration is still considered (soft penalty
+/// between [`DURATION_TOLERANCE_MS`] and this value) instead of being
+/// discarded outright.
+pub const DURATION_SOFT_MS: u64 = 15_000;
 /// Candidates below this score are not shown.
 pub const MIN_SCORE: u8 = 50;
 /// From this score on a candidate is labelled "recommended".
@@ -171,22 +177,54 @@ pub fn similarity(a: &str, b: &str) -> f64 {
     1.0 - levenshtein(&a, &b) as f64 / max as f64
 }
 
-/// 1.0 within the tolerance, falling linearly to 0.0 at five times the
-/// tolerance; `None` when either length is unknown.
+/// 1.0 within [`DURATION_TOLERANCE_MS`], falling gently to 0.4 at
+/// [`DURATION_SOFT_MS`], then linearly to 0.0; `None` when either length is
+/// unknown. This keeps YouTube clips with short intros/outros in play
+/// without ever giving them full duration credit.
 fn duration_closeness(local: Option<u64>, remote: Option<u64>) -> Option<f64> {
     let (l, r) = (local?, remote?);
     let diff = l.abs_diff(r);
     if diff <= DURATION_TOLERANCE_MS {
         return Some(1.0);
     }
-    let span = (DURATION_TOLERANCE_MS * 4) as f64;
-    Some((1.0 - (diff - DURATION_TOLERANCE_MS) as f64 / span).max(0.0))
+    const SOFT_FLOOR: f64 = 0.4;
+    if diff <= DURATION_SOFT_MS {
+        let span = (DURATION_SOFT_MS - DURATION_TOLERANCE_MS) as f64;
+        let t = (diff - DURATION_TOLERANCE_MS) as f64 / span;
+        return Some(1.0 - (1.0 - SOFT_FLOOR) * t);
+    }
+    let span = (DURATION_SOFT_MS * 2) as f64;
+    Some((SOFT_FLOOR * (1.0 - (diff - DURATION_SOFT_MS) as f64 / span)).max(0.0))
 }
 
+/// Whether a duration is close enough to be considered at all (15 s soft
+/// band; the exact penalty is applied by [`duration_closeness`]).
 pub fn duration_within(local: Option<u64>, remote: Option<u64>) -> bool {
     local
         .zip(remote)
-        .is_none_or(|(l, r)| l.abs_diff(r) <= DURATION_TOLERANCE_MS)
+        .is_none_or(|(l, r)| l.abs_diff(r) <= DURATION_SOFT_MS)
+}
+
+/// Score (0-100) of a catalog hit (iTunes/Deezer) for a local track using a
+/// hypothesis' artist and title plus the file duration.
+pub fn score_catalog_hit(
+    local_title: &str,
+    local_artist: &str,
+    local_duration_ms: Option<u64>,
+    hit: &CatalogHit,
+) -> u8 {
+    let title = similarity(local_title, &hit.title);
+    let artist = similarity(local_artist, &hit.artist);
+    let text = if local_artist.trim().is_empty() {
+        title
+    } else {
+        0.65 * title + 0.35 * artist
+    };
+    let score = match duration_closeness(local_duration_ms, hit.duration_ms) {
+        Some(d) => 0.78 * text + 0.22 * d,
+        None => text,
+    };
+    (score.clamp(0.0, 1.0) * 100.0).round() as u8
 }
 
 // ---------------------------------------------------------------------

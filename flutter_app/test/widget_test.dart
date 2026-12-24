@@ -1414,6 +1414,41 @@ void main() {
     expect(find.text('0.0s'), findsOneWidget);
   });
 
+  testWidgets('DownloadsView shows medium-confidence matches under Review tags',
+      (tester) async {
+    final ctrl = PlayerController();
+    addTearDown(ctrl.dispose);
+    final reviews = [
+      UiTagReviewItem(
+        trackId: 7,
+        path: '/music/downloads/Sanatci - Parca.opus',
+        title: 'Sanatci - Parca',
+        artist: 'MuzikPlay',
+        suggestedTitle: 'Parca',
+        suggestedArtist: 'Sanatci',
+        score: 78,
+      ),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: DownloadsView(
+            controller: ctrl,
+            jobsOverride: const [],
+            reviewsOverride: reviews,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Review tags (1)'), findsOneWidget);
+    expect(find.text('Sanatci - Parca — MuzikPlay'), findsOneWidget);
+    expect(find.text('→ Parca — Sanatci'), findsOneWidget);
+    expect(find.text('78%'), findsOneWidget);
+    expect(find.text('Review'), findsOneWidget);
+  });
+
   testWidgets(
       'DownloadsView displays active progress, failed error details, and filters cleanly',
       (tester) async {

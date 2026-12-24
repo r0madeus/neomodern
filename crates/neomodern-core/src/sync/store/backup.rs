@@ -11,18 +11,25 @@ pub const BACKUPS_KEPT: usize = 5;
 const PREFIX: &str = "library-";
 const SUFFIX: &str = ".sqlite3";
 
+/// Whether [`backup_if_due`] would write a backup now (no folder or no
+/// recent backup means due). Cheap: only reads the backup folder listing, so
+/// callers can skip planning a batch when no backup is needed.
+pub fn is_due(dir: &Path, now_ms: i64) -> Result<bool> {
+    let newest = match backups(dir) {
+        Ok(all) => all.into_iter().map(|(t, _)| t).max(),
+        Err(_) => return Ok(true),
+    };
+    // A backup "from the future" (the clock went back) does not block.
+    Ok(!matches!(newest, Some(t) if t <= now_ms && now_ms - t < BACKUP_INTERVAL_MS))
+}
+
 /// Writes `library-<utc>.sqlite3` into `dir` unless the newest backup there
 /// is less than 6 h old; then keeps only the 5 newest. Returns the new
 /// file, if one was written. Only files with the exact backup name pattern
 /// are ever deleted.
 pub fn backup_if_due(conn: &Connection, dir: &Path, now_ms: i64) -> Result<Option<PathBuf>> {
     std::fs::create_dir_all(dir)?;
-    let newest = backups(dir)?.into_iter().map(|(t, _)| t).max();
-    // A backup "from the future" (the clock went back) does not block.
-    if let Some(t) = newest
-        && t <= now_ms
-        && now_ms - t < BACKUP_INTERVAL_MS
-    {
+    if !is_due(dir, now_ms)? {
         return Ok(None);
     }
     let path = dir.join(format!("{PREFIX}{}{SUFFIX}", utc_stamp(now_ms)));

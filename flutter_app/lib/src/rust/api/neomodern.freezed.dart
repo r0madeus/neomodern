@@ -56,7 +56,7 @@ extension UiEventPatterns on UiEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( UiEvent_State value)?  state,TResult Function( UiEvent_Position value)?  position,TResult Function( UiEvent_LibraryChanged value)?  libraryChanged,TResult Function( UiEvent_ScanProgress value)?  scanProgress,TResult Function( UiEvent_SyncChanged value)?  syncChanged,TResult Function( UiEvent_RemoteChanged value)?  remoteChanged,TResult Function( UiEvent_JamGuestChanged value)?  jamGuestChanged,TResult Function( UiEvent_DownloadsChanged value)?  downloadsChanged,TResult Function( UiEvent_ArtistScanProgress value)?  artistScanProgress,TResult Function( UiEvent_ToolInstallProgress value)?  toolInstallProgress,TResult Function( UiEvent_UpdateProgress value)?  updateProgress,TResult Function( UiEvent_Error value)?  error,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( UiEvent_State value)?  state,TResult Function( UiEvent_Position value)?  position,TResult Function( UiEvent_LibraryChanged value)?  libraryChanged,TResult Function( UiEvent_ScanProgress value)?  scanProgress,TResult Function( UiEvent_SyncChanged value)?  syncChanged,TResult Function( UiEvent_RemoteChanged value)?  remoteChanged,TResult Function( UiEvent_JamGuestChanged value)?  jamGuestChanged,TResult Function( UiEvent_DownloadsChanged value)?  downloadsChanged,TResult Function( UiEvent_ArtistScanProgress value)?  artistScanProgress,TResult Function( UiEvent_MetadataEnrichProgress value)?  metadataEnrichProgress,TResult Function( UiEvent_ToolInstallProgress value)?  toolInstallProgress,TResult Function( UiEvent_UpdateProgress value)?  updateProgress,TResult Function( UiEvent_Error value)?  error,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case UiEvent_State() when state != null:
@@ -68,7 +68,8 @@ return syncChanged(_that);case UiEvent_RemoteChanged() when remoteChanged != nul
 return remoteChanged(_that);case UiEvent_JamGuestChanged() when jamGuestChanged != null:
 return jamGuestChanged(_that);case UiEvent_DownloadsChanged() when downloadsChanged != null:
 return downloadsChanged(_that);case UiEvent_ArtistScanProgress() when artistScanProgress != null:
-return artistScanProgress(_that);case UiEvent_ToolInstallProgress() when toolInstallProgress != null:
+return artistScanProgress(_that);case UiEvent_MetadataEnrichProgress() when metadataEnrichProgress != null:
+return metadataEnrichProgress(_that);case UiEvent_ToolInstallProgress() when toolInstallProgress != null:
 return toolInstallProgress(_that);case UiEvent_UpdateProgress() when updateProgress != null:
 return updateProgress(_that);case UiEvent_Error() when error != null:
 return error(_that);case _:
@@ -89,7 +90,7 @@ return error(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( UiEvent_State value)  state,required TResult Function( UiEvent_Position value)  position,required TResult Function( UiEvent_LibraryChanged value)  libraryChanged,required TResult Function( UiEvent_ScanProgress value)  scanProgress,required TResult Function( UiEvent_SyncChanged value)  syncChanged,required TResult Function( UiEvent_RemoteChanged value)  remoteChanged,required TResult Function( UiEvent_JamGuestChanged value)  jamGuestChanged,required TResult Function( UiEvent_DownloadsChanged value)  downloadsChanged,required TResult Function( UiEvent_ArtistScanProgress value)  artistScanProgress,required TResult Function( UiEvent_ToolInstallProgress value)  toolInstallProgress,required TResult Function( UiEvent_UpdateProgress value)  updateProgress,required TResult Function( UiEvent_Error value)  error,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( UiEvent_State value)  state,required TResult Function( UiEvent_Position value)  position,required TResult Function( UiEvent_LibraryChanged value)  libraryChanged,required TResult Function( UiEvent_ScanProgress value)  scanProgress,required TResult Function( UiEvent_SyncChanged value)  syncChanged,required TResult Function( UiEvent_RemoteChanged value)  remoteChanged,required TResult Function( UiEvent_JamGuestChanged value)  jamGuestChanged,required TResult Function( UiEvent_DownloadsChanged value)  downloadsChanged,required TResult Function( UiEvent_ArtistScanProgress value)  artistScanProgress,required TResult Function( UiEvent_MetadataEnrichProgress value)  metadataEnrichProgress,required TResult Function( UiEvent_ToolInstallProgress value)  toolInstallProgress,required TResult Function( UiEvent_UpdateProgress value)  updateProgress,required TResult Function( UiEvent_Error value)  error,}){
 final _that = this;
 switch (_that) {
 case UiEvent_State():
@@ -101,7 +102,8 @@ return syncChanged(_that);case UiEvent_RemoteChanged():
 return remoteChanged(_that);case UiEvent_JamGuestChanged():
 return jamGuestChanged(_that);case UiEvent_DownloadsChanged():
 return downloadsChanged(_that);case UiEvent_ArtistScanProgress():
-return artistScanProgress(_that);case UiEvent_ToolInstallProgress():
+return artistScanProgress(_that);case UiEvent_MetadataEnrichProgress():
+return metadataEnrichProgress(_that);case UiEvent_ToolInstallProgress():
 return toolInstallProgress(_that);case UiEvent_UpdateProgress():
 return updateProgress(_that);case UiEvent_Error():
 return error(_that);}
@@ -118,7 +120,7 @@ return error(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( UiEvent_State value)?  state,TResult? Function( UiEvent_Position value)?  position,TResult? Function( UiEvent_LibraryChanged value)?  libraryChanged,TResult? Function( UiEvent_ScanProgress value)?  scanProgress,TResult? Function( UiEvent_SyncChanged value)?  syncChanged,TResult? Function( UiEvent_RemoteChanged value)?  remoteChanged,TResult? Function( UiEvent_JamGuestChanged value)?  jamGuestChanged,TResult? Function( UiEvent_DownloadsChanged value)?  downloadsChanged,TResult? Function( UiEvent_ArtistScanProgress value)?  artistScanProgress,TResult? Function( UiEvent_ToolInstallProgress value)?  toolInstallProgress,TResult? Function( UiEvent_UpdateProgress value)?  updateProgress,TResult? Function( UiEvent_Error value)?  error,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( UiEvent_State value)?  state,TResult? Function( UiEvent_Position value)?  position,TResult? Function( UiEvent_LibraryChanged value)?  libraryChanged,TResult? Function( UiEvent_ScanProgress value)?  scanProgress,TResult? Function( UiEvent_SyncChanged value)?  syncChanged,TResult? Function( UiEvent_RemoteChanged value)?  remoteChanged,TResult? Function( UiEvent_JamGuestChanged value)?  jamGuestChanged,TResult? Function( UiEvent_DownloadsChanged value)?  downloadsChanged,TResult? Function( UiEvent_ArtistScanProgress value)?  artistScanProgress,TResult? Function( UiEvent_MetadataEnrichProgress value)?  metadataEnrichProgress,TResult? Function( UiEvent_ToolInstallProgress value)?  toolInstallProgress,TResult? Function( UiEvent_UpdateProgress value)?  updateProgress,TResult? Function( UiEvent_Error value)?  error,}){
 final _that = this;
 switch (_that) {
 case UiEvent_State() when state != null:
@@ -130,7 +132,8 @@ return syncChanged(_that);case UiEvent_RemoteChanged() when remoteChanged != nul
 return remoteChanged(_that);case UiEvent_JamGuestChanged() when jamGuestChanged != null:
 return jamGuestChanged(_that);case UiEvent_DownloadsChanged() when downloadsChanged != null:
 return downloadsChanged(_that);case UiEvent_ArtistScanProgress() when artistScanProgress != null:
-return artistScanProgress(_that);case UiEvent_ToolInstallProgress() when toolInstallProgress != null:
+return artistScanProgress(_that);case UiEvent_MetadataEnrichProgress() when metadataEnrichProgress != null:
+return metadataEnrichProgress(_that);case UiEvent_ToolInstallProgress() when toolInstallProgress != null:
 return toolInstallProgress(_that);case UiEvent_UpdateProgress() when updateProgress != null:
 return updateProgress(_that);case UiEvent_Error() when error != null:
 return error(_that);case _:
@@ -150,7 +153,7 @@ return error(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( UiPlayerSnapshot field0)?  state,TResult Function( double seconds,  double? duration)?  position,TResult Function()?  libraryChanged,TResult Function( BigInt scanned,  BigInt total,  bool done)?  scanProgress,TResult Function()?  syncChanged,TResult Function()?  remoteChanged,TResult Function()?  jamGuestChanged,TResult Function()?  downloadsChanged,TResult Function( bool running,  int total,  int done,  String? current,  String? error)?  artistScanProgress,TResult Function( String tool,  String stage,  BigInt received,  BigInt? total)?  toolInstallProgress,TResult Function( BigInt received,  BigInt? total)?  updateProgress,TResult Function( String field0)?  error,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( UiPlayerSnapshot field0)?  state,TResult Function( double seconds,  double? duration)?  position,TResult Function()?  libraryChanged,TResult Function( BigInt scanned,  BigInt total,  bool done)?  scanProgress,TResult Function()?  syncChanged,TResult Function()?  remoteChanged,TResult Function()?  jamGuestChanged,TResult Function()?  downloadsChanged,TResult Function( bool running,  int total,  int done,  String? current,  String? error)?  artistScanProgress,TResult Function( bool running,  int total,  int done,  int updated,  String? error)?  metadataEnrichProgress,TResult Function( String tool,  String stage,  BigInt received,  BigInt? total)?  toolInstallProgress,TResult Function( BigInt received,  BigInt? total)?  updateProgress,TResult Function( String field0)?  error,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case UiEvent_State() when state != null:
 return state(_that.field0);case UiEvent_Position() when position != null:
@@ -161,7 +164,8 @@ return syncChanged();case UiEvent_RemoteChanged() when remoteChanged != null:
 return remoteChanged();case UiEvent_JamGuestChanged() when jamGuestChanged != null:
 return jamGuestChanged();case UiEvent_DownloadsChanged() when downloadsChanged != null:
 return downloadsChanged();case UiEvent_ArtistScanProgress() when artistScanProgress != null:
-return artistScanProgress(_that.running,_that.total,_that.done,_that.current,_that.error);case UiEvent_ToolInstallProgress() when toolInstallProgress != null:
+return artistScanProgress(_that.running,_that.total,_that.done,_that.current,_that.error);case UiEvent_MetadataEnrichProgress() when metadataEnrichProgress != null:
+return metadataEnrichProgress(_that.running,_that.total,_that.done,_that.updated,_that.error);case UiEvent_ToolInstallProgress() when toolInstallProgress != null:
 return toolInstallProgress(_that.tool,_that.stage,_that.received,_that.total);case UiEvent_UpdateProgress() when updateProgress != null:
 return updateProgress(_that.received,_that.total);case UiEvent_Error() when error != null:
 return error(_that.field0);case _:
@@ -182,7 +186,7 @@ return error(_that.field0);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( UiPlayerSnapshot field0)  state,required TResult Function( double seconds,  double? duration)  position,required TResult Function()  libraryChanged,required TResult Function( BigInt scanned,  BigInt total,  bool done)  scanProgress,required TResult Function()  syncChanged,required TResult Function()  remoteChanged,required TResult Function()  jamGuestChanged,required TResult Function()  downloadsChanged,required TResult Function( bool running,  int total,  int done,  String? current,  String? error)  artistScanProgress,required TResult Function( String tool,  String stage,  BigInt received,  BigInt? total)  toolInstallProgress,required TResult Function( BigInt received,  BigInt? total)  updateProgress,required TResult Function( String field0)  error,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( UiPlayerSnapshot field0)  state,required TResult Function( double seconds,  double? duration)  position,required TResult Function()  libraryChanged,required TResult Function( BigInt scanned,  BigInt total,  bool done)  scanProgress,required TResult Function()  syncChanged,required TResult Function()  remoteChanged,required TResult Function()  jamGuestChanged,required TResult Function()  downloadsChanged,required TResult Function( bool running,  int total,  int done,  String? current,  String? error)  artistScanProgress,required TResult Function( bool running,  int total,  int done,  int updated,  String? error)  metadataEnrichProgress,required TResult Function( String tool,  String stage,  BigInt received,  BigInt? total)  toolInstallProgress,required TResult Function( BigInt received,  BigInt? total)  updateProgress,required TResult Function( String field0)  error,}) {final _that = this;
 switch (_that) {
 case UiEvent_State():
 return state(_that.field0);case UiEvent_Position():
@@ -193,7 +197,8 @@ return syncChanged();case UiEvent_RemoteChanged():
 return remoteChanged();case UiEvent_JamGuestChanged():
 return jamGuestChanged();case UiEvent_DownloadsChanged():
 return downloadsChanged();case UiEvent_ArtistScanProgress():
-return artistScanProgress(_that.running,_that.total,_that.done,_that.current,_that.error);case UiEvent_ToolInstallProgress():
+return artistScanProgress(_that.running,_that.total,_that.done,_that.current,_that.error);case UiEvent_MetadataEnrichProgress():
+return metadataEnrichProgress(_that.running,_that.total,_that.done,_that.updated,_that.error);case UiEvent_ToolInstallProgress():
 return toolInstallProgress(_that.tool,_that.stage,_that.received,_that.total);case UiEvent_UpdateProgress():
 return updateProgress(_that.received,_that.total);case UiEvent_Error():
 return error(_that.field0);}
@@ -210,7 +215,7 @@ return error(_that.field0);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( UiPlayerSnapshot field0)?  state,TResult? Function( double seconds,  double? duration)?  position,TResult? Function()?  libraryChanged,TResult? Function( BigInt scanned,  BigInt total,  bool done)?  scanProgress,TResult? Function()?  syncChanged,TResult? Function()?  remoteChanged,TResult? Function()?  jamGuestChanged,TResult? Function()?  downloadsChanged,TResult? Function( bool running,  int total,  int done,  String? current,  String? error)?  artistScanProgress,TResult? Function( String tool,  String stage,  BigInt received,  BigInt? total)?  toolInstallProgress,TResult? Function( BigInt received,  BigInt? total)?  updateProgress,TResult? Function( String field0)?  error,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( UiPlayerSnapshot field0)?  state,TResult? Function( double seconds,  double? duration)?  position,TResult? Function()?  libraryChanged,TResult? Function( BigInt scanned,  BigInt total,  bool done)?  scanProgress,TResult? Function()?  syncChanged,TResult? Function()?  remoteChanged,TResult? Function()?  jamGuestChanged,TResult? Function()?  downloadsChanged,TResult? Function( bool running,  int total,  int done,  String? current,  String? error)?  artistScanProgress,TResult? Function( bool running,  int total,  int done,  int updated,  String? error)?  metadataEnrichProgress,TResult? Function( String tool,  String stage,  BigInt received,  BigInt? total)?  toolInstallProgress,TResult? Function( BigInt received,  BigInt? total)?  updateProgress,TResult? Function( String field0)?  error,}) {final _that = this;
 switch (_that) {
 case UiEvent_State() when state != null:
 return state(_that.field0);case UiEvent_Position() when position != null:
@@ -221,7 +226,8 @@ return syncChanged();case UiEvent_RemoteChanged() when remoteChanged != null:
 return remoteChanged();case UiEvent_JamGuestChanged() when jamGuestChanged != null:
 return jamGuestChanged();case UiEvent_DownloadsChanged() when downloadsChanged != null:
 return downloadsChanged();case UiEvent_ArtistScanProgress() when artistScanProgress != null:
-return artistScanProgress(_that.running,_that.total,_that.done,_that.current,_that.error);case UiEvent_ToolInstallProgress() when toolInstallProgress != null:
+return artistScanProgress(_that.running,_that.total,_that.done,_that.current,_that.error);case UiEvent_MetadataEnrichProgress() when metadataEnrichProgress != null:
+return metadataEnrichProgress(_that.running,_that.total,_that.done,_that.updated,_that.error);case UiEvent_ToolInstallProgress() when toolInstallProgress != null:
 return toolInstallProgress(_that.tool,_that.stage,_that.received,_that.total);case UiEvent_UpdateProgress() when updateProgress != null:
 return updateProgress(_that.received,_that.total);case UiEvent_Error() when error != null:
 return error(_that.field0);case _:
@@ -671,6 +677,82 @@ as bool,total: null == total ? _self.total : total // ignore: cast_nullable_to_n
 as int,done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
 as int,current: freezed == current ? _self.current : current // ignore: cast_nullable_to_non_nullable
 as String?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class UiEvent_MetadataEnrichProgress extends UiEvent {
+  const UiEvent_MetadataEnrichProgress({required this.running, required this.total, required this.done, required this.updated, this.error}): super._();
+  
+
+ final  bool running;
+ final  int total;
+ final  int done;
+ final  int updated;
+ final  String? error;
+
+/// Create a copy of UiEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$UiEvent_MetadataEnrichProgressCopyWith<UiEvent_MetadataEnrichProgress> get copyWith => _$UiEvent_MetadataEnrichProgressCopyWithImpl<UiEvent_MetadataEnrichProgress>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is UiEvent_MetadataEnrichProgress&&(identical(other.running, running) || other.running == running)&&(identical(other.total, total) || other.total == total)&&(identical(other.done, done) || other.done == done)&&(identical(other.updated, updated) || other.updated == updated)&&(identical(other.error, error) || other.error == error));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,running,total,done,updated,error);
+}
+
+@override
+String toString() {
+    return 'UiEvent.metadataEnrichProgress(running: $running, total: $total, done: $done, updated: $updated, error: $error)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $UiEvent_MetadataEnrichProgressCopyWith<$Res> implements $UiEventCopyWith<$Res> {
+  factory $UiEvent_MetadataEnrichProgressCopyWith(UiEvent_MetadataEnrichProgress value, $Res Function(UiEvent_MetadataEnrichProgress) _then) = _$UiEvent_MetadataEnrichProgressCopyWithImpl;
+@useResult
+$Res call({
+ bool running, int total, int done, int updated, String? error
+});
+
+
+
+
+}
+/// @nodoc
+class _$UiEvent_MetadataEnrichProgressCopyWithImpl<$Res>
+    implements $UiEvent_MetadataEnrichProgressCopyWith<$Res> {
+  _$UiEvent_MetadataEnrichProgressCopyWithImpl(this._self, this._then);
+
+  final UiEvent_MetadataEnrichProgress _self;
+  final $Res Function(UiEvent_MetadataEnrichProgress) _then;
+
+/// Create a copy of UiEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? running = null,Object? total = null,Object? done = null,Object? updated = null,Object? error = freezed,}) {
+  return _then(UiEvent_MetadataEnrichProgress(
+running: null == running ? _self.running : running // ignore: cast_nullable_to_non_nullable
+as bool,total: null == total ? _self.total : total // ignore: cast_nullable_to_non_nullable
+as int,done: null == done ? _self.done : done // ignore: cast_nullable_to_non_nullable
+as int,updated: null == updated ? _self.updated : updated // ignore: cast_nullable_to_non_nullable
+as int,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

@@ -18,13 +18,14 @@ test-support = []
 # pinned version before writing code against these crates.
 [dependencies]
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 log = "=0.4.35"
 thiserror = "=2.0.21"
 rusqlite = { version = "=0.42.0", features = ["bundled", "collation", "functions"] }
 lofty = "=0.25.5"
 # Already in Cargo.lock as a transitive dependency; used for the LRCLIB publish proof-of-work.
 sha2 = "=0.10.9"
+minisign-verify = "=0.3.2"
 walkdir = "=2.5.0"
 reqwest = { version = "=0.13.5", default-features = false, features = ["json", "query"] }
 tokio = { version = "=1.54.1", features = ["rt", "rt-multi-thread", "net", "io-util", "time", "sync", "macros"] }
@@ -32,7 +33,7 @@ tokio = { version = "=1.54.1", features = ["rt", "rt-multi-thread", "net", "io-u
 # build needs no C toolchain. snow without its `std` feature, because that
 # feature also switches on `ring`; we only use the pure-Rust resolver
 # (X25519 / ChaChaPoly / BLAKE2s).
-snow = { version = "=0.10.0", default-features = false, features = ["default-resolver", "use-curve25519", "use-chacha20poly1305", "use-blake2", "use-getrandom"] }
+snow = { version = "=0.10.3", default-features = false, features = ["default-resolver", "use-curve25519", "use-chacha20poly1305", "use-blake2", "use-getrandom"] }
 spake2 = "=0.4.0"
 hkdf = "=0.12.4"
 hmac = "=0.12.1"

@@ -6,7 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/playlist_zip_reader.dart';
 
-Uint8List _buildMinimalZip(Map<String, String> files, {bool deflate = false}) {
+Uint8List _buildMinimalZip(
+  Map<String, String> files, {
+  bool deflate = false,
+  int? declaredUncompressed,
+}) {
   final localParts = <int>[];
   final cdParts = <int>[];
   final offsets = <int>[];
@@ -35,7 +39,7 @@ Uint8List _buildMinimalZip(Map<String, String> files, {bool deflate = false}) {
     writeU16(localParts, 0);
     writeU32(localParts, 0);
     writeU32(localParts, compBytes.length);
-    writeU32(localParts, rawBytes.length);
+    writeU32(localParts, declaredUncompressed ?? rawBytes.length);
     writeU16(localParts, nameBytes.length);
     writeU16(localParts, 0);
     localParts.addAll(nameBytes);
@@ -50,7 +54,7 @@ Uint8List _buildMinimalZip(Map<String, String> files, {bool deflate = false}) {
     writeU16(cdParts, 0);
     writeU32(cdParts, 0);
     writeU32(cdParts, compBytes.length);
-    writeU32(cdParts, rawBytes.length);
+    writeU32(cdParts, declaredUncompressed ?? rawBytes.length);
     writeU16(cdParts, nameBytes.length);
     writeU16(cdParts, 0);
     writeU16(cdParts, 0);
@@ -93,6 +97,54 @@ void main() {
       expect(extracted.first.content, contains('Pink Floyd'));
       expect(extracted.last.content, contains('Daft Punk'));
     }
+  });
+
+  test('path traversal entry names are reduced to a safe base name', () {
+    final zipBytes = _buildMinimalZip({
+      '../../evil.csv': 'Track Name\nx\n',
+      'folder/..\\..\\nested.m3u': '#EXTM3U\n',
+      'bad\u0000name.csv': 'a\n',
+    });
+    final extracted = extractPlaylistFilesFromZip(zipBytes);
+    expect(extracted.map((e) => e.name).toList(), [
+      'evil.csv',
+      'nested.m3u',
+      'badname.csv',
+    ]);
+  });
+
+  test('a deflate bomb entry is skipped even with a lying size header', () {
+    final big = 'A' * (16 * 1024 * 1024 + 1);
+    final zipBytes = _buildMinimalZip(
+      {'bomb.csv': big, 'ok.csv': 'Track Name\nx\n'},
+      deflate: true,
+      declaredUncompressed: 64,
+    );
+    final extracted = extractPlaylistFilesFromZip(zipBytes);
+    expect(extracted.map((e) => e.name).toList(), ['ok.csv']);
+  });
+
+  test('total extracted playlist bytes are bounded', () {
+    final chunk = 'B' * (12 * 1024 * 1024);
+    final zipBytes = _buildMinimalZip(
+      {'a.csv': chunk, 'b.csv': chunk, 'c.csv': chunk},
+      deflate: true,
+    );
+    expect(
+      () => extractPlaylistFilesFromZip(zipBytes),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('rejects data that is not a ZIP archive', () {
+    expect(
+      () => extractPlaylistFilesFromZip(Uint8List.fromList([1, 2, 3])),
+      throwsA(isA<FormatException>()),
+    );
+    expect(
+      () => extractPlaylistFilesFromZip(Uint8List(64)),
+      throwsA(isA<FormatException>()),
+    );
   });
 
   test('isFavoritesPlaylistName detects Liked Songs and Turkish Beğenilenler', () {

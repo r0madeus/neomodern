@@ -278,19 +278,6 @@ class _MiniPlayerState extends State<MiniPlayer>
                   color: tint.surface,
                   duration: const Duration(milliseconds: 500),
                 ),
-                if (ctrl.isPlaying)
-                  Positioned(
-                    top: 6,
-                    left: 6,
-                    child: Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        color: AppTheme.signalRec,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
                 Padding(
                   padding: const EdgeInsets.only(left: 8, right: 4),
                   child: Row(

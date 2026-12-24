@@ -1,0 +1,10 @@
+# Extends the default gitleaks rules with narrow false-positive allowlists.
+# Keep this file tiny: real findings must never be suppressed here.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Generated Flutter/Dart build output (ignored by git)"
+paths = [
+  '''flutter_app/build/.*''',
+]

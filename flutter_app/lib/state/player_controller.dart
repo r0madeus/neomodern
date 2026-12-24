@@ -115,10 +115,12 @@ class PlayerController extends ChangeNotifier {
   UiOnlineStatus? _onlineStatus;
   List<UiDownloadJob> _downloads = const [];
   Timer? _scanNotifyTimer;
+  List<UiTagReviewItem> _tagReviews = const [];
   Timer? _downloadsThrottleTimer;
   bool _downloadsRefreshPending = false;
   UiNetSettings? _netSettings;
   UiArtistScanProgress? _artistScanProgress;
+  UiMetadataEnrichStatus? _metadataEnrichStatus;
   UiUpdateInfo? _updateInfo;
   bool _checkingUpdate = false;
   bool _downloadingUpdate = false;
@@ -198,7 +200,9 @@ class PlayerController extends ChangeNotifier {
   bool get closeToTray => _closeToTray;
 
   bool _autoProcessDownloads = true;
+  bool _autoOrganizeDownloads = false;
   bool get autoProcessDownloads => _autoProcessDownloads;
+  bool get autoOrganizeDownloads => _autoOrganizeDownloads;
   String _acoustidApiKey = '';
   String get acoustidApiKey => _acoustidApiKey;
 
@@ -263,6 +267,10 @@ class PlayerController extends ChangeNotifier {
 
   UiOnlineStatus? get onlineStatus => _onlineStatus;
   List<UiDownloadJob> get downloads => _downloads;
+
+  /// Downloaded tracks whose best metadata match is waiting for a one-click
+  /// review (medium confidence, 55–84).
+  List<UiTagReviewItem> get tagReviews => _tagReviews;
   int get activeDownloadCount => _downloads
       .where((j) => j.state == 'queued' || j.state == 'downloading')
       .length;
@@ -270,6 +278,7 @@ class PlayerController extends ChangeNotifier {
       _downloads.where((j) => j.state == 'failed').length;
   UiNetSettings? get netSettings => _netSettings;
   UiArtistScanProgress? get artistScanProgress => _artistScanProgress;
+  UiMetadataEnrichStatus? get metadataEnrichProgress => _metadataEnrichStatus;
   UiUpdateInfo? get updateInfo => _updateInfo;
   bool get checkingUpdate => _checkingUpdate;
   bool get downloadingUpdate => _downloadingUpdate;
@@ -382,6 +391,7 @@ class PlayerController extends ChangeNotifier {
       unawaited(refreshDownloads());
       unawaited(refreshNetSettings());
       unawaited(refreshArtistEnrichStatus());
+      unawaited(refreshMetadataEnrichStatus());
       unawaited(_refreshAutoBackupQuietly());
       unawaited(_checkForUpdateQuietly());
       if (_uiPrefs.scanOnStartup && _folders.isNotEmpty && !_isScanning) {
@@ -483,6 +493,21 @@ class PlayerController extends ChangeNotifier {
         if (!running) {
           unawaited(refreshArtistEnrichStatus());
         }
+      case UiEvent_MetadataEnrichProgress(
+          :final running,
+          :final total,
+          :final done,
+          :final updated,
+          :final error,
+        ):
+        _metadataEnrichStatus = UiMetadataEnrichStatus(
+          running: running,
+          total: total,
+          done: done,
+          updated: updated,
+          error: error,
+        );
+        notifyListeners();
       case UiEvent_ToolInstallProgress():
         break;
       case UiEvent_UpdateProgress(:final received, :final total):
@@ -2800,6 +2825,7 @@ class PlayerController extends ChangeNotifier {
   Future<void> _loadAutoProcessDownloads() async {
     try {
       _autoProcessDownloads = await appGetAutoProcessDownloads();
+      _autoOrganizeDownloads = await appGetAutoOrganizeDownloads();
       _acoustidApiKey = await appGetAcoustidApiKey();
       notifyListeners();
     } catch (_) {}
@@ -2811,6 +2837,18 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
     try {
       await appSetAutoProcessDownloads(enabled: enabled);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> setAutoOrganizeDownloads(bool enabled) async {
+    if (_autoOrganizeDownloads == enabled) return;
+    _autoOrganizeDownloads = enabled;
+    notifyListeners();
+    try {
+      await appSetAutoOrganizeDownloads(enabled: enabled);
     } catch (e) {
       _lastError = e.toString();
       notifyListeners();
@@ -3055,6 +3093,39 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  Future<void> startMetadataEnrich() async {
+    if (!_initialized) return;
+    try {
+      _metadataEnrichStatus = await metadataEnrichStart();
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshMetadataEnrichStatus() async {
+    if (!_initialized) return;
+    try {
+      _metadataEnrichStatus = await metadataEnrichStatus();
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> cancelMetadataEnrich() async {
+    if (!_initialized) return;
+    try {
+      await metadataEnrichCancel();
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
   // Online Search, Playback, Tools & Downloads
   Future<void> _runOnlineStatusCmd(Future<UiOnlineStatus> Function() fn) async {
     if (!_initialized) return;
@@ -3255,11 +3326,41 @@ class PlayerController extends ChangeNotifier {
     if (!_initialized) return;
     try {
       _downloads = await onlineDownloads();
+      _tagReviews = await metadataTagReviewQueue();
       notifyListeners();
     } catch (_) {}
   }
 
-  Future<void> refreshDownloads() => _runDownloadsCmd(onlineDownloads);
+  Future<void> refreshDownloads() async {
+    if (!_initialized) return;
+    await _runDownloadsCmd(onlineDownloads);
+    try {
+      _tagReviews = await metadataTagReviewQueue();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> refreshTagReviews() async {
+    if (!_initialized) return;
+    try {
+      _tagReviews = await metadataTagReviewQueue();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> dismissTagReview(int trackId) async {
+    if (!_initialized) return;
+    try {
+      await metadataTagReviewDismiss(trackId: trackId);
+      _tagReviews = _tagReviews
+          .where((r) => r.trackId != trackId)
+          .toList(growable: false);
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
 
   Future<void> cancelDownload(BigInt id) =>
       _runDownloadsCmd(() => onlineCancelDownload(id: id));

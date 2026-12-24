@@ -159,11 +159,19 @@ fn validate_stream_url(raw: &str) -> Result<String, SourceProviderError> {
         SourceProviderError::Request(format!("CLI provider returned invalid stream URL: {e}"))
     })?;
     match url.scheme() {
-        "http" | "https" if url.host_str().is_some_and(|h| !h.is_empty()) => Ok(url.into()),
-        _ => Err(SourceProviderError::Request(
-            "CLI provider returned unsupported stream URL scheme".to_owned(),
-        )),
+        "http" | "https" if url.host_str().is_some_and(|h| !h.is_empty()) => {}
+        _ => {
+            return Err(SourceProviderError::Request(
+                "CLI provider returned unsupported stream URL scheme".to_owned(),
+            ));
+        }
     }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(SourceProviderError::Request(
+            "CLI provider returned a stream URL with embedded credentials".to_owned(),
+        ));
+    }
+    Ok(url.into())
 }
 
 /// Local CLI/JSON [`SourceProvider`] executing a user-configured desktop binary.
@@ -412,6 +420,28 @@ impl SourceProvider for CliJsonProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stream_url_validation_accepts_only_clean_http_and_https() {
+        assert_eq!(
+            validate_stream_url("https://cdn.example.invalid/a.flac").unwrap(),
+            "https://cdn.example.invalid/a.flac"
+        );
+        for bad in [
+            "",
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "data:audio/mpeg;base64,AAAA",
+            "ftp://example.invalid/a.mp3",
+            "https://user:pass@example.invalid/a.mp3",
+            "not a url",
+        ] {
+            assert!(
+                validate_stream_url(bad).is_err(),
+                "expected error for {bad:?}"
+            );
+        }
+    }
 
     #[test]
     fn parse_cli_endpoint_handles_quotes_and_args() {

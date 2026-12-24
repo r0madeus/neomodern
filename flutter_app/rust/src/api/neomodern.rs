@@ -106,6 +106,8 @@ struct CoreState {
     cover_colors: Mutex<HashMap<String, Option<u32>>>,
     metadata_proposals: Mutex<HashMap<(i64, String), Proposal>>,
     track_metadata_proposals: Mutex<HashMap<(i64, String), Proposal>>,
+    /// Post-download matches awaiting user confirmation ("Review tags").
+    tag_reviews: Arc<Mutex<Vec<UiTagReviewItem>>>,
     ui_prefs_path: PathBuf,
     ui_prefs: Mutex<UiPrefs>,
     #[cfg(not(target_os = "android"))]
@@ -1397,6 +1399,20 @@ pub struct UiTrackMatchCandidate {
     pub track: UiMetadataTrackDiff,
 }
 
+/// A downloaded track whose best metadata match was only medium-confidence
+/// (55–84). Shown in the downloads view under "Review tags" for one-click
+/// confirmation instead of being silently dropped.
+#[derive(Debug, Clone)]
+pub struct UiTagReviewItem {
+    pub track_id: i64,
+    pub path: String,
+    pub title: String,
+    pub artist: String,
+    pub suggested_title: String,
+    pub suggested_artist: String,
+    pub score: u8,
+}
+
 #[derive(Debug, Clone)]
 pub struct UiOnlineStatus {
     pub ytdlp_available: bool,
@@ -1535,6 +1551,7 @@ impl From<UiOnlineTrack> for OnlineTrack {
             track_no: t.track_no,
             disc_no: t.disc_no,
             year: t.year,
+            genre: None,
             duration_seconds: t.duration_seconds,
             source_url: t.source_url,
             cover: t.cover,
@@ -1647,6 +1664,15 @@ impl From<ArtistScanProgress> for UiArtistScanProgress {
 }
 
 #[derive(Debug, Clone)]
+pub struct UiMetadataEnrichStatus {
+    pub running: bool,
+    pub total: u32,
+    pub done: u32,
+    pub updated: u32,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone)]
 pub struct UiNetSettings {
     pub offline_mode: bool,
     pub online: bool,
@@ -1734,6 +1760,13 @@ pub enum UiEvent {
         total: u32,
         done: u32,
         current: Option<String>,
+        error: Option<String>,
+    },
+    MetadataEnrichProgress {
+        running: bool,
+        total: u32,
+        done: u32,
+        updated: u32,
         error: Option<String>,
     },
     ToolInstallProgress {
@@ -1967,6 +2000,22 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
         let data_path = PathBuf::from(&data_dir);
         let cache_path = PathBuf::from(&cache_dir);
 
+        // File logger first, so startup problems below are recorded for the
+        // in-app problem report.
+        if let Err(e) = neomodern_core::logging::init_file_logger(
+            &data_path.join("logs"),
+            neomodern_core::logging::MAX_LOG_BYTES,
+        ) {
+            eprintln!("could not open the application log file: {e}");
+        }
+        neomodern_core::logging::install_panic_hook();
+        log::info!(
+            "NeoModern {} starting ({}, {})",
+            neomodern_core::VERSION,
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        );
+
         // Apply any staged backup import before opening library.sqlite3 or
         // loading session.json.
         let import_outcome = backup_swap::apply_pending_import(&data_path);
@@ -2192,6 +2241,8 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
         let post_lyrics = Arc::clone(&lyrics);
         let post_player = Arc::clone(&player);
         let post_session = Arc::clone(&session);
+        let tag_reviews: Arc<Mutex<Vec<UiTagReviewItem>>> = Arc::new(Mutex::new(Vec::new()));
+        let post_tag_reviews = Arc::clone(&tag_reviews);
         let post_tx = event_tx.clone();
         let online = OnlineService::new(
             cache_path.join("online-covers"),
@@ -2209,6 +2260,7 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
                 Arc::clone(&post_lyrics),
                 Arc::clone(&post_player),
                 Arc::clone(&post_session),
+                Arc::clone(&post_tag_reviews),
                 post_tx.clone(),
                 paths,
             );
@@ -2293,6 +2345,7 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
             cover_colors: Mutex::new(HashMap::new()),
             metadata_proposals: Mutex::new(HashMap::new()),
             track_metadata_proposals: Mutex::new(HashMap::new()),
+            tag_reviews,
             ui_prefs_path,
             ui_prefs: Mutex::new(loaded_ui_prefs),
             #[cfg(not(target_os = "android"))]
@@ -4722,6 +4775,7 @@ impl neomodern_core::sync::jam::host::JamOnlineBridge for CoreJamOnlineBridge {
                     track_no: None,
                     disc_no: None,
                     year: None,
+                    genre: None,
                     duration_seconds: None,
                     cover: None,
                     cover_url: None,
@@ -5028,6 +5082,7 @@ pub async fn source_provider_play(
                                 Arc::clone(&lyrics),
                                 Arc::clone(&player),
                                 Arc::clone(&session),
+                                Arc::clone(&state.tag_reviews),
                                 event_tx.clone(),
                                 vec![saved_path],
                             );
@@ -5302,6 +5357,7 @@ pub fn stream_cache_save_to_library(key: String) -> Result<String, String> {
         Arc::clone(&state.lyrics),
         Arc::clone(&state.player),
         Arc::clone(&state.session),
+        Arc::clone(&state.tag_reviews),
         state.event_tx.clone(),
         vec![saved.clone()],
     );
@@ -5312,15 +5368,20 @@ pub fn stream_cache_save_to_library(key: String) -> Result<String, String> {
 /// finish:
 /// 1. Waits briefly for the library scanner to index the new audio file(s).
 /// 2. If `Feature::Metadata` is allowed and the track has missing tags or cover,
-///    runs MusicBrainz matching and auto-applies ONLY high-confidence (>= 85%) matches.
+///    parses the title/uploader into hypotheses, checks them against the
+///    keyless iTunes/Deezer catalogs and MusicBrainz, and auto-applies only
+///    high-confidence (>= 85) matches. Medium-confidence matches (55–84) are
+///    queued for one-click review ("Review tags") instead of being dropped.
 /// 3. If `Feature::Lyrics` is allowed, pre-fetches synced/plain lyrics via LRCLIB
 ///    so downloaded tracks are ready for offline playback.
+#[allow(clippy::too_many_arguments)]
 fn spawn_post_download_pipeline(
     lib: Arc<Library>,
     metadata: Arc<MetadataService>,
     lyrics: Arc<LyricsService>,
     player: Arc<Player>,
     session: Arc<SessionStore>,
+    tag_reviews: Arc<Mutex<Vec<UiTagReviewItem>>>,
     event_tx: broadcast::Sender<UiEvent>,
     paths: Vec<PathBuf>,
 ) {
@@ -5338,6 +5399,7 @@ fn spawn_post_download_pipeline(
             };
             rt.block_on(async move {
                 const AUTO_APPLY_MIN_SCORE: u8 = 85;
+                const REVIEW_MIN_SCORE: u8 = 55;
                 let mut any_updated = false;
 
                 for (idx, path) in paths.into_iter().enumerate() {
@@ -5347,7 +5409,7 @@ fn spawn_post_download_pipeline(
                     if idx > 0 {
                         tokio::time::sleep(std::time::Duration::from_millis(150)).await;
                     }
-                    let path_str = path.to_string_lossy().into_owned();
+                    let mut path_str = path.to_string_lossy().into_owned();
 
                     // Wait up to 8s for the asynchronous library scan to index the file.
                     let mut track_row = None;
@@ -5362,7 +5424,8 @@ fn spawn_post_download_pipeline(
                         continue;
                     };
 
-                    // Step 1: High-confidence MusicBrainz tag & cover completion when incomplete.
+                    // Step 1: multi-tier metadata chain (MusicBrainz + keyless
+                    // iTunes/Deezer catalogs) with title/uploader hypotheses.
                     if session.net_allowed(Feature::Metadata) {
                         let album_trimmed = row.album.trim();
                         let album_missing = album_trimmed.is_empty()
@@ -5375,16 +5438,24 @@ fn spawn_post_download_pipeline(
                             .flatten()
                             .and_then(|a| a.cover)
                             .is_none();
+                        let title_looks_split = row.title.contains(" - ")
+                            || row.title.contains(" – ")
+                            || row.title.contains(" — ")
+                            || row.title.contains(" | ")
+                            || row.artist.contains(" - Topic");
 
-                        if album_missing || year_missing || track_no_missing || cover_missing {
-                            let mut best =
-                                metadata
-                                    .match_track(&lib, row.id)
-                                    .await
-                                    .ok()
-                                    .and_then(|cands| {
-                                        cands.into_iter().find(|c| c.score >= AUTO_APPLY_MIN_SCORE)
-                                    });
+                        if album_missing
+                            || year_missing
+                            || track_no_missing
+                            || cover_missing
+                            || title_looks_split
+                        {
+                            let cands =
+                                metadata.match_track(&lib, row.id).await.unwrap_or_default();
+                            let mut best = cands
+                                .iter()
+                                .find(|c| c.score >= AUTO_APPLY_MIN_SCORE)
+                                .cloned();
                             if best.is_none() {
                                 let acoustid_key = session.acoustid_api_key();
                                 if !acoustid_key.is_empty() {
@@ -5408,10 +5479,76 @@ fn spawn_post_download_pipeline(
                                 {
                                     refresh_player_meta(&lib, &player, &outcome.updated_paths);
                                     any_updated = true;
+                                    tag_reviews
+                                        .lock()
+                                        .unwrap_or_else(|e| e.into_inner())
+                                        .retain(|r| r.track_id != row.id);
                                     if let Ok(Some(refreshed)) = lib.track_row_by_path(&path_str) {
                                         row = refreshed;
                                     }
+                                    // Optional: put the file into the same
+                                    // Artist/Album (Year) layout the downloader
+                                    // uses. Queued/playing files are skipped.
+                                    if session.auto_organize_downloads()
+                                        && player.queue_track_meta(&path_str).is_none()
+                                    {
+                                        let album_artist = lib
+                                            .track_album(row.id)
+                                            .ok()
+                                            .flatten()
+                                            .map(|a| a.album_artist)
+                                            .unwrap_or_default();
+                                        let segments =
+                                            neomodern_core::online::album_folder_segments(
+                                                &row.artist,
+                                                &album_artist,
+                                                &row.album,
+                                                row.year,
+                                            );
+                                        let current_path = player.current_path();
+                                        match lib.organize_track(
+                                            row.id,
+                                            &segments,
+                                            current_path.as_deref(),
+                                        ) {
+                                            Ok(neomodern_core::library::relocate::TrackMoveOutcome::Moved {
+                                                new_path,
+                                                ..
+                                            }) => {
+                                                path_str = new_path;
+                                                if let Ok(Some(refreshed)) =
+                                                    lib.track_row_by_path(&path_str)
+                                                {
+                                                    row = refreshed;
+                                                }
+                                                any_updated = true;
+                                            }
+                                            Ok(_) => {}
+                                            Err(e) => log::warn!(
+                                                "could not organize {}: {e}",
+                                                path_str
+                                            ),
+                                        }
+                                    }
                                 }
+                            } else if let Some(guess) =
+                                cands.first().filter(|c| c.score >= REVIEW_MIN_SCORE)
+                            {
+                                // Medium confidence: keep it for a one-click
+                                // review instead of dropping it silently.
+                                let mut queue =
+                                    tag_reviews.lock().unwrap_or_else(|e| e.into_inner());
+                                queue.retain(|r| r.track_id != row.id);
+                                queue.push(UiTagReviewItem {
+                                    track_id: row.id,
+                                    path: path_str.clone(),
+                                    title: row.title.clone(),
+                                    artist: row.artist.clone(),
+                                    suggested_title: guess.title.clone(),
+                                    suggested_artist: guess.artist.clone(),
+                                    score: guess.score,
+                                });
+                                any_updated = true;
                             }
                             // If album cover is still missing (e.g. MusicBrainz below 85% or CAA 404),
                             // try iTunes (1000×1000) -> Deezer (1000×1000) directly.
@@ -5565,6 +5702,16 @@ pub fn app_set_close_to_tray(enabled: bool) -> Result<bool, String> {
     Ok(enabled)
 }
 
+/// Records a message from the Flutter side in the app log file.
+pub fn app_log(level: String, message: String) {
+    match level.as_str() {
+        "error" => log::error!("[ui] {message}"),
+        "warn" => log::warn!("[ui] {message}"),
+        "debug" => log::debug!("[ui] {message}"),
+        _ => log::info!("[ui] {message}"),
+    }
+}
+
 pub fn app_get_auto_process_downloads() -> Result<bool, String> {
     Ok(core()?.session.auto_process_downloads())
 }
@@ -5574,6 +5721,185 @@ pub fn app_set_auto_process_downloads(enabled: bool) -> Result<bool, String> {
     state.session.set_auto_process_downloads(enabled);
     state.session.save_now(&state.player.export_session());
     Ok(enabled)
+}
+
+pub fn app_get_auto_organize_downloads() -> Result<bool, String> {
+    Ok(core()?.session.auto_organize_downloads())
+}
+
+pub fn app_set_auto_organize_downloads(enabled: bool) -> Result<bool, String> {
+    let state = core()?;
+    state.session.set_auto_organize_downloads(enabled);
+    state.session.save_now(&state.player.export_session());
+    Ok(enabled)
+}
+
+// ---------------------------------------------------------------------
+// One-off catalog completion for incomplete library tracks
+// ---------------------------------------------------------------------
+
+static METADATA_ENRICH_RUNNING: AtomicBool = AtomicBool::new(false);
+static METADATA_ENRICH_CANCEL: AtomicBool = AtomicBool::new(false);
+static METADATA_ENRICH_STATUS: std::sync::OnceLock<Mutex<UiMetadataEnrichStatus>> =
+    std::sync::OnceLock::new();
+
+fn enrich_status_cell() -> &'static Mutex<UiMetadataEnrichStatus> {
+    METADATA_ENRICH_STATUS.get_or_init(|| {
+        Mutex::new(UiMetadataEnrichStatus {
+            running: false,
+            total: 0,
+            done: 0,
+            updated: 0,
+            error: None,
+        })
+    })
+}
+
+fn set_enrich_status(status: UiMetadataEnrichStatus, event_tx: &broadcast::Sender<UiEvent>) {
+    *enrich_status_cell()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner()) = status.clone();
+    let _ = event_tx.send(UiEvent::MetadataEnrichProgress {
+        running: status.running,
+        total: status.total,
+        done: status.done,
+        updated: status.updated,
+        error: status.error,
+    });
+}
+
+pub fn metadata_enrich_status() -> UiMetadataEnrichStatus {
+    enrich_status_cell()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
+
+pub fn metadata_enrich_cancel() {
+    METADATA_ENRICH_CANCEL.store(true, Ordering::SeqCst);
+}
+
+/// Starts a background pass over library tracks that miss genre, year, track
+/// number or an album cover. High-confidence (>= 85) catalog matches are
+/// applied and recorded in tag history; the pass can be cancelled.
+pub fn metadata_enrich_start() -> Result<UiMetadataEnrichStatus, String> {
+    let state = core()?;
+    if !state.session.net_allowed(Feature::Metadata) {
+        return Err("metadata matching is disabled in Settings".to_owned());
+    }
+    if METADATA_ENRICH_RUNNING
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return Ok(metadata_enrich_status());
+    }
+    let ids = match state.library.tracks_missing_metadata() {
+        Ok(ids) => ids,
+        Err(e) => {
+            METADATA_ENRICH_RUNNING.store(false, Ordering::SeqCst);
+            return Err(e.to_string());
+        }
+    };
+    METADATA_ENRICH_CANCEL.store(false, Ordering::SeqCst);
+    let total = u32::try_from(ids.len()).unwrap_or(u32::MAX);
+    let status = UiMetadataEnrichStatus {
+        running: !ids.is_empty(),
+        total,
+        done: 0,
+        updated: 0,
+        error: None,
+    };
+    set_enrich_status(status.clone(), &state.event_tx);
+    if ids.is_empty() {
+        METADATA_ENRICH_RUNNING.store(false, Ordering::SeqCst);
+        return Ok(status);
+    }
+
+    let lib = Arc::clone(&state.library);
+    let metadata = Arc::clone(&state.metadata);
+    let player = Arc::clone(&state.player);
+    let session = Arc::clone(&state.session);
+    let event_tx = state.event_tx.clone();
+    let spawned = std::thread::Builder::new()
+        .name("metadata-enrich".into())
+        .spawn(move || {
+            const MIN_SCORE: u8 = 85;
+            let mut done = 0u32;
+            let mut updated = 0u32;
+            let mut error = None;
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                else {
+                    return;
+                };
+                rt.block_on(async {
+                    for id in ids {
+                        if METADATA_ENRICH_CANCEL.load(Ordering::SeqCst)
+                            || !session.net_allowed(Feature::Metadata)
+                        {
+                            break;
+                        }
+                        let cands = metadata.match_track(&lib, id).await.unwrap_or_default();
+                        if let Some(best) = cands.into_iter().find(|c| c.score >= MIN_SCORE) {
+                            let cover_missing = lib
+                                .track_album(id)
+                                .ok()
+                                .flatten()
+                                .map(|a| {
+                                    !a.cover.as_deref().is_some_and(|c| Path::new(c).is_file())
+                                })
+                                .unwrap_or(false);
+                            let mut proposal = best.proposal;
+                            proposal.cover = cover_missing;
+                            if let Ok(outcome) =
+                                metadata.apply(&lib, proposal, player.current_path()).await
+                                && (outcome.updated > 0 || outcome.cover.is_some())
+                            {
+                                refresh_player_meta(&lib, &player, &outcome.updated_paths);
+                                updated += 1;
+                            }
+                        }
+                        done += 1;
+                        set_enrich_status(
+                            UiMetadataEnrichStatus {
+                                running: true,
+                                total,
+                                done,
+                                updated,
+                                error: None,
+                            },
+                            &event_tx,
+                        );
+                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                    }
+                });
+            }));
+            if result.is_err() {
+                error = Some("metadata enrichment worker panicked".to_owned());
+                log::error!("metadata-enrich worker panicked");
+            }
+            if updated > 0 {
+                let _ = event_tx.send(UiEvent::LibraryChanged);
+            }
+            set_enrich_status(
+                UiMetadataEnrichStatus {
+                    running: false,
+                    total,
+                    done,
+                    updated,
+                    error,
+                },
+                &event_tx,
+            );
+            METADATA_ENRICH_RUNNING.store(false, Ordering::SeqCst);
+        });
+    if let Err(e) = spawned {
+        METADATA_ENRICH_RUNNING.store(false, Ordering::SeqCst);
+        return Err(format!("could not start metadata enrichment: {e}"));
+    }
+    Ok(status)
 }
 
 pub fn app_get_acoustid_api_key() -> Result<String, String> {
@@ -6096,7 +6422,34 @@ pub async fn metadata_apply_track(track_id: i64, candidate_id: String) -> Result
             .join("; ");
         return Err(msg);
     }
+    // Applying a match (manually or from the review queue) clears the
+    // pending "Review tags" entry for this track.
+    state
+        .tag_reviews
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|r| r.track_id != track_id);
     Ok(u32::try_from(outcome.updated).unwrap_or(u32::MAX))
+}
+
+/// Downloaded tracks whose best metadata match was medium-confidence and
+/// are waiting for a one-click review.
+pub fn metadata_tag_review_queue() -> Result<Vec<UiTagReviewItem>, String> {
+    Ok(core()?
+        .tag_reviews
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone())
+}
+
+/// Removes one track from the review queue (dismissed or after applying).
+pub fn metadata_tag_review_dismiss(track_id: i64) -> Result<(), String> {
+    core()?
+        .tag_reviews
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|r| r.track_id != track_id);
+    Ok(())
 }
 
 // ---------------------------------------------------------------------

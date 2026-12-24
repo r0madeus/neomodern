@@ -331,6 +331,9 @@ fn pairing_needs_the_right_code() {
         assert!(phone.svc.status().await.unwrap().peers.is_empty());
         // Not a LAN address: refused before dialling.
         assert!(phone.svc.connect_pair("8.8.8.8", &open.code).await.is_err());
+        // A wrong code starts the short wrong-code cooldown; after it the
+        // right code still pairs the phone.
+        tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
 
         phone.svc.connect_pair(&addr, &open.code).await.unwrap();
         let (pc_id, phone_id) = (pc.id().await, phone.id().await);

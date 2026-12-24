@@ -66,6 +66,9 @@ pub const CODE_TTL: Duration = Duration::from_secs(120);
 pub const MAX_WRONG_ATTEMPTS: u8 = 3;
 /// Wrong codes in total before a Jam's code is replaced by a new one.
 pub const JAM_MAX_WRONG: u8 = 10;
+/// Minimum delay after a wrong code before the next attempt may start. On top
+/// of the attempt budget this rate-limits online guesses against a code.
+pub const WRONG_CODE_COOLDOWN: Duration = Duration::from_secs(1);
 
 /// The domain-separation strings of one kind of exchange.
 struct Labels {
@@ -154,11 +157,13 @@ impl std::fmt::Debug for PairingStatus {
 }
 
 /// The desktop's pairing state: at most one code, valid for 2 minutes,
-/// one pairing exchange at a time, dead after 3 wrong attempts or one
-/// success.
+/// one pairing exchange at a time, a cooldown after every wrong attempt,
+/// dead after 3 wrong attempts or one success.
 pub struct PairingWindow {
     ttl: Duration,
     max_wrong: u8,
+    /// Minimum delay between a wrong attempt and the next one.
+    wrong_cooldown: Duration,
     /// A Jam's code: not used up by a success, and replaced by a fresh one
     /// (instead of closing) after `max_wrong` wrong codes.
     reusable: bool,
@@ -175,6 +180,8 @@ struct WindowState {
     ended: Option<PairingStatus>,
     /// Generation of the exchange in progress, if any.
     busy: Option<u64>,
+    /// No new attempt may start before this instant (wrong-code cooldown).
+    cooldown_until: Option<Instant>,
 }
 
 struct ActiveCode {
@@ -199,27 +206,45 @@ impl std::fmt::Debug for PairingWindow {
 
 impl PairingWindow {
     pub fn new() -> Self {
-        Self::with_ttl(CODE_TTL)
+        Self::with_settings(CODE_TTL, MAX_WRONG_ATTEMPTS, WRONG_CODE_COOLDOWN, false)
     }
 
-    /// A window whose codes live for `ttl` (tests use a short one).
+    /// A window whose codes live for `ttl` with no wrong-code cooldown
+    /// (tests use a short one).
     pub fn with_ttl(ttl: Duration) -> Self {
-        Self {
-            ttl,
-            max_wrong: MAX_WRONG_ATTEMPTS,
-            reusable: false,
-            state: Mutex::new(WindowState::default()),
-        }
+        Self::with_settings(ttl, MAX_WRONG_ATTEMPTS, Duration::ZERO, false)
+    }
+
+    /// A window with a short wrong-code cooldown (tests).
+    #[cfg(test)]
+    pub(super) fn with_cooldown(ttl: Duration, wrong_cooldown: Duration) -> Self {
+        Self::with_settings(ttl, MAX_WRONG_ATTEMPTS, wrong_cooldown, false)
     }
 
     /// A Jam's code: valid until closed, any number of guests can join
     /// with it, and after `JAM_MAX_WRONG` wrong codes in total it is
     /// replaced by a new one.
     pub fn jam() -> Self {
+        Self::with_settings(Duration::MAX, JAM_MAX_WRONG, WRONG_CODE_COOLDOWN, true)
+    }
+
+    /// A Jam's window without the wrong-code cooldown (tests).
+    #[cfg(test)]
+    pub(super) fn jam_without_cooldown() -> Self {
+        Self::with_settings(Duration::MAX, JAM_MAX_WRONG, Duration::ZERO, true)
+    }
+
+    fn with_settings(
+        ttl: Duration,
+        max_wrong: u8,
+        wrong_cooldown: Duration,
+        reusable: bool,
+    ) -> Self {
         Self {
-            ttl: Duration::MAX,
-            max_wrong: JAM_MAX_WRONG,
-            reusable: true,
+            ttl,
+            max_wrong,
+            wrong_cooldown,
+            reusable,
             state: Mutex::new(WindowState::default()),
         }
     }
@@ -236,6 +261,7 @@ impl PairingWindow {
         s.generation += 1;
         s.busy = None;
         s.ended = None;
+        s.cooldown_until = None;
         s.active = Some(ActiveCode {
             code: code.clone(),
             opened: Instant::now(),
@@ -251,6 +277,7 @@ impl PairingWindow {
         s.busy = None;
         s.active = None;
         s.ended = None;
+        s.cooldown_until = None;
     }
 
     /// Opens with a given code (tests that need two windows with one code).
@@ -260,6 +287,7 @@ impl PairingWindow {
         s.generation += 1;
         s.busy = None;
         s.ended = None;
+        s.cooldown_until = None;
         s.active = Some(ActiveCode {
             code: code.to_owned(),
             opened: Instant::now(),
@@ -304,6 +332,9 @@ impl PairingWindow {
         if s.busy.is_some() {
             return Err(LinkError::PairingBusy);
         }
+        if s.cooldown_until.is_some_and(|until| Instant::now() < until) {
+            return Err(LinkError::PairingBusy);
+        }
         let code = active.code.clone();
         let generation = s.generation;
         s.busy = Some(generation);
@@ -331,16 +362,23 @@ impl Ticket<'_> {
         if s.generation != self.generation {
             return false;
         }
-        let Some(active) = s.active.as_mut() else {
-            return false;
+        let still_valid = {
+            let Some(active) = s.active.as_mut() else {
+                return false;
+            };
+            active.wrong += 1;
+            active.wrong < self.window.max_wrong
         };
-        active.wrong += 1;
-        if active.wrong < self.window.max_wrong {
+        if still_valid {
+            if !self.window.wrong_cooldown.is_zero() {
+                s.cooldown_until = Some(Instant::now() + self.window.wrong_cooldown);
+            }
             return false;
         }
         match random_code() {
             Ok(code) if self.window.reusable => {
                 s.generation += 1;
+                s.cooldown_until = None;
                 s.active = Some(ActiveCode {
                     code,
                     opened: Instant::now(),

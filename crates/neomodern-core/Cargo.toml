@@ -58,7 +58,7 @@ reqwest = { version = "=0.13.5", default-features = false, features = ["native-t
 # Android: rustls with the Mozilla root store (no OpenSSL to cross-compile, no JNI verifier setup).
 [target.'cfg(target_os = "android")'.dependencies]
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider"] }
-rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "=0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
 webpki-roots = "=1.0.10"
 
 [dev-dependencies]

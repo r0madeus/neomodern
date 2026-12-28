@@ -33,6 +33,10 @@ pub struct Track {
     pub path: PathBuf,
     pub title: Option<String>,
     pub artist: Option<String>,
+    /// Keep this queue entry across restarts even when its path is a remote
+    /// URL. Podcast episode URLs are permanent; resolved online stream URLs
+    /// expire and are dropped by session normalization.
+    pub keep_on_restore: bool,
 }
 
 impl From<PathBuf> for Track {
@@ -50,6 +54,8 @@ pub struct QueueEntry {
     pub path: PathBuf,
     pub title: Option<String>,
     pub artist: Option<String>,
+    /// See [`Track::keep_on_restore`].
+    pub keep_on_restore: bool,
     /// Added with "Add to queue" (Spotify marks these; "Clear" removes them).
     pub queued: bool,
 }
@@ -198,6 +204,7 @@ impl Queue {
             path: track.path,
             title: track.title,
             artist: track.artist,
+            keep_on_restore: track.keep_on_restore,
             queued: false,
         }
     }

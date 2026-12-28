@@ -832,6 +832,49 @@ class _NowPlayingSheetState extends State<NowPlayingSheet>
                                     ],
                                   ),
 
+                                  if (ctrl.currentIsPodcast) ...[
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        TextButton.icon(
+                                          onPressed: () =>
+                                              ctrl.seekRelative(-15),
+                                          icon: const Icon(
+                                            AppIcons.rotateCcw,
+                                            size: 16,
+                                            color: Colors.white,
+                                          ),
+                                          label: Text(
+                                            t('Back 15s'),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 18),
+                                        TextButton.icon(
+                                          onPressed: () =>
+                                              ctrl.seekRelative(30),
+                                          icon: const Icon(
+                                            AppIcons.rotateCw,
+                                            size: 16,
+                                            color: Colors.white,
+                                          ),
+                                          label: Text(
+                                            t('Forward 30s'),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+
                                   const SizedBox(height: 12),
 
                                   // Bottom 3-icon action row: Lyrics, SleepTimer, Queue

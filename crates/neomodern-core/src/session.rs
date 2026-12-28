@@ -1,7 +1,7 @@
 //! Persistent playback settings and session queue/position state.
 
 use crate::audio::ReplayGain;
-use crate::library::scan::write_atomic;
+use crate::library::scan::write_atomic_private;
 use crate::lyrics::SaveMode;
 use crate::net::{Feature, NetPolicy};
 use crate::player::PlayerSnapshot;
@@ -57,6 +57,9 @@ pub struct SavedTrack {
     pub title: Option<String>,
     #[serde(default)]
     pub artist: Option<String>,
+    /// Podcast episode URLs stay in the queue across restarts.
+    #[serde(default)]
+    pub keep_on_restore: bool,
 }
 
 /// Profiles (K24): the player state of a profile that is not active, kept
@@ -251,6 +254,15 @@ pub struct SessionState {
     pub net_metadata: bool,
     #[serde(default = "default_true")]
     pub net_updates: bool,
+    /// Podcast feeds, directory search, artwork and episode downloads.
+    #[serde(default = "default_true")]
+    pub net_podcasts: bool,
+    /// Optional user-supplied Podcast Index API credentials (BYOK). The
+    /// key/secret are never embedded in the app and never logged.
+    #[serde(default)]
+    pub podcastindex_key: String,
+    #[serde(default)]
+    pub podcastindex_secret: String,
     /// The first-run welcome was finished or skipped. Owned by
     /// [`SessionStore`].
     #[serde(default)]
@@ -308,6 +320,8 @@ impl Default for SessionState {
             auto_process_downloads: true,
             auto_organize_downloads: false,
             acoustid_api_key: String::new(),
+            podcastindex_key: String::new(),
+            podcastindex_secret: String::new(),
             ytdlp_path: None,
             pinned: Vec::new(),
             lyrics_save: SaveMode::default(),
@@ -323,6 +337,7 @@ impl Default for SessionState {
             playback_speed: default_playback_speed(),
             audio_device: default_audio_device(),
             net_updates: true,
+            net_podcasts: true,
             allow_phone_connections: false,
             jam_enabled: false,
             jam_guest_enabled: false,
@@ -350,13 +365,15 @@ impl SessionState {
             default_volume()
         };
         // Online streams (`http(s)://`) are resolved URLs that expire within
-        // hours; a restored one would never play. Drop them, keeping the
-        // current entry pointed at the same track when it survives.
+        // hours; a restored one would never play. Podcast episode URLs are
+        // permanent and carry `keep_on_restore`. Drop only ephemeral streams,
+        // keeping the current entry pointed at the same track when it survives.
         let current_path = self
             .current_index
             .and_then(|i| self.queue.get(i))
             .map(|t| t.path.clone());
-        self.queue.retain(|t| !is_stream_url(&t.path));
+        self.queue
+            .retain(|t| t.keep_on_restore || !is_stream_url(&t.path));
         self.current_index = current_path.and_then(|p| self.queue.iter().position(|t| t.path == p));
         self.position_seconds = if self.current_index.is_some() && self.position_seconds.is_finite()
         {
@@ -395,6 +412,17 @@ pub fn load(path: &Path) -> SessionState {
     let Ok(bytes) = std::fs::read(path) else {
         return SessionState::default();
     };
+    // Older builds wrote session.json with default permissions; it can
+    // contain API keys, so tighten it when loading.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Ok(meta) = std::fs::metadata(path)
+            && meta.permissions().mode() & 0o077 != 0
+        {
+            let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+        }
+    }
     serde_json::from_slice::<SessionState>(&bytes)
         .map(SessionState::normalized)
         .unwrap_or_default()
@@ -408,7 +436,7 @@ pub fn save(path: &Path, state: &SessionState) -> std::io::Result<()> {
     }
     let json = serde_json::to_vec(&state.clone().normalized())
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    write_atomic(path, &json)
+    write_atomic_private(path, &json)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -471,6 +499,8 @@ pub struct SessionStore {
     auto_process_downloads: AtomicBool,
     auto_organize_downloads: AtomicBool,
     acoustid_api_key: Mutex<String>,
+    podcastindex_key: Mutex<String>,
+    podcastindex_secret: Mutex<String>,
     ytdlp_path: Mutex<Option<PathBuf>>,
     pinned: Mutex<Vec<PinnedRef>>,
     lyrics_save: Mutex<SaveMode>,
@@ -498,6 +528,8 @@ impl SessionStore {
             auto_process_downloads: AtomicBool::new(true),
             auto_organize_downloads: AtomicBool::new(false),
             acoustid_api_key: Mutex::new(String::new()),
+            podcastindex_key: Mutex::new(String::new()),
+            podcastindex_secret: Mutex::new(String::new()),
             ytdlp_path: Mutex::new(None),
             pinned: Mutex::new(Vec::new()),
             lyrics_save: Mutex::new(SaveMode::default()),
@@ -541,6 +573,14 @@ impl SessionStore {
             .acoustid_api_key
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = state.acoustid_api_key.trim().to_owned();
+        *self
+            .podcastindex_key
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = state.podcastindex_key.trim().to_owned();
+        *self
+            .podcastindex_secret
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = state.podcastindex_secret.trim().to_owned();
         *self.ytdlp_path.lock().unwrap_or_else(|e| e.into_inner()) =
             clean_opt_path(state.ytdlp_path.clone());
         *self.pinned.lock().unwrap_or_else(|e| e.into_inner()) = state.pinned.clone();
@@ -569,6 +609,7 @@ impl SessionStore {
             .set_feature(Feature::ArtistInfo, state.net_artist_info);
         self.net.set_feature(Feature::Metadata, state.net_metadata);
         self.net.set_feature(Feature::Updates, state.net_updates);
+        self.net.set_feature(Feature::Podcasts, state.net_podcasts);
         state
     }
 
@@ -744,6 +785,47 @@ impl SessionStore {
             .unwrap_or_else(|e| e.into_inner()) = key.trim().to_owned();
     }
 
+    /// Podcast Index API credentials (user-provided BYOK). Never logged.
+    pub fn podcastindex_credentials(&self) -> (String, String) {
+        let key = self
+            .podcastindex_key
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let secret = self
+            .podcastindex_secret
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        (key, secret)
+    }
+
+    pub fn set_podcastindex_credentials(&self, key: String, secret: String) {
+        let key = key.trim().chars().take(128).collect::<String>();
+        let secret = secret.trim().chars().take(256).collect::<String>();
+        if key.is_empty() {
+            *self
+                .podcastindex_key
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = String::new();
+            *self
+                .podcastindex_secret
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = String::new();
+            return;
+        }
+        *self
+            .podcastindex_key
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = key;
+        if !secret.is_empty() {
+            *self
+                .podcastindex_secret
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = secret;
+        }
+    }
+
     pub fn ytdlp_path(&self) -> Option<PathBuf> {
         self.ytdlp_path
             .lock()
@@ -825,6 +907,9 @@ impl SessionStore {
         state.auto_process_downloads = self.auto_process_downloads();
         state.auto_organize_downloads = self.auto_organize_downloads();
         state.acoustid_api_key = self.acoustid_api_key();
+        let (podcastindex_key, podcastindex_secret) = self.podcastindex_credentials();
+        state.podcastindex_key = podcastindex_key;
+        state.podcastindex_secret = podcastindex_secret;
         state.ytdlp_path = self.ytdlp_path();
         state.pinned = self.pinned();
         state.lyrics_save = self.lyrics_save();
@@ -846,6 +931,7 @@ impl SessionStore {
         state.net_artist_info = self.net.feature_enabled(Feature::ArtistInfo);
         state.net_metadata = self.net.feature_enabled(Feature::Metadata);
         state.net_updates = self.net.feature_enabled(Feature::Updates);
+        state.net_podcasts = self.net.feature_enabled(Feature::Podcasts);
     }
 
     fn write_locked(&self, g: &mut GuardState, mut state: SessionState, now: Instant) -> bool {
@@ -965,6 +1051,8 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let file = dir.path().join("nested/session.json");
         let state = SessionState {
+            podcastindex_key: String::new(),
+            podcastindex_secret: String::new(),
             volume: 42.5,
             shuffle: true,
             repeat: RepeatMode::All,
@@ -972,6 +1060,7 @@ mod tests {
                 path: PathBuf::from("/music/track.flac"),
                 title: Some("Track".into()),
                 artist: Some("Artist".into()),
+                keep_on_restore: false,
             }],
             current_index: Some(0),
             position_seconds: 18.25,
@@ -1003,6 +1092,7 @@ mod tests {
             net_artist_info: false,
             net_metadata: true,
             net_updates: false,
+            net_podcasts: true,
             welcome_done: true,
             equalizer: crate::audio::Equalizer {
                 enabled: true,
@@ -1107,6 +1197,81 @@ mod tests {
             path: PathBuf::from(name),
             title: None,
             artist: None,
+            keep_on_restore: false,
+        }
+    }
+
+    #[test]
+    fn podcast_queue_urls_survive_normalization_but_streams_do_not() {
+        let state = SessionState {
+            queue: vec![
+                SavedTrack {
+                    path: PathBuf::from("https://cdn.example/episode.mp3"),
+                    title: Some("Episode".into()),
+                    artist: Some("Show".into()),
+                    keep_on_restore: true,
+                },
+                SavedTrack {
+                    path: PathBuf::from("https://cdn.example/expiring-stream.m4a"),
+                    title: None,
+                    artist: None,
+                    keep_on_restore: false,
+                },
+                SavedTrack {
+                    path: PathBuf::from("/music/local.flac"),
+                    title: None,
+                    artist: None,
+                    keep_on_restore: false,
+                },
+            ],
+            current_index: Some(1),
+            ..SessionState::default()
+        };
+        let normalized = state.normalized();
+        let paths: Vec<String> = normalized
+            .queue
+            .iter()
+            .map(|t| t.path.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            paths,
+            vec![
+                "https://cdn.example/episode.mp3".to_owned(),
+                "/music/local.flac".to_owned()
+            ]
+        );
+        assert_eq!(normalized.current_index, None, "dropped stream was current");
+    }
+
+    #[test]
+    fn podcast_index_credentials_roundtrip_and_session_file_is_private() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("session.json");
+        let store = SessionStore::new(file.clone());
+        store.set_podcastindex_credentials(" key123 ".into(), " secret456 ".into());
+        store.save_now(&SessionState::default());
+        let loaded = SessionStore::new(file.clone());
+        loaded.load();
+        assert_eq!(
+            loaded.podcastindex_credentials(),
+            ("key123".to_owned(), "secret456".to_owned())
+        );
+        // Blank secret keeps the saved one, clearing the key removes both.
+        loaded.set_podcastindex_credentials("key2".into(), String::new());
+        assert_eq!(
+            loaded.podcastindex_credentials(),
+            ("key2".to_owned(), "secret456".to_owned())
+        );
+        loaded.set_podcastindex_credentials(String::new(), String::new());
+        assert_eq!(
+            loaded.podcastindex_credentials(),
+            (String::new(), String::new())
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&file).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600);
         }
     }
 
@@ -1353,6 +1518,7 @@ mod tests {
             path: PathBuf::from("/music/song.flac"),
             title: Some("Song".into()),
             artist: Some("Artist".into()),
+            keep_on_restore: false,
         };
 
         let mut build_calls = 0usize;
@@ -1405,6 +1571,7 @@ mod tests {
             path: PathBuf::from("/music/second.flac"),
             title: Some("Second".into()),
             artist: Some("Artist".into()),
+            keep_on_restore: false,
         };
         store.maybe_save_progress(8, Some(1), 3.0, || {
             build_calls += 1;

@@ -11,6 +11,7 @@ import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/track_menu.dart';
 import 'package:neomodern/ui/widgets/collection_header.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
+import 'package:neomodern/ui/widgets/podcast_home_section.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 import 'package:neomodern/ui/widgets/track_row.dart';
 
@@ -24,6 +25,8 @@ class HomeView extends StatefulWidget {
     required this.onOpenSettings,
     this.onOpenSearch,
     this.onOpenRecap,
+    this.onOpenPodcasts,
+    this.onOpenPodcastShow,
   });
 
   final PlayerController controller;
@@ -33,6 +36,8 @@ class HomeView extends StatefulWidget {
   final VoidCallback onOpenSettings;
   final VoidCallback? onOpenSearch;
   final VoidCallback? onOpenRecap;
+  final VoidCallback? onOpenPodcasts;
+  final ValueChanged<PlatformInt64>? onOpenPodcastShow;
 
   @override
   State<HomeView> createState() => _HomeViewState();
@@ -115,8 +120,11 @@ class _HomeViewState extends State<HomeView> {
 
     final ctrl = widget.controller;
     final feed = ctrl.homeFeed;
+    final hasPodcasts = ctrl.podcastShows.isNotEmpty ||
+        ctrl.podcastContinue.isNotEmpty ||
+        ctrl.podcastLatest.isNotEmpty;
 
-    if (ctrl.folders.isEmpty && ctrl.trackCount == 0) {
+    if (!hasPodcasts && ctrl.folders.isEmpty && ctrl.trackCount == 0) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -189,13 +197,13 @@ class _HomeViewState extends State<HomeView> {
       );
     }
 
-    if (feed == null) {
+    if (feed == null && !hasPodcasts) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    final recentAlbums = feed.recentlyPlayedAlbums;
-    final addedAlbums = feed.recentlyAddedAlbums;
-    final mixes = feed.mixes;
+    final recentAlbums = feed?.recentlyPlayedAlbums ?? const <UiAlbumRow>[];
+    final addedAlbums = feed?.recentlyAddedAlbums ?? const <UiAlbumRow>[];
+    final mixes = feed?.mixes ?? const <UiDynamicMix>[];
 
     return SmoothScrollWrapper(
       builder: (context, scrollController) => ListView(
@@ -223,10 +231,12 @@ class _HomeViewState extends State<HomeView> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  t('{songs} songs · {albums} albums', {
-                    'songs': ctrl.trackCount,
-                    'albums': ctrl.albumCount,
-                  }),
+                  ctrl.trackCount > 0
+                      ? t('{songs} songs · {albums} albums', {
+                          'songs': ctrl.trackCount,
+                          'albums': ctrl.albumCount,
+                        })
+                      : t('{n} podcasts', {'n': ctrl.podcastShows.length}),
                   style: AppTheme.monoStyle(
                     fontSize: 11.5,
                     color: AppTheme.zinc400,
@@ -303,6 +313,7 @@ class _HomeViewState extends State<HomeView> {
         const SizedBox(height: 22),
 
         // Quick-Access Grid (4 cols on wide desktop, 56px tall cards)
+        if (ctrl.favoriteCount > 0 || recentAlbums.isNotEmpty)
         LayoutBuilder(
           builder: (context, constraints) {
             final cols = constraints.maxWidth >= 960
@@ -349,6 +360,16 @@ class _HomeViewState extends State<HomeView> {
             );
           },
         ),
+
+        // Podcasts shelves (Spotify-style Continue listening / Latest / Shows)
+        if (hasPodcasts) ...[
+          const SizedBox(height: 28),
+          PodcastHomeSection(
+            controller: ctrl,
+            onOpenPodcasts: widget.onOpenPodcasts,
+            onOpenPodcastShow: widget.onOpenPodcastShow,
+          ),
+        ],
 
         // Daily Mixes Shelf
         if (mixes.isNotEmpty) ...[

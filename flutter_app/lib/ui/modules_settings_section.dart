@@ -121,6 +121,18 @@ class ModulesSettingsSection extends StatelessWidget {
               ),
               const Divider(height: 16, color: AppTheme.hairline),
               _ModuleRow(
+                icon: AppIcons.podcasts,
+                title: t('Podcasts'),
+                subtitle: t('RSS/OPML feeds, directory search, artwork and downloads'),
+                trailing: _switch(
+                  value: net?.podcasts ?? true,
+                  onChanged: offline
+                      ? null
+                      : (v) => controller.setNetFeature('podcasts', v),
+                ),
+              ),
+              const Divider(height: 16, color: AppTheme.hairline),
+              _ModuleRow(
                 icon: AppIcons.albums,
                 title: t('Metadata & Artist Info'),
                 subtitle: t('MusicBrainz album tags, tracklists, and artist info'),

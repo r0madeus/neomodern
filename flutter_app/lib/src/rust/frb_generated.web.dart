@@ -100,6 +100,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiPlayerSnapshot dco_decode_box_autoadd_ui_player_snapshot(dynamic raw);
 
   @protected
+  UiPodcastFeed dco_decode_box_autoadd_ui_podcast_feed(dynamic raw);
+
+  @protected
   UiPrefs dco_decode_box_autoadd_ui_prefs(dynamic raw);
 
   @protected
@@ -149,6 +152,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Int64List dco_decode_list_prim_i_64_strict(dynamic raw);
+
+  @protected
+  List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
@@ -255,6 +261,39 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiPlaylistInfo> dco_decode_list_ui_playlist_info(dynamic raw);
 
   @protected
+  List<UiPodcastAlternateEnclosure>
+  dco_decode_list_ui_podcast_alternate_enclosure(dynamic raw);
+
+  @protected
+  List<UiPodcastChapter> dco_decode_list_ui_podcast_chapter(dynamic raw);
+
+  @protected
+  List<UiPodcastDirectoryShow> dco_decode_list_ui_podcast_directory_show(
+    dynamic raw,
+  );
+
+  @protected
+  List<UiPodcastEpisode> dco_decode_list_ui_podcast_episode(dynamic raw);
+
+  @protected
+  List<UiPodcastFeed> dco_decode_list_ui_podcast_feed(dynamic raw);
+
+  @protected
+  List<UiPodcastRefreshSummary> dco_decode_list_ui_podcast_refresh_summary(
+    dynamic raw,
+  );
+
+  @protected
+  List<UiPodcastTranscriptCue> dco_decode_list_ui_podcast_transcript_cue(
+    dynamic raw,
+  );
+
+  @protected
+  List<UiPodcastTranscriptRef> dco_decode_list_ui_podcast_transcript_ref(
+    dynamic raw,
+  );
+
+  @protected
   List<UiProfile> dco_decode_list_ui_profile(dynamic raw);
 
   @protected
@@ -352,6 +391,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiPartyNowPlaying? dco_decode_opt_box_autoadd_ui_party_now_playing(
     dynamic raw,
   );
+
+  @protected
+  UiPodcastFeed? dco_decode_opt_box_autoadd_ui_podcast_feed(dynamic raw);
 
   @protected
   UiRemoteState? dco_decode_opt_box_autoadd_ui_remote_state(dynamic raw);
@@ -586,6 +628,49 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiPlaylistInfo dco_decode_ui_playlist_info(dynamic raw);
 
   @protected
+  UiPodcastAlternateEnclosure dco_decode_ui_podcast_alternate_enclosure(
+    dynamic raw,
+  );
+
+  @protected
+  UiPodcastChapter dco_decode_ui_podcast_chapter(dynamic raw);
+
+  @protected
+  UiPodcastDirectoryShow dco_decode_ui_podcast_directory_show(dynamic raw);
+
+  @protected
+  UiPodcastEpisode dco_decode_ui_podcast_episode(dynamic raw);
+
+  @protected
+  UiPodcastEpisodePage dco_decode_ui_podcast_episode_page(dynamic raw);
+
+  @protected
+  UiPodcastFeed dco_decode_ui_podcast_feed(dynamic raw);
+
+  @protected
+  UiPodcastIndexCredentials dco_decode_ui_podcast_index_credentials(
+    dynamic raw,
+  );
+
+  @protected
+  UiPodcastOpmlSummary dco_decode_ui_podcast_opml_summary(dynamic raw);
+
+  @protected
+  UiPodcastRefreshSummary dco_decode_ui_podcast_refresh_summary(dynamic raw);
+
+  @protected
+  UiPodcastStorageInfo dco_decode_ui_podcast_storage_info(dynamic raw);
+
+  @protected
+  UiPodcastTranscript dco_decode_ui_podcast_transcript(dynamic raw);
+
+  @protected
+  UiPodcastTranscriptCue dco_decode_ui_podcast_transcript_cue(dynamic raw);
+
+  @protected
+  UiPodcastTranscriptRef dco_decode_ui_podcast_transcript_ref(dynamic raw);
+
+  @protected
   UiPrefs dco_decode_ui_prefs(dynamic raw);
 
   @protected
@@ -780,6 +865,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  UiPodcastFeed sse_decode_box_autoadd_ui_podcast_feed(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UiPrefs sse_decode_box_autoadd_ui_prefs(SseDeserializer deserializer);
 
   @protected
@@ -841,6 +931,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer);
+
+  @protected
+  List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
@@ -1003,6 +1096,45 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<UiPodcastAlternateEnclosure>
+  sse_decode_list_ui_podcast_alternate_enclosure(SseDeserializer deserializer);
+
+  @protected
+  List<UiPodcastChapter> sse_decode_list_ui_podcast_chapter(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiPodcastDirectoryShow> sse_decode_list_ui_podcast_directory_show(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiPodcastEpisode> sse_decode_list_ui_podcast_episode(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiPodcastFeed> sse_decode_list_ui_podcast_feed(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiPodcastRefreshSummary> sse_decode_list_ui_podcast_refresh_summary(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiPodcastTranscriptCue> sse_decode_list_ui_podcast_transcript_cue(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiPodcastTranscriptRef> sse_decode_list_ui_podcast_transcript_ref(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<UiProfile> sse_decode_list_ui_profile(SseDeserializer deserializer);
 
   @protected
@@ -1128,6 +1260,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiPartyNowPlaying? sse_decode_opt_box_autoadd_ui_party_now_playing(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPodcastFeed? sse_decode_opt_box_autoadd_ui_podcast_feed(
     SseDeserializer deserializer,
   );
 
@@ -1428,6 +1565,65 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiPlaylistInfo sse_decode_ui_playlist_info(SseDeserializer deserializer);
 
   @protected
+  UiPodcastAlternateEnclosure sse_decode_ui_podcast_alternate_enclosure(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPodcastChapter sse_decode_ui_podcast_chapter(SseDeserializer deserializer);
+
+  @protected
+  UiPodcastDirectoryShow sse_decode_ui_podcast_directory_show(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPodcastEpisode sse_decode_ui_podcast_episode(SseDeserializer deserializer);
+
+  @protected
+  UiPodcastEpisodePage sse_decode_ui_podcast_episode_page(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPodcastFeed sse_decode_ui_podcast_feed(SseDeserializer deserializer);
+
+  @protected
+  UiPodcastIndexCredentials sse_decode_ui_podcast_index_credentials(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPodcastOpmlSummary sse_decode_ui_podcast_opml_summary(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPodcastRefreshSummary sse_decode_ui_podcast_refresh_summary(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPodcastStorageInfo sse_decode_ui_podcast_storage_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPodcastTranscript sse_decode_ui_podcast_transcript(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPodcastTranscriptCue sse_decode_ui_podcast_transcript_cue(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPodcastTranscriptRef sse_decode_ui_podcast_transcript_ref(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UiPrefs sse_decode_ui_prefs(SseDeserializer deserializer);
 
   @protected
@@ -1659,6 +1855,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_ui_podcast_feed(
+    UiPodcastFeed self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_ui_prefs(UiPrefs self, SseSerializer serializer);
 
   @protected
@@ -1738,6 +1940,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Int64List self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_prim_u_8_strict(
@@ -1944,6 +2149,54 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_ui_podcast_alternate_enclosure(
+    List<UiPodcastAlternateEnclosure> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_podcast_chapter(
+    List<UiPodcastChapter> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_podcast_directory_show(
+    List<UiPodcastDirectoryShow> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_podcast_episode(
+    List<UiPodcastEpisode> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_podcast_feed(
+    List<UiPodcastFeed> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_podcast_refresh_summary(
+    List<UiPodcastRefreshSummary> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_podcast_transcript_cue(
+    List<UiPodcastTranscriptCue> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_podcast_transcript_ref(
+    List<UiPodcastTranscriptRef> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_ui_profile(
     List<UiProfile> self,
     SseSerializer serializer,
@@ -2099,6 +2352,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_ui_party_now_playing(
     UiPartyNowPlaying? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_ui_podcast_feed(
+    UiPodcastFeed? self,
     SseSerializer serializer,
   );
 
@@ -2480,6 +2739,81 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_ui_playlist_info(
     UiPlaylistInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_podcast_alternate_enclosure(
+    UiPodcastAlternateEnclosure self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_podcast_chapter(
+    UiPodcastChapter self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_podcast_directory_show(
+    UiPodcastDirectoryShow self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_podcast_episode(
+    UiPodcastEpisode self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_podcast_episode_page(
+    UiPodcastEpisodePage self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_podcast_feed(UiPodcastFeed self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_podcast_index_credentials(
+    UiPodcastIndexCredentials self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_podcast_opml_summary(
+    UiPodcastOpmlSummary self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_podcast_refresh_summary(
+    UiPodcastRefreshSummary self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_podcast_storage_info(
+    UiPodcastStorageInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_podcast_transcript(
+    UiPodcastTranscript self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_podcast_transcript_cue(
+    UiPodcastTranscriptCue self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_podcast_transcript_ref(
+    UiPodcastTranscriptRef self,
     SseSerializer serializer,
   );
 

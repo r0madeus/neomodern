@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 /// The newest schema this build knows; a newer database is refused.
-pub const SCHEMA_VERSION: i64 = 22;
+pub const SCHEMA_VERSION: i64 = 24;
 
 pub(super) const SCHEMA_V1: &str = "
 CREATE TABLE folders (
@@ -510,6 +510,117 @@ fn migrate_v22(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Schema v23: podcast feeds, episodes, per-profile subscriptions/episode
+/// state and shared episode download fields. See `library::podcast`.
+const SCHEMA_V23: &str = "
+CREATE TABLE IF NOT EXISTS podcast_feeds (
+    id               INTEGER PRIMARY KEY,
+    feed_url         TEXT NOT NULL UNIQUE,
+    canonical_url    TEXT NOT NULL,
+    title            TEXT NOT NULL DEFAULT '',
+    author           TEXT NOT NULL DEFAULT '',
+    description      TEXT NOT NULL DEFAULT '',
+    homepage_url     TEXT,
+    language         TEXT,
+    explicit         INTEGER NOT NULL DEFAULT 0,
+    image_url        TEXT,
+    image_path       TEXT,
+    podcast_guid     TEXT,
+    itunes_id        TEXT,
+    categories_json  TEXT NOT NULL DEFAULT '[]',
+    last_checked_at  INTEGER,
+    last_success_at  INTEGER,
+    etag             TEXT,
+    last_modified    TEXT,
+    next_refresh_at  INTEGER NOT NULL DEFAULT 0,
+    error_count      INTEGER NOT NULL DEFAULT 0,
+    last_error       TEXT,
+    created_at       INTEGER NOT NULL,
+    updated_at       INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS podcast_episodes (
+    id               INTEGER PRIMARY KEY,
+    feed_id          INTEGER NOT NULL REFERENCES podcast_feeds(id) ON DELETE CASCADE,
+    guid_key         TEXT NOT NULL,
+    guid             TEXT,
+    title            TEXT NOT NULL,
+    description_html TEXT,
+    description_text TEXT NOT NULL DEFAULT '',
+    published_at     INTEGER,
+    duration_ms      INTEGER,
+    enclosure_url    TEXT NOT NULL,
+    mime_type        TEXT,
+    size_bytes       INTEGER,
+    image_url        TEXT,
+    season           INTEGER,
+    episode_no       INTEGER,
+    episode_type     TEXT,
+    chapters_url     TEXT,
+    download_state   TEXT NOT NULL DEFAULT 'none',
+    downloaded_path  TEXT,
+    downloaded_at    INTEGER,
+    download_error   TEXT,
+    first_seen_at    INTEGER NOT NULL,
+    updated_at       INTEGER NOT NULL,
+    UNIQUE(feed_id, guid_key)
+);
+CREATE INDEX IF NOT EXISTS podcast_episodes_feed_pub
+    ON podcast_episodes(feed_id, published_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS podcast_episodes_pub
+    ON podcast_episodes(published_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS podcast_episodes_enclosure
+    ON podcast_episodes(enclosure_url);
+CREATE TABLE IF NOT EXISTS podcast_subscriptions (
+    profile_id    INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    feed_id       INTEGER NOT NULL REFERENCES podcast_feeds(id) ON DELETE CASCADE,
+    subscribed_at INTEGER NOT NULL,
+    auto_download INTEGER NOT NULL DEFAULT 0,
+    pinned        INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (profile_id, feed_id)
+);
+CREATE INDEX IF NOT EXISTS podcast_subscriptions_feed
+    ON podcast_subscriptions(feed_id);
+CREATE TABLE IF NOT EXISTS podcast_episode_state (
+    profile_id     INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    episode_id     INTEGER NOT NULL REFERENCES podcast_episodes(id) ON DELETE CASCADE,
+    position_ms    INTEGER NOT NULL DEFAULT 0,
+    completed      INTEGER NOT NULL DEFAULT 0,
+    last_played_at INTEGER,
+    played_at      INTEGER,
+    PRIMARY KEY (profile_id, episode_id)
+);
+CREATE INDEX IF NOT EXISTS podcast_episode_state_recent
+    ON podcast_episode_state(profile_id, last_played_at DESC);
+CREATE INDEX IF NOT EXISTS podcast_episode_state_episode
+    ON podcast_episode_state(episode_id);
+";
+
+fn migrate_v23(conn: &Connection) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute_batch(SCHEMA_V23)?;
+    tx.pragma_update(None, "user_version", 23)?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Schema v24: Podcasting 2.0 transcripts/alternate enclosures on episodes
+/// and the per-profile selected alternate stream URL.
+fn migrate_v24(conn: &Connection) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    for (table, col, ty) in [
+        ("podcast_episodes", "transcripts_json", "TEXT"),
+        ("podcast_episodes", "alternates_json", "TEXT"),
+        ("podcast_episode_state", "selected_enclosure_url", "TEXT"),
+    ] {
+        if !has_column(&tx, table, col)? {
+            tx.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {col} {ty};"))?;
+        }
+    }
+    tx.pragma_update(None, "user_version", 24)?;
+    tx.commit()?;
+    Ok(())
+}
+
 /// Schema v16: an optional PIN per profile (K25), stored salted and hashed
 /// (see `library::profiles`). Repeating it is harmless.
 fn migrate_v16(conn: &Connection) -> Result<()> {
@@ -758,6 +869,12 @@ pub fn init_with_first_profile(conn: &Connection, first_profile_name: &str) -> R
     }
     if version < 22 {
         migrate_v22(conn)?;
+    }
+    if version < 23 {
+        migrate_v23(conn)?;
+    }
+    if version < 24 {
+        migrate_v24(conn)?;
     }
     // Indexes of the profile-scoped queries lead with `profile_id`.
     conn.execute_batch(
@@ -1350,6 +1467,7 @@ fn queue_track(r: &rusqlite::Row<'_>) -> rusqlite::Result<Track> {
         path: PathBuf::from(r.get::<_, String>(0)?),
         title: Some(r.get(1)?),
         artist: Some(r.get(2)?),
+        keep_on_restore: false,
     })
 }
 
@@ -4363,6 +4481,7 @@ pub fn home_mix_queue_tracks(
             path: PathBuf::from(t.path),
             title: Some(t.title),
             artist: Some(t.artist),
+            keep_on_restore: false,
         })
         .collect())
 }

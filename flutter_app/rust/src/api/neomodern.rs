@@ -9,9 +9,9 @@ use neomodern_core::diagnostics::{self, ReportInfo};
 use neomodern_core::library::{
     AlbumDetail, AlbumRow, ArtistProfile, ArtistRow, ArtistTopTrack, BucketStat, DynamicMix,
     FolderInfo, GenreRow, HomeFeed, HomeMixDetail, Hooks, Library, ListeningStats, MAX_PROFILES,
-    NewListenEvent, PROFILE_COLORS, PlaylistInfo, Profile, ProfileId, RecentListen, RecentTrack,
-    SortSpec, TopAlbumStat, TopArtistStat, TopGenreStat, TopTrackStat, TrackRow, cover_color, m3u,
-    scan, tags,
+    NewListenEvent, PROFILE_COLORS, PlaylistInfo, PodcastEpisodeRow, PodcastFeedRow, Profile,
+    ProfileId, RecentListen, RecentTrack, SortSpec, TopAlbumStat, TopArtistStat, TopGenreStat,
+    TopTrackStat, TrackRow, cover_color, m3u, scan, tags,
 };
 use neomodern_core::lyrics::save::{self as lyrics_save, SaveMode};
 use neomodern_core::lyrics::{
@@ -29,6 +29,7 @@ use neomodern_core::online::{
     OnlineAlbumDetail, OnlineArtist, OnlineService, OnlineStatus, OnlineTrack, SearchResults,
 };
 use neomodern_core::player::{Player, PlayerEvent, PlayerSnapshot, Status, TrackInfo};
+use neomodern_core::podcast::{PodcastService, parse_opml, write_opml};
 use neomodern_core::queue::{RepeatMode, Track};
 use neomodern_core::session::{BackupInterval, PinnedKind, PinnedRef, SessionStore, is_stream_url};
 use neomodern_core::source_provider::{
@@ -50,7 +51,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::broadcast;
 
 struct CoreEventSink {
@@ -103,6 +104,8 @@ struct CoreState {
     source_configs: Mutex<Vec<ProviderConfig>>,
     source_registry: Arc<ProviderRegistry>,
     stream_cache: neomodern_core::stream_cache::StreamCache,
+    podcast: Arc<PodcastService>,
+    podcast_progress: Mutex<PodcastProgressState>,
     cover_colors: Mutex<HashMap<String, Option<u32>>>,
     metadata_proposals: Mutex<HashMap<(i64, String), Proposal>>,
     track_metadata_proposals: Mutex<HashMap<(i64, String), Proposal>>,
@@ -117,6 +120,159 @@ struct CoreState {
     #[cfg(target_os = "android")]
     android_slots: crate::android_engine::SharedSlots,
     event_tx: broadcast::Sender<UiEvent>,
+}
+
+#[flutter_rust_bridge::frb(ignore)]
+#[derive(Default)]
+struct PodcastProgressState {
+    path: Option<String>,
+    episode_id: Option<i64>,
+    last_save: Option<Instant>,
+    position_seconds: f64,
+    saved_position_ms: i64,
+}
+
+fn save_podcast_progress(state: &CoreState, episode_id: i64, position_ms: i64) {
+    if position_ms <= 0 {
+        return;
+    }
+    if let Err(e) = state.library.podcast_save_progress(episode_id, position_ms) {
+        log::debug!("podcast progress save failed: {e}");
+    }
+}
+
+fn flush_podcast_progress(state: &CoreState) {
+    let to_save = {
+        let mut g = state
+            .podcast_progress
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if let Some(id) = g.episode_id {
+            let ms = (g.position_seconds * 1000.0).round() as i64;
+            if ms > 0 && ms != g.saved_position_ms {
+                g.saved_position_ms = ms;
+                g.last_save = Some(Instant::now());
+                Some((id, ms))
+            } else {
+                None
+            }
+        } else {
+            None
+        }
+    };
+    if let Some((id, ms)) = to_save {
+        save_podcast_progress(state, id, ms);
+    }
+}
+
+fn spawn_podcast_auto_downloads(
+    podcast: &Arc<PodcastService>,
+    library: &Arc<Library>,
+    feed_ids: Vec<i64>,
+) {
+    for feed_id in feed_ids {
+        let service = Arc::clone(podcast);
+        let lib = Arc::clone(library);
+        tokio::spawn(async move {
+            let n = service.auto_download_feed(&lib, feed_id, 2).await;
+            if n > 0 {
+                log::debug!("podcast auto-downloaded {n} episode(s) for feed {feed_id}");
+            }
+        });
+    }
+}
+
+fn sync_podcast_state(state: &CoreState, snap: &PlayerSnapshot) {
+    let current_path = snap.current.as_ref().map(|c| c.path.clone());
+    let mut to_save: Vec<(i64, i64)> = Vec::new();
+    let mut lookup: Option<String> = None;
+    {
+        let mut g = state
+            .podcast_progress
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if g.path != current_path {
+            if let Some(id) = g.episode_id {
+                let ms = (g.position_seconds * 1000.0).round() as i64;
+                if ms > 0 && ms != g.saved_position_ms {
+                    to_save.push((id, ms));
+                }
+            }
+            g.path = current_path.clone();
+            g.episode_id = None;
+            g.saved_position_ms = 0;
+            g.last_save = None;
+            g.position_seconds = snap.position_seconds;
+            lookup = current_path;
+        } else {
+            g.position_seconds = snap.position_seconds;
+            if snap.status != Status::Playing
+                && let Some(id) = g.episode_id
+            {
+                let ms = (snap.position_seconds * 1000.0).round() as i64;
+                if ms > 0 && ms != g.saved_position_ms {
+                    g.saved_position_ms = ms;
+                    g.last_save = Some(Instant::now());
+                    to_save.push((id, ms));
+                }
+            }
+        }
+    }
+    for (id, ms) in to_save {
+        save_podcast_progress(state, id, ms);
+    }
+    if let Some(path) = lookup {
+        let playback = state.library.podcast_playback_by_path(&path).ok().flatten();
+        let episode_id = playback.as_ref().map(|p| p.episode_id);
+        let start_ms = playback.as_ref().map(|p| p.start_position_ms).unwrap_or(0);
+        {
+            let mut g = state
+                .podcast_progress
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if g.path.as_deref() == Some(path.as_str()) {
+                g.episode_id = episode_id;
+            }
+        }
+        if start_ms > 0
+            && snap.position_seconds < 1.0
+            && snap.status == Status::Playing
+            && let Err(e) = state.player.seek(start_ms as f64 / 1000.0)
+        {
+            log::debug!("podcast resume seek failed: {e}");
+        }
+    }
+}
+
+fn sync_podcast_position(state: &CoreState, seconds: f64) {
+    if !seconds.is_finite() || seconds < 0.0 {
+        return;
+    }
+    let to_save = {
+        let mut g = state
+            .podcast_progress
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        g.position_seconds = seconds;
+        let ms = (seconds * 1000.0).round() as i64;
+        let due = g
+            .last_save
+            .is_none_or(|t| t.elapsed() >= Duration::from_secs(5));
+        if let Some(id) = g.episode_id
+            && due
+            && ms > 0
+            && ms != g.saved_position_ms
+        {
+            g.last_save = Some(Instant::now());
+            g.saved_position_ms = ms;
+            Some((id, ms))
+        } else {
+            None
+        }
+    };
+    if let Some((id, ms)) = to_save {
+        save_podcast_progress(state, id, ms);
+    }
 }
 
 static CORE: OnceLock<Arc<CoreState>> = OnceLock::new();
@@ -1680,11 +1836,13 @@ pub struct UiNetSettings {
     pub artist_info: bool,
     pub metadata: bool,
     pub updates: bool,
+    pub podcasts: bool,
     pub allow_online: bool,
     pub allow_lyrics: bool,
     pub allow_artist_info: bool,
     pub allow_metadata: bool,
     pub allow_updates: bool,
+    pub allow_podcasts: bool,
     pub lyrics_save: String,
     pub lyrics_netease: bool,
 }
@@ -1795,6 +1953,7 @@ fn build_tracks(library: &Library, paths: Vec<String>) -> Vec<Track> {
                 path: PathBuf::from(&path),
                 title: Some(meta.title),
                 artist: Some(meta.artist),
+                keep_on_restore: false,
             },
             None => Track::from(PathBuf::from(path)),
         })
@@ -2063,6 +2222,7 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
                                 Arc::clone(&state.player),
                                 Arc::clone(&state.library),
                             );
+                            sync_podcast_state(state, &snap);
                             #[cfg(not(target_os = "android"))]
                             if let Some(keys) = state.media_keys.as_ref() {
                                 keys.publish(&snap, |path| MediaKeysExtra {
@@ -2077,6 +2237,13 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
                                         .track_cover(path)
                                         .ok()
                                         .flatten()
+                                        .or_else(|| {
+                                            state
+                                                .library
+                                                .podcast_cover_for_path(path)
+                                                .ok()
+                                                .flatten()
+                                        })
                                         .or_else(|| state.online.stream_cover(path)),
                                 });
                             }
@@ -2089,24 +2256,40 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
                             observer_session.maybe_save_progress(qv, idx, pos, || {
                                 state.player.export_session()
                             });
+                            sync_podcast_position(state, seconds);
                         }
                         let _ = observer_tx.send(UiEvent::Position { seconds, duration });
                     }
                     PlayerEvent::Listen(rec) => {
-                        if let Some(state) = CORE.get()
-                            && let Err(e) = state.library.record_listen_event(NewListenEvent {
-                                path: rec.path,
-                                title: rec.title,
-                                artist: rec.artist,
-                                duration_ms: rec.duration_ms,
-                                started_at: rec.started_at,
-                                ended_at: rec.ended_at,
-                                listened_ms: rec.listened_ms,
-                                completed: rec.completed,
-                                skipped: rec.skipped,
-                            })
-                        {
-                            log::warn!("failed to record listen event: {e}");
+                        if let Some(state) = CORE.get() {
+                            match state
+                                .library
+                                .podcast_record_listen(&rec.path, rec.completed)
+                            {
+                                Ok(true) => {
+                                    if !rec.completed {
+                                        flush_podcast_progress(state);
+                                    }
+                                }
+                                Ok(false) => {
+                                    if let Err(e) =
+                                        state.library.record_listen_event(NewListenEvent {
+                                            path: rec.path,
+                                            title: rec.title,
+                                            artist: rec.artist,
+                                            duration_ms: rec.duration_ms,
+                                            started_at: rec.started_at,
+                                            ended_at: rec.ended_at,
+                                            listened_ms: rec.listened_ms,
+                                            completed: rec.completed,
+                                            skipped: rec.skipped,
+                                        })
+                                    {
+                                        log::warn!("failed to record listen event: {e}");
+                                    }
+                                }
+                                Err(e) => log::warn!("failed to record podcast listen: {e}"),
+                            }
                         }
                     }
                     PlayerEvent::Error(message) => {
@@ -2118,27 +2301,6 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
 
         let stream_cache =
             neomodern_core::stream_cache::StreamCache::open(cache_path.join("stream_cache"));
-        let mut restored_session = session.load();
-        for entry in &mut restored_session.queue {
-            let p = entry.path.to_string_lossy();
-            if p.starts_with("http://") || p.starts_with("https://") {
-                let title = entry.title.as_deref().unwrap_or("");
-                let artist = entry.artist.as_deref().unwrap_or("");
-                if let Some(local) = stream_cache.lookup_by_meta(title, artist) {
-                    entry.path = local;
-                }
-            }
-        }
-        player.restore_session(restored_session);
-
-        #[cfg(not(target_os = "android"))]
-        let media_keys = {
-            #[cfg(target_os = "windows")]
-            let hwnd = find_process_hwnd();
-            #[cfg(not(target_os = "windows"))]
-            let hwnd = None;
-            media_keys::create(hwnd, &player)
-        };
 
         let progress_tx = event_tx.clone();
         let changed_tx = event_tx.clone();
@@ -2173,7 +2335,8 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
                 },
             )
             .map_err(|e| format!("failed to open library: {e}"))?
-            .with_user_images_dir(data_path.join("images")),
+            .with_user_images_dir(data_path.join("images"))
+            .with_podcasts_dir(data_path.join("podcasts")),
         );
         let _ = library.purge_expired_trash(session.trash_auto_purge_days());
 
@@ -2191,6 +2354,74 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
                 .profile_has_pin(library.active_profile())
                 .unwrap_or(false),
         );
+
+        let mut restored_session = session.load();
+        let mut keep_entry = Vec::with_capacity(restored_session.queue.len());
+        for entry in &mut restored_session.queue {
+            let p = entry.path.to_string_lossy().into_owned();
+            let mut is_remote = p.starts_with("http://") || p.starts_with("https://");
+            let mut keep = true;
+            match library.podcast_playback_by_path(&p) {
+                Ok(Some(playback)) => {
+                    if let Some(local) = playback.downloaded_path {
+                        entry.path = PathBuf::from(local);
+                        is_remote = false;
+                    }
+                    if entry.title.as_deref().is_none_or(str::is_empty) {
+                        entry.title = Some(playback.title);
+                    }
+                    if entry.artist.as_deref().is_none_or(str::is_empty) {
+                        entry.artist = Some(playback.show_title);
+                    }
+                }
+                _ => {
+                    if is_remote {
+                        let title = entry.title.as_deref().unwrap_or("");
+                        let artist = entry.artist.as_deref().unwrap_or("");
+                        if let Some(local) = stream_cache.lookup_by_meta(title, artist) {
+                            entry.path = local;
+                            is_remote = false;
+                        } else {
+                            keep = false;
+                        }
+                    }
+                }
+            }
+            if is_remote {
+                keep = entry.keep_on_restore
+                    && matches!(library.podcast_playback_by_path(&p), Ok(Some(_)));
+            }
+            keep_entry.push(keep);
+        }
+        let mut idx = 0usize;
+        restored_session.queue.retain(|_| {
+            let keep = keep_entry.get(idx).copied().unwrap_or(false);
+            idx += 1;
+            keep
+        });
+        restored_session.current_index = restored_session
+            .current_index
+            .and_then(|i| keep_entry.get(i).copied().map(|k| (i, k)))
+            .and_then(|(i, keep)| {
+                if !keep {
+                    return None;
+                }
+                let seen = keep_entry.iter().take(i).filter(|k| **k).count();
+                Some(seen)
+            });
+        if restored_session.current_index.is_none() {
+            restored_session.position_seconds = 0.0;
+        }
+        player.restore_session(restored_session);
+
+        #[cfg(not(target_os = "android"))]
+        let media_keys = {
+            #[cfg(target_os = "windows")]
+            let hwnd = find_process_hwnd();
+            #[cfg(not(target_os = "windows"))]
+            let hwnd = None;
+            media_keys::create(hwnd, &player)
+        };
 
         if import_outcome.as_ref().is_some_and(|o| o.applied) {
             match library.folder_status() {
@@ -2313,6 +2544,14 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
         let ui_prefs_path = data_path.join("ui_prefs.json");
         let loaded_ui_prefs = load_ui_prefs(&ui_prefs_path);
 
+        let podcast = Arc::new(
+            PodcastService::new(session.net_policy())
+                .map_err(|e| format!("failed to create podcast service: {e}"))?,
+        );
+        let podcast_library = Arc::clone(&library);
+        let podcast_loop = Arc::clone(&podcast);
+        let podcast_loop_library = Arc::clone(&podcast_library);
+
         let allow_phones = session.allow_phone_connections();
         let party_enabled = session.jam_enabled();
         let sync_clone = sync.clone();
@@ -2342,6 +2581,8 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
             source_configs: Mutex::new(configs),
             source_registry,
             stream_cache,
+            podcast,
+            podcast_progress: Mutex::new(PodcastProgressState::default()),
             cover_colors: Mutex::new(HashMap::new()),
             metadata_proposals: Mutex::new(HashMap::new()),
             track_metadata_proposals: Mutex::new(HashMap::new()),
@@ -2357,6 +2598,25 @@ pub async fn init_core(data_dir: String, cache_dir: String) -> Result<UiPlayerSn
             event_tx,
         });
         let _ = CORE.set(state);
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(Duration::from_secs(15 * 60));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                interval.tick().await;
+                let results = podcast_loop
+                    .refresh_due(Arc::clone(&podcast_loop_library), 20, 4)
+                    .await;
+                let due_ids: Vec<i64> = results
+                    .iter()
+                    .filter(|r| r.error.is_none())
+                    .map(|r| r.feed_id)
+                    .collect();
+                if !due_ids.is_empty() {
+                    log::debug!("podcast refresh checked {} feeds", results.len());
+                    spawn_podcast_auto_downloads(&podcast_loop, &podcast_loop_library, due_ids);
+                }
+            }
+        });
 
         let worker = Arc::clone(&player);
         std::thread::Builder::new()
@@ -2921,6 +3181,13 @@ pub fn library_track_cover(path: String) -> Result<Option<String>, String> {
         .map_err(|e| e.to_string())?;
     if local.is_some() {
         return Ok(local);
+    }
+    if let Some(cover) = state
+        .library
+        .podcast_cover_for_path(&path)
+        .map_err(|e| e.to_string())?
+    {
+        return Ok(Some(cover));
     }
     Ok(state.online.stream_cover(&path))
 }
@@ -5013,6 +5280,7 @@ pub async fn source_provider_play(
             path: cached_path,
             title: (!title.trim().is_empty()).then_some(title),
             artist: (!artist.trim().is_empty()).then_some(artist),
+            keep_on_restore: false,
         };
         return state
             .player
@@ -5098,6 +5366,7 @@ pub async fn source_provider_play(
         path: PathBuf::from(stream_url),
         title: (!title.trim().is_empty()).then_some(title),
         artist: (!artist.trim().is_empty()).then_some(artist),
+        keep_on_restore: false,
     };
     state
         .player
@@ -5121,6 +5390,7 @@ pub async fn source_provider_enqueue(
             path: cached_path,
             title: (!title.trim().is_empty()).then_some(title),
             artist: (!artist.trim().is_empty()).then_some(artist),
+            keep_on_restore: false,
         }
     } else {
         let provider = state
@@ -5159,6 +5429,7 @@ pub async fn source_provider_enqueue(
             path: PathBuf::from(stream_url),
             title: (!title.trim().is_empty()).then_some(title),
             artist: (!artist.trim().is_empty()).then_some(artist),
+            keep_on_restore: false,
         }
     };
 
@@ -5189,6 +5460,7 @@ pub fn stream_cache_play_all(start_index: u32, shuffle: bool) -> Result<UiPlayer
                 path,
                 title: (!e.title.trim().is_empty()).then_some(e.title),
                 artist: (!e.artist.trim().is_empty()).then_some(e.artist),
+                keep_on_restore: false,
             })
         })
         .collect();
@@ -5334,6 +5606,7 @@ pub fn stream_cache_play(key: String) -> Result<UiPlayerSnapshot, String> {
             .as_ref()
             .map(|m| m.artist.clone())
             .filter(|s| !s.is_empty()),
+        keep_on_restore: false,
     };
     state
         .player
@@ -6616,6 +6889,7 @@ fn online_queue_entry(track: OnlineTrack, stream_url: String) -> Track {
         path: PathBuf::from(stream_url),
         title: (!track.title.is_empty()).then_some(track.title),
         artist: (!track.artist.is_empty()).then_some(track.artist),
+        keep_on_restore: false,
     }
 }
 
@@ -6638,6 +6912,7 @@ pub async fn online_play_tracks(
             path: cached_path,
             title: (!first.title.trim().is_empty()).then_some(first.title.clone()),
             artist: (!first.artist.trim().is_empty()).then_some(first.artist.clone()),
+            keep_on_restore: false,
         }
     } else {
         let (stream_url, _) = state
@@ -6702,6 +6977,7 @@ pub async fn online_play_tracks(
                         path: cached_path,
                         title: (!track.title.trim().is_empty()).then_some(track.title.clone()),
                         artist: (!track.artist.trim().is_empty()).then_some(track.artist.clone()),
+                        keep_on_restore: false,
                     }
                 } else {
                     let stream_url = match online.resolve_stream(&track, &bin).await {
@@ -6734,6 +7010,7 @@ pub async fn online_play_tracks(
                                     .then_some(track.title.clone()),
                                 artist: (!track.artist.trim().is_empty())
                                     .then_some(track.artist.clone()),
+                                keep_on_restore: false,
                             },
                             Err(_) => online_queue_entry(track, stream_url),
                         }
@@ -6773,6 +7050,7 @@ pub async fn online_enqueue_track(
             path: cached_path,
             title: (!core_track.title.trim().is_empty()).then_some(core_track.title),
             artist: (!core_track.artist.trim().is_empty()).then_some(core_track.artist),
+            keep_on_restore: false,
         }
     } else {
         let bin = state.online.resolve_ytdlp_bin(&state.session);
@@ -6901,11 +7179,13 @@ fn build_net_settings(session: &SessionStore) -> UiNetSettings {
         artist_info: session.net_feature(Feature::ArtistInfo),
         metadata: session.net_feature(Feature::Metadata),
         updates: session.net_feature(Feature::Updates),
+        podcasts: session.net_feature(Feature::Podcasts),
         allow_online: session.net_allowed(Feature::Online),
         allow_lyrics: session.net_allowed(Feature::Lyrics),
         allow_artist_info: session.net_allowed(Feature::ArtistInfo),
         allow_metadata: session.net_allowed(Feature::Metadata),
         allow_updates: session.net_allowed(Feature::Updates),
+        allow_podcasts: session.net_allowed(Feature::Podcasts),
         lyrics_save,
         lyrics_netease: false,
     }
@@ -6923,6 +7203,7 @@ pub fn app_set_net_feature(feature: String, enabled: bool) -> Result<UiNetSettin
         "artistInfo" | "artist_info" => Feature::ArtistInfo,
         "metadata" => Feature::Metadata,
         "updates" => Feature::Updates,
+        "podcasts" => Feature::Podcasts,
         other => return Err(format!("unknown network feature: {other}")),
     };
     state.session.set_net_feature(feat, enabled);
@@ -7490,6 +7771,704 @@ fn find_process_hwnd() -> Option<*mut std::ffi::c_void> {
         EnumWindows(callback, (&mut search as *mut Search) as isize);
     }
     (!search.found.is_null()).then_some(search.found)
+}
+
+// ---------------------------------------------------------------------------
+// Podcasts (Phase 1 & 2)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone)]
+pub struct UiPodcastFeed {
+    pub id: i64,
+    pub feed_url: String,
+    pub title: String,
+    pub author: String,
+    pub description: String,
+    pub homepage_url: Option<String>,
+    pub language: Option<String>,
+    pub explicit: bool,
+    pub image_path: Option<String>,
+    pub categories: Vec<String>,
+    pub last_checked_at: Option<i64>,
+    pub last_error: Option<String>,
+    pub error_count: i64,
+    pub subscribed: bool,
+    pub auto_download: bool,
+    pub episode_count: u32,
+    pub latest_episode_at: Option<i64>,
+}
+
+impl From<PodcastFeedRow> for UiPodcastFeed {
+    fn from(f: PodcastFeedRow) -> Self {
+        Self {
+            id: f.id,
+            feed_url: f.feed_url,
+            title: f.title,
+            author: f.author,
+            description: f.description,
+            homepage_url: f.homepage_url,
+            language: f.language,
+            explicit: f.explicit,
+            image_path: f.image_path,
+            categories: f.categories,
+            last_checked_at: f.last_checked_at,
+            last_error: f.last_error,
+            error_count: f.error_count,
+            subscribed: f.subscribed,
+            auto_download: f.auto_download,
+            episode_count: f.episode_count,
+            latest_episode_at: f.latest_episode_at,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPodcastEpisode {
+    pub id: i64,
+    pub feed_id: i64,
+    pub feed_title: String,
+    pub feed_image_path: Option<String>,
+    pub title: String,
+    pub description_text: String,
+    pub published_at: Option<i64>,
+    pub duration_ms: Option<i64>,
+    pub enclosure_url: String,
+    pub mime_type: Option<String>,
+    pub size_bytes: Option<i64>,
+    pub position_ms: i64,
+    pub completed: bool,
+    pub last_played_at: Option<i64>,
+    pub download_state: String,
+    pub downloaded_path: Option<String>,
+    pub download_error: Option<String>,
+    pub season: Option<i64>,
+    pub episode_no: Option<i64>,
+    pub chapters_url: Option<String>,
+    pub transcripts: Vec<UiPodcastTranscriptRef>,
+    pub alternates: Vec<UiPodcastAlternateEnclosure>,
+    pub selected_enclosure_url: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPodcastTranscriptRef {
+    pub url: String,
+    pub mime_type: Option<String>,
+    pub language: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPodcastAlternateEnclosure {
+    pub url: String,
+    pub mime_type: Option<String>,
+    pub bitrate: Option<u32>,
+    pub title: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPodcastChapter {
+    pub start_time: f64,
+    pub end_time: Option<f64>,
+    pub title: String,
+    pub img: Option<String>,
+    pub url: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPodcastTranscriptCue {
+    pub start_time: f64,
+    pub end_time: Option<f64>,
+    pub text: String,
+    pub speaker: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPodcastTranscript {
+    pub format: String,
+    pub language: Option<String>,
+    pub cues: Vec<UiPodcastTranscriptCue>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPodcastIndexCredentials {
+    pub key: String,
+    pub has_secret: bool,
+}
+
+impl From<PodcastEpisodeRow> for UiPodcastEpisode {
+    fn from(e: PodcastEpisodeRow) -> Self {
+        Self {
+            id: e.id,
+            feed_id: e.feed_id,
+            feed_title: e.feed_title,
+            feed_image_path: e.feed_image_path,
+            title: e.title,
+            description_text: e.description_text,
+            published_at: e.published_at,
+            duration_ms: e.duration_ms.map(|v| v as i64),
+            enclosure_url: e.enclosure_url,
+            mime_type: e.mime_type,
+            size_bytes: e.size_bytes.map(|v| v as i64),
+            position_ms: e.position_ms,
+            completed: e.completed,
+            last_played_at: e.last_played_at,
+            download_state: e.download_state,
+            downloaded_path: e.downloaded_path,
+            download_error: e.download_error,
+            season: e.season,
+            episode_no: e.episode_no,
+            chapters_url: e.chapters_url,
+            transcripts: e
+                .transcripts
+                .into_iter()
+                .map(|t| UiPodcastTranscriptRef {
+                    url: t.url,
+                    mime_type: t.mime_type,
+                    language: t.language,
+                })
+                .collect(),
+            alternates: e
+                .alternates
+                .into_iter()
+                .map(|a| UiPodcastAlternateEnclosure {
+                    url: a.url,
+                    mime_type: a.mime_type,
+                    bitrate: a.bitrate,
+                    title: a.title,
+                })
+                .collect(),
+            selected_enclosure_url: e.selected_enclosure_url,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPodcastEpisodePage {
+    pub total: u32,
+    pub items: Vec<UiPodcastEpisode>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPodcastDirectoryShow {
+    pub source: String,
+    pub itunes_id: Option<String>,
+    pub title: String,
+    pub author: String,
+    pub feed_url: Option<String>,
+    pub artwork_url: Option<String>,
+    pub genre: Option<String>,
+    pub episode_count: Option<u32>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPodcastRefreshSummary {
+    pub feed_id: i64,
+    pub not_modified: bool,
+    pub added_episodes: u32,
+    pub updated_episodes: u32,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPodcastOpmlSummary {
+    pub total: u32,
+    pub subscribed: u32,
+    pub already_subscribed: u32,
+    pub failed: u32,
+    pub errors: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UiPodcastStorageInfo {
+    pub downloaded_count: u32,
+    pub total_bytes: i64,
+}
+
+fn podcast_refresh_to_ui(r: neomodern_core::podcast::RefreshResult) -> UiPodcastRefreshSummary {
+    UiPodcastRefreshSummary {
+        feed_id: r.feed_id,
+        not_modified: r.not_modified,
+        added_episodes: r.added_episodes,
+        updated_episodes: r.updated_episodes,
+        error: r.error,
+    }
+}
+
+pub async fn podcast_search_directory(
+    term: String,
+    limit: u32,
+) -> Result<Vec<UiPodcastDirectoryShow>, String> {
+    let state = core()?;
+    let (key, secret) = state.session.podcastindex_credentials();
+    let shows = state
+        .podcast
+        .search_with_credentials(
+            &term,
+            limit.clamp(1, 50) as usize,
+            (!key.is_empty()).then_some(key.as_str()),
+            (!secret.is_empty()).then_some(secret.as_str()),
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(shows
+        .into_iter()
+        .map(|s| UiPodcastDirectoryShow {
+            source: s.source,
+            itunes_id: s.itunes_id,
+            title: s.title,
+            author: s.author,
+            feed_url: s.feed_url,
+            artwork_url: s.artwork_url,
+            genre: s.genre,
+            episode_count: s.episode_count,
+        })
+        .collect())
+}
+
+pub async fn podcast_subscribe(input: String) -> Result<UiPodcastFeed, String> {
+    let state = core()?;
+    let feed = state
+        .podcast
+        .subscribe(&state.library, &input)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(feed.into())
+}
+
+pub fn podcast_subscriptions() -> Result<Vec<UiPodcastFeed>, String> {
+    let state = core()?;
+    let rows = state
+        .library
+        .podcast_subscriptions()
+        .map_err(|e| e.to_string())?;
+    Ok(rows.into_iter().map(Into::into).collect())
+}
+
+pub fn podcast_feed(feed_id: i64) -> Result<Option<UiPodcastFeed>, String> {
+    Ok(core()?
+        .library
+        .podcast_feed(feed_id)
+        .map_err(|e| e.to_string())?
+        .map(Into::into))
+}
+
+pub fn podcast_episodes_page(
+    feed_id: i64,
+    offset: u32,
+    limit: u32,
+    filter: String,
+    query: Option<String>,
+) -> Result<UiPodcastEpisodePage, String> {
+    let lib = &core()?.library;
+    let page = match query.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
+        Some(q) => lib
+            .podcast_search_episodes(Some(feed_id), q, &filter, offset, limit)
+            .map_err(|e| e.to_string())?,
+        None => lib
+            .podcast_episodes_page(feed_id, offset, limit, &filter)
+            .map_err(|e| e.to_string())?,
+    };
+    Ok(UiPodcastEpisodePage {
+        total: u32::try_from(page.total).unwrap_or(u32::MAX),
+        items: page.items.into_iter().map(Into::into).collect(),
+    })
+}
+
+pub fn podcast_latest_episodes(
+    offset: u32,
+    limit: u32,
+    filter: String,
+    query: Option<String>,
+) -> Result<UiPodcastEpisodePage, String> {
+    let lib = &core()?.library;
+    let page = match query.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
+        Some(q) => lib
+            .podcast_search_episodes(None, q, &filter, offset, limit)
+            .map_err(|e| e.to_string())?,
+        None => lib
+            .podcast_latest_episodes(offset, limit, &filter)
+            .map_err(|e| e.to_string())?,
+    };
+    Ok(UiPodcastEpisodePage {
+        total: u32::try_from(page.total).unwrap_or(u32::MAX),
+        items: page.items.into_iter().map(Into::into).collect(),
+    })
+}
+
+pub async fn podcast_refresh_feed(feed_id: i64) -> Result<UiPodcastRefreshSummary, String> {
+    let state = core()?;
+    let result = state
+        .podcast
+        .refresh_feed(&state.library, feed_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    if result.error.is_none() {
+        spawn_podcast_auto_downloads(&state.podcast, &state.library, vec![feed_id]);
+    }
+    Ok(podcast_refresh_to_ui(result))
+}
+
+pub async fn podcast_refresh_all() -> Result<Vec<UiPodcastRefreshSummary>, String> {
+    let state = core()?;
+    let feeds = state
+        .library
+        .podcast_subscriptions()
+        .map_err(|e| e.to_string())?;
+    let ids: Vec<i64> = feeds.iter().map(|f| f.id).collect();
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let results = state
+        .podcast
+        .refresh_feeds(Arc::clone(&state.library), ids, 4)
+        .await;
+    let ok_ids: Vec<i64> = results
+        .iter()
+        .filter(|r| r.error.is_none())
+        .map(|r| r.feed_id)
+        .collect();
+    spawn_podcast_auto_downloads(&state.podcast, &state.library, ok_ids);
+    Ok(results.into_iter().map(podcast_refresh_to_ui).collect())
+}
+
+pub fn podcast_remove_subscription(feed_id: i64) -> Result<bool, String> {
+    let state = core()?;
+    if let Ok(downloads) = state.library.podcast_downloads() {
+        for ep in downloads {
+            if ep.feed_id == feed_id {
+                state.podcast.cancel_download(ep.id);
+            }
+        }
+    }
+    state
+        .library
+        .podcast_remove_subscription(feed_id)
+        .map_err(|e| e.to_string())
+}
+
+pub fn podcast_set_auto_download(feed_id: i64, enabled: bool) -> Result<(), String> {
+    let state = core()?;
+    state
+        .library
+        .podcast_set_auto_download(feed_id, enabled)
+        .map_err(|e| e.to_string())?;
+    if enabled {
+        spawn_podcast_auto_downloads(&state.podcast, &state.library, vec![feed_id]);
+    }
+    Ok(())
+}
+
+pub async fn podcast_import_opml(bytes: Vec<u8>) -> Result<UiPodcastOpmlSummary, String> {
+    let state = core()?;
+    const MAX_OPML_IMPORT: usize = 200;
+    let mut list = parse_opml(&bytes).map_err(|e| e.to_string())?;
+    let total = list.len() as u32;
+    let mut subscribed = 0u32;
+    let mut already = 0u32;
+    let mut errors: Vec<String> = Vec::new();
+    let mut failed = 0u32;
+    if list.len() > MAX_OPML_IMPORT {
+        let skipped = (list.len() - MAX_OPML_IMPORT) as u32;
+        failed += skipped;
+        errors.push(format!(
+            "OPML import is limited to {MAX_OPML_IMPORT} feeds per file ({skipped} skipped)"
+        ));
+        list.truncate(MAX_OPML_IMPORT);
+    }
+    let started = std::time::Instant::now();
+    let mut remaining_subs = list.len();
+    for sub in list {
+        remaining_subs = remaining_subs.saturating_sub(1);
+        if started.elapsed() >= Duration::from_secs(60) {
+            failed += (remaining_subs + 1) as u32;
+            if errors.len() < 10 {
+                errors.push("OPML import time limit reached (60 s)".to_string());
+            }
+            break;
+        }
+        if let Ok(Some(existing)) = state.library.podcast_feed_by_url(&sub.feed_url)
+            && existing.subscribed
+        {
+            already += 1;
+            continue;
+        }
+        match state.podcast.subscribe(&state.library, &sub.feed_url).await {
+            Ok(_) => subscribed += 1,
+            Err(e) => {
+                failed += 1;
+                if errors.len() < 10 {
+                    errors.push(format!("{}: {}", sub.title, e));
+                }
+            }
+        }
+    }
+    Ok(UiPodcastOpmlSummary {
+        total,
+        subscribed,
+        already_subscribed: already,
+        failed,
+        errors,
+    })
+}
+
+pub fn podcast_export_opml() -> Result<String, String> {
+    let state = core()?;
+    let feeds = state
+        .library
+        .podcast_subscriptions()
+        .map_err(|e| e.to_string())?;
+    let subs: Vec<neomodern_core::podcast::OpmlSubscription> = feeds
+        .into_iter()
+        .map(|f| neomodern_core::podcast::OpmlSubscription {
+            title: f.title,
+            feed_url: f.feed_url,
+            html_url: f.homepage_url,
+            category: None,
+        })
+        .collect();
+    Ok(write_opml(&subs))
+}
+
+pub fn podcast_play_episode(episode_id: i64) -> Result<UiPlayerSnapshot, String> {
+    let state = core()?;
+    let playback = state
+        .library
+        .podcast_playback(episode_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "podcast episode not found".to_string())?;
+    let start_ms = playback.start_position_ms;
+    let track = playback.track();
+    let context = format!("podcast:{}", playback.feed_id);
+    state
+        .player
+        .replace_queue_from(vec![track], 0, Some(context))
+        .map_err(|e| e.to_string())?;
+    if start_ms > 0 {
+        state
+            .player
+            .seek(start_ms as f64 / 1000.0)
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(state.player.snapshot().into())
+}
+
+pub fn podcast_enqueue_episode(
+    episode_id: i64,
+    play_next: bool,
+) -> Result<UiPlayerSnapshot, String> {
+    let state = core()?;
+    let playback = state
+        .library
+        .podcast_playback(episode_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "podcast episode not found".to_string())?;
+    let track = playback.track();
+    if play_next {
+        state
+            .player
+            .insert_next_many(vec![track])
+            .map(Into::into)
+            .map_err(|e| e.to_string())
+    } else {
+        state
+            .player
+            .enqueue(vec![track])
+            .map(Into::into)
+            .map_err(|e| e.to_string())
+    }
+}
+
+pub fn podcast_set_episode_completed(episode_id: i64, completed: bool) -> Result<(), String> {
+    core()?
+        .library
+        .podcast_mark_completed(episode_id, completed)
+        .map_err(|e| e.to_string())
+}
+
+pub fn podcast_download_episode(episode_id: i64) -> Result<(), String> {
+    let state = core()?;
+    if !state.session.net_allowed(Feature::Podcasts) {
+        return Err("disabled in Settings".to_string());
+    }
+    let exists = state
+        .library
+        .podcast_download_info(episode_id)
+        .map_err(|e| e.to_string())?;
+    if exists.is_none() {
+        return Err("podcast episode not found".to_string());
+    }
+    if state.podcast.is_downloading(episode_id) {
+        return Ok(());
+    }
+    let service = Arc::clone(&state.podcast);
+    let library = Arc::clone(&state.library);
+    tokio::spawn(async move {
+        if let Err(e) = service.download_episode(&library, episode_id).await {
+            log::debug!("podcast download {episode_id} stopped: {e}");
+        }
+    });
+    Ok(())
+}
+
+pub fn podcast_cancel_download(episode_id: i64) -> Result<(), String> {
+    core()?.podcast.cancel_download(episode_id);
+    Ok(())
+}
+
+pub fn podcast_delete_download(episode_id: i64) -> Result<bool, String> {
+    let state = core()?;
+    state
+        .podcast
+        .delete_download(&state.library, episode_id)
+        .map_err(|e| e.to_string())
+}
+
+pub fn podcast_downloads() -> Result<Vec<UiPodcastEpisode>, String> {
+    let rows = core()?
+        .library
+        .podcast_downloads()
+        .map_err(|e| e.to_string())?;
+    Ok(rows.into_iter().map(Into::into).collect())
+}
+
+pub fn podcast_storage_info() -> Result<UiPodcastStorageInfo, String> {
+    let rows = core()?
+        .library
+        .podcast_downloads()
+        .map_err(|e| e.to_string())?;
+    let mut count = 0u32;
+    let mut total = 0i64;
+    for ep in rows {
+        if ep.download_state != "downloaded" {
+            continue;
+        }
+        if let Some(path) = ep.downloaded_path.as_deref()
+            && let Ok(meta) = std::fs::metadata(path)
+        {
+            count += 1;
+            total = total.saturating_add(i64::try_from(meta.len()).unwrap_or(0));
+        }
+    }
+    Ok(UiPodcastStorageInfo {
+        downloaded_count: count,
+        total_bytes: total,
+    })
+}
+
+pub fn podcast_set_episode_enclosure(
+    episode_id: i64,
+    enclosure_url: Option<String>,
+) -> Result<(), String> {
+    core()?
+        .library
+        .podcast_set_selected_enclosure(episode_id, enclosure_url.as_deref())
+        .map_err(|e| e.to_string())
+}
+
+pub async fn podcast_episode_chapters(episode_id: i64) -> Result<Vec<UiPodcastChapter>, String> {
+    let state = core()?;
+    let chapters = state
+        .podcast
+        .fetch_chapters(&state.library, episode_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(chapters
+        .into_iter()
+        .map(|c| UiPodcastChapter {
+            start_time: c.start_time,
+            end_time: c.end_time,
+            title: c.title,
+            img: c.img,
+            url: c.url,
+        })
+        .collect())
+}
+
+pub async fn podcast_episode_transcript(
+    episode_id: i64,
+    index: u32,
+) -> Result<UiPodcastTranscript, String> {
+    let state = core()?;
+    let transcript = state
+        .podcast
+        .fetch_transcript(&state.library, episode_id, index as usize)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(UiPodcastTranscript {
+        format: transcript.format,
+        language: transcript.language,
+        cues: transcript
+            .cues
+            .into_iter()
+            .map(|c| UiPodcastTranscriptCue {
+                start_time: c.start_time,
+                end_time: c.end_time,
+                text: c.text,
+                speaker: c.speaker,
+            })
+            .collect(),
+    })
+}
+
+pub fn app_get_podcast_index_credentials() -> Result<UiPodcastIndexCredentials, String> {
+    let state = core()?;
+    let (key, secret) = state.session.podcastindex_credentials();
+    Ok(UiPodcastIndexCredentials {
+        key,
+        has_secret: !secret.is_empty(),
+    })
+}
+
+pub fn app_set_podcast_index_credentials(
+    key: String,
+    secret: String,
+) -> Result<UiPodcastIndexCredentials, String> {
+    let state = core()?;
+    let key = key.trim().chars().take(128).collect::<String>();
+    let secret = secret.trim().chars().take(256).collect::<String>();
+    if key.is_empty() {
+        state
+            .session
+            .set_podcastindex_credentials(String::new(), String::new());
+        state.session.save_now(&state.player.export_session());
+        return Ok(UiPodcastIndexCredentials {
+            key: String::new(),
+            has_secret: false,
+        });
+    }
+    let existing_secret = state.session.podcastindex_credentials().1;
+    let effective = if secret.is_empty() {
+        existing_secret
+    } else {
+        secret
+    };
+    if effective.is_empty() {
+        return Err("Podcast Index API secret is required".to_string());
+    }
+    state.session.set_podcastindex_credentials(key, effective);
+    state.session.save_now(&state.player.export_session());
+    let (key, secret) = state.session.podcastindex_credentials();
+    Ok(UiPodcastIndexCredentials {
+        key,
+        has_secret: !secret.is_empty(),
+    })
+}
+
+pub async fn podcast_remote_image(url: String) -> Result<String, String> {
+    let state = core()?;
+    let path = state
+        .podcast
+        .fetch_cached_image(&state.library, &url)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+pub fn podcast_episode_for_path(path: String) -> Result<Option<i64>, String> {
+    Ok(core()?
+        .library
+        .podcast_playback_by_path(&path)
+        .map_err(|e| e.to_string())?
+        .map(|p| p.episode_id))
 }
 
 #[cfg(test)]

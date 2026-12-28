@@ -296,6 +296,20 @@ class _PlayerBarState extends State<PlayerBar> {
                                 : t('Shuffle off'),
                             onPressed: ctrl.toggleShuffle,
                           ),
+                          if (ctrl.currentIsPodcast) ...[
+                            AnimatedSkipButton(
+                              icon: AppIcons.rotateCcw,
+                              size: 18,
+                              color: AppTheme.zinc300,
+                              tooltip: t('Back 15 seconds'),
+                              nudgeDx: -3,
+                              padding: const EdgeInsets.all(5),
+                              onPressed: hasTrack
+                                  ? () => ctrl.seekRelative(-15)
+                                  : null,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
                           const SizedBox(width: 8),
                           AnimatedSkipButton(
                             icon: AppIcons.previous,
@@ -323,6 +337,20 @@ class _PlayerBarState extends State<PlayerBar> {
                             padding: const EdgeInsets.all(6),
                             onPressed: hasTrack ? ctrl.next : null,
                           ),
+                          if (ctrl.currentIsPodcast) ...[
+                            const SizedBox(width: 4),
+                            AnimatedSkipButton(
+                              icon: AppIcons.rotateCw,
+                              size: 18,
+                              color: AppTheme.zinc300,
+                              tooltip: t('Forward 30 seconds'),
+                              nudgeDx: 3,
+                              padding: const EdgeInsets.all(5),
+                              onPressed: hasTrack
+                                  ? () => ctrl.seekRelative(30)
+                                  : null,
+                            ),
+                          ],
                           const SizedBox(width: 8),
                           _DotToggleButton(
                             icon: snap.repeat == 'one'

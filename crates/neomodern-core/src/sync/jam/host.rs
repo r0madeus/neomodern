@@ -397,6 +397,7 @@ impl JamHost {
             path: PathBuf::from(&row.path),
             title: Some(row.title.clone()),
             artist: Some(row.artist.clone()),
+            keep_on_restore: false,
         };
         let snap = player.append(vec![track]).map_err(|e| {
             log::warn!("jam: adding a song failed: {e}");
@@ -492,6 +493,7 @@ impl JamHost {
             path,
             title: Some(display_title.clone()),
             artist: (!display_artist.is_empty()).then_some(display_artist.clone()),
+            keep_on_restore: false,
         };
         let snap = player.append(vec![track]).map_err(|e| {
             log::warn!("jam: adding external track failed: {e}");

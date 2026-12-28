@@ -132,6 +132,7 @@ impl Autoplay {
                 path: PathBuf::from(t.path),
                 title: Some(t.title),
                 artist: Some(t.artist),
+                keep_on_restore: false,
             })
             .collect();
         if let Err(e) = player.append(tracks) {
@@ -222,6 +223,7 @@ mod tests {
             path: PathBuf::from("https://stream.example.invalid/robot-rock.mp3"),
             title: Some("Robot Rock".to_owned()),
             artist: Some("X".to_owned()),
+            keep_on_restore: false,
         };
         let snap = player.replace_queue(vec![stream], 0).unwrap();
         assert!(snap.next_track.is_none());
@@ -250,6 +252,7 @@ mod tests {
             path: PathBuf::from("https://stream.example.invalid/brand-new.mp3"),
             title: Some("Brand New".to_owned()),
             artist: Some("Totally Unknown Artist".to_owned()),
+            keep_on_restore: false,
         };
         let snap = player.replace_queue(vec![stream], 0).unwrap();
         auto.on_state(&snap, true, Arc::clone(&player), Arc::clone(&lib));
@@ -269,11 +272,13 @@ mod tests {
             path: PathBuf::from("https://stream.example.invalid/album-1.mp3"),
             title: Some("Track 1".to_owned()),
             artist: Some("X".to_owned()),
+            keep_on_restore: false,
         };
         let track2 = Track {
             path: PathBuf::from("https://stream.example.invalid/album-2.mp3"),
             title: Some("Track 2".to_owned()),
             artist: Some("X".to_owned()),
+            keep_on_restore: false,
         };
         let snap = player.replace_queue(vec![track1], 0).unwrap();
         auto.on_state(&snap, true, Arc::clone(&player), Arc::clone(&lib));

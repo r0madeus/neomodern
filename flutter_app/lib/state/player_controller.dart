@@ -98,6 +98,9 @@ class PlayerController extends ChangeNotifier {
 
   // Home, Favorites, Playlists
   UiHomeFeed? _homeFeed;
+  List<UiPodcastFeed> _podcastShows = const [];
+  List<UiPodcastEpisode> _podcastContinue = const [];
+  List<UiPodcastEpisode> _podcastLatest = const [];
   final Set<int> _favoriteIds = {};
   final Set<String> _favoritePaths = {};
   List<UiTrackRow> _favoriteTracks = const [];
@@ -182,6 +185,7 @@ class PlayerController extends ChangeNotifier {
   final Set<String> _trackCoverLoading = {};
   UiTrackRow? _currentTrackRow;
   String? _currentTrackRowPath;
+  int? _currentPodcastEpisodeId;
   List<UiPinnedItem> _pinnedItems = const [];
 
   bool get initialized => _initialized;
@@ -192,6 +196,8 @@ class PlayerController extends ChangeNotifier {
   Color? get currentCoverColor => coverColorCached(_currentCoverPath);
   UiTrackRow? get currentTrackRow =>
       _currentTrackRowPath == _snapshot.current?.path ? _currentTrackRow : null;
+  int? get currentPodcastEpisodeId => _currentPodcastEpisodeId;
+  bool get currentIsPodcast => _currentPodcastEpisodeId != null;
   UiPrefs get uiPrefs => _uiPrefs;
   String get language => _uiPrefs.language;
   bool get welcomeDismissed => _uiPrefs.welcomeDismissed;
@@ -206,6 +212,10 @@ class PlayerController extends ChangeNotifier {
   bool get autoOrganizeDownloads => _autoOrganizeDownloads;
   String _acoustidApiKey = '';
   String get acoustidApiKey => _acoustidApiKey;
+  String _podcastIndexKey = '';
+  bool _podcastIndexHasSecret = false;
+  String get podcastIndexKey => _podcastIndexKey;
+  bool get podcastIndexHasSecret => _podcastIndexHasSecret;
 
   /// Monotonically incremented whenever tracks, albums, artists, folders,
   /// covers, tags, or playlists change so open detail pages refresh immediately.
@@ -228,6 +238,9 @@ class PlayerController extends ChangeNotifier {
   int get artistCount => _artistCount;
 
   UiHomeFeed? get homeFeed => _homeFeed;
+  List<UiPodcastFeed> get podcastShows => _podcastShows;
+  List<UiPodcastEpisode> get podcastContinue => _podcastContinue;
+  List<UiPodcastEpisode> get podcastLatest => _podcastLatest;
   List<UiTrackRow> get favoriteTracks => _favoriteTracks;
   int get favoriteCount => _favoriteIds.length;
   List<UiPlaylistInfo> get playlists => _playlists;
@@ -379,6 +392,7 @@ class PlayerController extends ChangeNotifier {
         _refreshPlaylists(),
         _refreshPinned(),
         _refreshHome(),
+        _refreshPodcasts(),
         _refreshProfiles(),
         _refreshSyncAndParty(),
         _refreshSourceProviders(),
@@ -572,6 +586,7 @@ class PlayerController extends ChangeNotifier {
         _refreshPlaylists(),
         _refreshPinned(),
         _refreshHome(),
+        _refreshPodcasts(),
         _refreshProfiles(),
         _refreshSyncAndParty(),
         _refreshSourceProviders(),
@@ -616,6 +631,7 @@ class PlayerController extends ChangeNotifier {
       _lyricsOffsetMs = 0;
       _lyricsShareStatus = null;
       _lyricsTrackPath = snap.current?.path;
+      _resolveCurrentPodcastEpisode(snap.current?.path);
       unawaited(refreshLyrics());
       unawaited(_refreshHome());
     }
@@ -714,9 +730,30 @@ class PlayerController extends ChangeNotifier {
         path: path,
         title: cur.title,
         artist: cur.artist,
-        album: _currentTrackRow?.album,
+        album: _currentPodcastEpisodeId != null
+            ? cur.artist
+            : _currentTrackRow?.album,
         coverPath: _currentCoverPath,
       ),
+    );
+  }
+
+  void _resolveCurrentPodcastEpisode(String? path) {
+    if (path == null || path.isEmpty) {
+      _currentPodcastEpisodeId = null;
+      return;
+    }
+    final lookupPath = path;
+    unawaited(
+      podcastEpisodeForPath(path: lookupPath).then((id) {
+        if (_snapshot.current?.path != lookupPath) return;
+        final next = id?.toInt();
+        if (next != _currentPodcastEpisodeId) {
+          _currentPodcastEpisodeId = next;
+          if (Platform.isAndroid) _publishAndroidMetadata(lookupPath);
+          notifyListeners();
+        }
+      }).catchError((_) {}),
     );
   }
 
@@ -1170,6 +1207,41 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> _refreshHome() async {
     _homeFeed = await libraryHome();
+  }
+
+  Future<void> _refreshPodcasts() async {
+    try {
+      final shows = await podcastSubscriptions();
+      List<UiPodcastEpisode> continueEpisodes = const [];
+      List<UiPodcastEpisode> latestEpisodes = const [];
+      try {
+        final cont = await podcastLatestEpisodes(
+          offset: 0,
+          limit: 8,
+          filter: 'inProgress',
+        );
+        continueEpisodes = cont.items;
+      } catch (_) {}
+      try {
+        final latest = await podcastLatestEpisodes(
+          offset: 0,
+          limit: 8,
+          filter: 'all',
+        );
+        latestEpisodes = latest.items;
+      } catch (_) {}
+      _podcastShows = shows;
+      _podcastContinue = continueEpisodes;
+      _podcastLatest = latestEpisodes;
+    } catch (_) {
+      // Podcast tables may not be reachable before init or offline; keep the
+      // previous snapshot instead of failing the whole home refresh.
+    }
+  }
+
+  Future<void> refreshPodcastHome() async {
+    await _refreshPodcasts();
+    notifyListeners();
   }
 
   Future<UiHomeMixDetail?> fetchHomeMixDetail(String mixId) {
@@ -2831,6 +2903,9 @@ class PlayerController extends ChangeNotifier {
       _autoProcessDownloads = await appGetAutoProcessDownloads();
       _autoOrganizeDownloads = await appGetAutoOrganizeDownloads();
       _acoustidApiKey = await appGetAcoustidApiKey();
+      final creds = await appGetPodcastIndexCredentials();
+      _podcastIndexKey = creds.key;
+      _podcastIndexHasSecret = creds.hasSecret;
       notifyListeners();
     } catch (_) {}
   }
@@ -2866,6 +2941,75 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
     try {
       _acoustidApiKey = await appSetAcoustidApiKey(key: trimmed);
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<bool> setPodcastIndexCredentials(String key, String secret) async {
+    try {
+      final creds = await appSetPodcastIndexCredentials(
+        key: key.trim(),
+        secret: secret.trim(),
+      );
+      _podcastIndexKey = creds.key;
+      _podcastIndexHasSecret = creds.hasSecret;
+      _lastError = null;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<List<UiPodcastChapter>?> fetchPodcastChapters(int episodeId) async {
+    try {
+      return await podcastEpisodeChapters(episodeId: episodeId);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<UiPodcastTranscript?> fetchPodcastTranscript(
+    int episodeId,
+    int index,
+  ) async {
+    try {
+      return await podcastEpisodeTranscript(
+        episodeId: episodeId,
+        index: index,
+      );
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<String?> fetchPodcastImage(String url) async {
+    try {
+      return await podcastRemoteImage(url: url);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> setPodcastEpisodeEnclosure(
+    int episodeId,
+    String? enclosureUrl,
+  ) async {
+    try {
+      await podcastSetEpisodeEnclosure(
+        episodeId: episodeId,
+        enclosureUrl: enclosureUrl,
+      );
+      _libraryRevision++;
       notifyListeners();
     } catch (e) {
       _lastError = e.toString();
@@ -3400,6 +3544,261 @@ class PlayerController extends ChangeNotifier {
   Future<void> setLyricsSaveMode(String mode) =>
       _runNetSettingsCmd(() => appSetLyricsSave(mode: mode));
 
+
+  // Podcasts (Phase 1 & 2)
+  Future<List<UiPodcastDirectoryShow>?> searchPodcastsDirectory(
+    String term, {
+    int limit = 25,
+  }) async {
+    try {
+      final rows = await podcastSearchDirectory(term: term, limit: limit);
+      notifyListeners();
+      return rows;
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<UiPodcastFeed?> subscribePodcast(String input) async {
+    try {
+      final feed = await podcastSubscribe(input: input);
+      _libraryRevision++;
+      unawaited(_refreshPodcasts());
+      notifyListeners();
+      return feed;
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<List<UiPodcastFeed>?> fetchPodcastSubscriptions() async {
+    try {
+      return await podcastSubscriptions();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<UiPodcastFeed?> fetchPodcastFeed(int feedId) async {
+    try {
+      return await podcastFeed(feedId: feedId);
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<UiPodcastEpisodePage?> fetchPodcastEpisodesPage({
+    required int feedId,
+    required int offset,
+    required int limit,
+    String filter = 'all',
+    String? query,
+  }) async {
+    try {
+      return await podcastEpisodesPage(
+        feedId: feedId,
+        offset: offset,
+        limit: limit,
+        filter: filter,
+        query: query,
+      );
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<UiPodcastEpisodePage?> fetchPodcastLatestEpisodes({
+    required int offset,
+    required int limit,
+    String filter = 'all',
+    String? query,
+  }) async {
+    try {
+      return await podcastLatestEpisodes(
+        offset: offset,
+        limit: limit,
+        filter: filter,
+        query: query,
+      );
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<UiPodcastRefreshSummary?> refreshPodcastFeed(int feedId) async {
+    try {
+      final summary = await podcastRefreshFeed(feedId: feedId);
+      _libraryRevision++;
+      notifyListeners();
+      return summary;
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<List<UiPodcastRefreshSummary>?> refreshAllPodcasts() async {
+    try {
+      final results = await podcastRefreshAll();
+      _libraryRevision++;
+      notifyListeners();
+      return results;
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<bool> removePodcastSubscription(int feedId) async {
+    try {
+      final removed = await podcastRemoveSubscription(feedId: feedId);
+      _libraryRevision++;
+      unawaited(_refreshPodcasts());
+      notifyListeners();
+      return removed;
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> setPodcastAutoDownload(int feedId, bool enabled) async {
+    try {
+      await podcastSetAutoDownload(feedId: feedId, enabled: enabled);
+      _libraryRevision++;
+      unawaited(_refreshPodcasts());
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<UiPodcastOpmlSummary?> importPodcastOpml(List<int> bytes) async {
+    try {
+      final summary = await podcastImportOpml(bytes: bytes);
+      _libraryRevision++;
+      notifyListeners();
+      return summary;
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<String?> exportPodcastOpml() async {
+    try {
+      return await podcastExportOpml();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<void> playPodcastEpisode(int episodeId) async {
+    await _runPlayerCmd(() => podcastPlayEpisode(episodeId: episodeId));
+  }
+
+  Future<void> enqueuePodcastEpisode(
+    int episodeId, {
+    bool playNext = false,
+  }) async {
+    await _runPlayerCmd(
+      () => podcastEnqueueEpisode(episodeId: episodeId, playNext: playNext),
+    );
+  }
+
+  Future<void> setPodcastEpisodeCompleted(
+    int episodeId,
+    bool completed,
+  ) async {
+    try {
+      await podcastSetEpisodeCompleted(
+        episodeId: episodeId,
+        completed: completed,
+      );
+      _libraryRevision++;
+      unawaited(_refreshPodcasts());
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> downloadPodcastEpisode(int episodeId) async {
+    try {
+      await podcastDownloadEpisode(episodeId: episodeId);
+      _libraryRevision++;
+      unawaited(_refreshPodcasts());
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> cancelPodcastDownload(int episodeId) async {
+    try {
+      await podcastCancelDownload(episodeId: episodeId);
+      _libraryRevision++;
+      notifyListeners();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<bool> deletePodcastDownload(int episodeId) async {
+    try {
+      final deleted = await podcastDeleteDownload(episodeId: episodeId);
+      _libraryRevision++;
+      unawaited(_refreshPodcasts());
+      notifyListeners();
+      return deleted;
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<List<UiPodcastEpisode>?> fetchPodcastDownloads() async {
+    try {
+      return await podcastDownloads();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<UiPodcastStorageInfo?> fetchPodcastStorageInfo() async {
+    try {
+      return await podcastStorageInfo();
+    } catch (e) {
+      _lastError = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
 
   // Updates
   Future<void> _checkForUpdateQuietly() async {

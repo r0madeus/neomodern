@@ -639,6 +639,7 @@ impl Player {
                 path: t.path,
                 title: t.title,
                 artist: t.artist,
+                keep_on_restore: t.keep_on_restore,
             })
             .collect();
         s.queue
@@ -694,6 +695,7 @@ impl Player {
                 path: e.path.clone(),
                 title: e.title.clone(),
                 artist: e.artist.clone(),
+                keep_on_restore: e.keep_on_restore,
             })
             .collect();
         let current_index = s.queue.current_index();
@@ -1066,6 +1068,13 @@ impl Player {
             if s.status != Status::Stopped {
                 s.eof_advance = false;
                 s.resume_position = None;
+                if s.pending_load {
+                    // The engine has not started the file yet; apply the seek
+                    // as soon as the duration is known.
+                    s.pending_load_seek = Some(seconds);
+                    s.position = seconds;
+                    return Ok(());
+                }
                 s.pending_load_seek = None;
                 if s.duration.is_some_and(|d| d - seconds > s.crossfade) {
                     s.crossfaded = None;
@@ -1647,6 +1656,7 @@ mod tests {
             path: pb("/music/01 - Track 1.mp3"),
             title: Some("Morning Light".into()),
             artist: Some("Nadia Okafor".into()),
+            keep_on_restore: false,
         };
         let snap = p
             .replace_queue(vec![tagged, Track::from(pb("/music/02 - Plain.mp3"))], 0)
@@ -1677,12 +1687,14 @@ mod tests {
                 path: pb("/music/a.mp3"),
                 title: Some("Old".into()),
                 artist: Some("Old Artist".into()),
+                keep_on_restore: false,
             },
             Track::from(pb("/music/b.mp3")),
             Track {
                 path: pb("/music/a.mp3"),
                 title: Some("Old".into()),
                 artist: None,
+                keep_on_restore: false,
             },
         ];
         p.replace_queue(tracks, 1).unwrap();
@@ -2046,11 +2058,13 @@ mod tests {
                     path: pb("a"),
                     title: Some("Title A".into()),
                     artist: Some("Artist A".into()),
+                    keep_on_restore: false,
                 },
                 SavedTrack {
                     path: pb("b"),
                     title: None,
                     artist: None,
+                    keep_on_restore: false,
                 },
             ],
             current_index: Some(1),
@@ -2117,11 +2131,13 @@ mod tests {
                     path: pb("a"),
                     title: None,
                     artist: None,
+                    keep_on_restore: false,
                 },
                 SavedTrack {
                     path: pb("b"),
                     title: None,
                     artist: None,
+                    keep_on_restore: false,
                 },
             ],
             current_index: Some(0),
@@ -2212,6 +2228,46 @@ mod tests {
         p.replace_queue(pbs(&["z"]), 0).unwrap();
         assert_eq!(p.insert_after(b, pb("late")).unwrap(), None);
         assert_eq!(p.snapshot().queue_length, 1);
+    }
+
+    #[test]
+    fn seek_before_the_loaded_file_starts_is_applied_on_duration() {
+        let (p, calls, _) = setup();
+        p.replace_queue(pbs(&["a"]), 0).unwrap();
+        calls.take();
+        p.seek(12.5).unwrap();
+        assert!(
+            calls.take().is_empty(),
+            "no engine seek while load is pending"
+        );
+        assert_eq!(p.snapshot().position_seconds, 12.5);
+        p.handle_engine_event(started("a", false));
+        p.handle_engine_event(EngineEvent::Duration { seconds: 100.0 });
+        assert_eq!(calls.take(), [Call::Seek(12.5)]);
+    }
+
+    #[test]
+    fn exported_session_keeps_podcast_streams_with_flag() {
+        let (p, _, _) = setup();
+        let podcast = Track {
+            path: pb("https://cdn.example/episode.mp3"),
+            title: Some("Episode".into()),
+            artist: Some("Show".into()),
+            keep_on_restore: true,
+        };
+        p.replace_queue(
+            vec![
+                podcast,
+                Track::from(pb("https://cdn.example/ephemeral.m4a")),
+            ],
+            0,
+        )
+        .unwrap();
+        let saved = p.export_session();
+        assert_eq!(saved.queue.len(), 1);
+        assert_eq!(saved.queue[0].path, pb("https://cdn.example/episode.mp3"));
+        assert!(saved.queue[0].keep_on_restore);
+        assert_eq!(saved.current_index, Some(0));
     }
 
     #[test]

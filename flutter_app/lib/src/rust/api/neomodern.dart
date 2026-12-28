@@ -10,9 +10,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'neomodern.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `auto_backup_to_ui`, `build_net_settings`, `build_profiles_state`, `build_tracks`, `cache_album_proposals`, `cache_track_proposals`, `cached_cover_color_only`, `cadence_to_string`, `compute_and_cache_cover_color`, `core`, `current_online_status`, `enrich_status_cell`, `find_track_id_for_path`, `generate_provider_id`, `genre_row_to_ui`, `load_ui_prefs`, `lyrics_for_track_inner`, `map_apply_outcome`, `map_field_diff`, `map_lyrics_result`, `map_share_status`, `map_source_configs`, `map_track_candidates`, `norm_lib_match_key`, `normalize_language`, `online_queue_entry`, `parse_cadence`, `parse_pinned_kind`, `playlist_cover_mode_and_value`, `prefer_turkish_bio`, `qr_parts`, `refresh_player_meta`, `resolve_stream_save_folder`, `rgb_to_argb`, `sanitize_width`, `save_ui_prefs`, `set_enrich_status`, `share_block_label`, `source_label`, `spawn_missing_album_covers`, `spawn_post_download_pipeline`, `stats_to_ui`, `track_candidate_id`, `validate_and_normalize_ui_prefs`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CoreEventSink`, `CoreJamOnlineBridge`, `CoreState`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `cached_path_for_url`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `emit`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `resolve_and_cache`, `search_online`
+// These functions are ignored because they are not marked as `pub`: `auto_backup_to_ui`, `build_net_settings`, `build_profiles_state`, `build_tracks`, `cache_album_proposals`, `cache_track_proposals`, `cached_cover_color_only`, `cadence_to_string`, `compute_and_cache_cover_color`, `core`, `current_online_status`, `enrich_status_cell`, `find_track_id_for_path`, `flush_podcast_progress`, `generate_provider_id`, `genre_row_to_ui`, `load_ui_prefs`, `lyrics_for_track_inner`, `map_apply_outcome`, `map_field_diff`, `map_lyrics_result`, `map_share_status`, `map_source_configs`, `map_track_candidates`, `norm_lib_match_key`, `normalize_language`, `online_queue_entry`, `parse_cadence`, `parse_pinned_kind`, `playlist_cover_mode_and_value`, `podcast_refresh_to_ui`, `prefer_turkish_bio`, `qr_parts`, `refresh_player_meta`, `resolve_stream_save_folder`, `rgb_to_argb`, `sanitize_width`, `save_podcast_progress`, `save_ui_prefs`, `set_enrich_status`, `share_block_label`, `source_label`, `spawn_missing_album_covers`, `spawn_podcast_auto_downloads`, `spawn_post_download_pipeline`, `stats_to_ui`, `sync_podcast_position`, `sync_podcast_state`, `track_candidate_id`, `validate_and_normalize_ui_prefs`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CoreEventSink`, `CoreJamOnlineBridge`, `CoreState`, `PodcastProgressState`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `cached_path_for_url`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `emit`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `resolve_and_cache`, `search_online`
+// These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
 Future<UiPlayerSnapshot> initCore({
   required String dataDir,
@@ -1260,6 +1261,157 @@ Future<UiRelocateResult> folderRelocateApply({
 
 Future<List<UiFolderInfo>> libraryMissingFolders() =>
     RustLib.instance.api.crateApiNeomodernLibraryMissingFolders();
+
+Future<List<UiPodcastDirectoryShow>> podcastSearchDirectory({
+  required String term,
+  required int limit,
+}) => RustLib.instance.api.crateApiNeomodernPodcastSearchDirectory(
+  term: term,
+  limit: limit,
+);
+
+Future<UiPodcastFeed> podcastSubscribe({required String input}) =>
+    RustLib.instance.api.crateApiNeomodernPodcastSubscribe(input: input);
+
+Future<List<UiPodcastFeed>> podcastSubscriptions() =>
+    RustLib.instance.api.crateApiNeomodernPodcastSubscriptions();
+
+Future<UiPodcastFeed?> podcastFeed({required PlatformInt64 feedId}) =>
+    RustLib.instance.api.crateApiNeomodernPodcastFeed(feedId: feedId);
+
+Future<UiPodcastEpisodePage> podcastEpisodesPage({
+  required PlatformInt64 feedId,
+  required int offset,
+  required int limit,
+  required String filter,
+  String? query,
+}) => RustLib.instance.api.crateApiNeomodernPodcastEpisodesPage(
+  feedId: feedId,
+  offset: offset,
+  limit: limit,
+  filter: filter,
+  query: query,
+);
+
+Future<UiPodcastEpisodePage> podcastLatestEpisodes({
+  required int offset,
+  required int limit,
+  required String filter,
+  String? query,
+}) => RustLib.instance.api.crateApiNeomodernPodcastLatestEpisodes(
+  offset: offset,
+  limit: limit,
+  filter: filter,
+  query: query,
+);
+
+Future<UiPodcastRefreshSummary> podcastRefreshFeed({
+  required PlatformInt64 feedId,
+}) => RustLib.instance.api.crateApiNeomodernPodcastRefreshFeed(feedId: feedId);
+
+Future<List<UiPodcastRefreshSummary>> podcastRefreshAll() =>
+    RustLib.instance.api.crateApiNeomodernPodcastRefreshAll();
+
+Future<bool> podcastRemoveSubscription({required PlatformInt64 feedId}) =>
+    RustLib.instance.api.crateApiNeomodernPodcastRemoveSubscription(
+      feedId: feedId,
+    );
+
+Future<void> podcastSetAutoDownload({
+  required PlatformInt64 feedId,
+  required bool enabled,
+}) => RustLib.instance.api.crateApiNeomodernPodcastSetAutoDownload(
+  feedId: feedId,
+  enabled: enabled,
+);
+
+Future<UiPodcastOpmlSummary> podcastImportOpml({required List<int> bytes}) =>
+    RustLib.instance.api.crateApiNeomodernPodcastImportOpml(bytes: bytes);
+
+Future<String> podcastExportOpml() =>
+    RustLib.instance.api.crateApiNeomodernPodcastExportOpml();
+
+Future<UiPlayerSnapshot> podcastPlayEpisode({
+  required PlatformInt64 episodeId,
+}) => RustLib.instance.api.crateApiNeomodernPodcastPlayEpisode(
+  episodeId: episodeId,
+);
+
+Future<UiPlayerSnapshot> podcastEnqueueEpisode({
+  required PlatformInt64 episodeId,
+  required bool playNext,
+}) => RustLib.instance.api.crateApiNeomodernPodcastEnqueueEpisode(
+  episodeId: episodeId,
+  playNext: playNext,
+);
+
+Future<void> podcastSetEpisodeCompleted({
+  required PlatformInt64 episodeId,
+  required bool completed,
+}) => RustLib.instance.api.crateApiNeomodernPodcastSetEpisodeCompleted(
+  episodeId: episodeId,
+  completed: completed,
+);
+
+Future<void> podcastDownloadEpisode({required PlatformInt64 episodeId}) =>
+    RustLib.instance.api.crateApiNeomodernPodcastDownloadEpisode(
+      episodeId: episodeId,
+    );
+
+Future<void> podcastCancelDownload({required PlatformInt64 episodeId}) =>
+    RustLib.instance.api.crateApiNeomodernPodcastCancelDownload(
+      episodeId: episodeId,
+    );
+
+Future<bool> podcastDeleteDownload({required PlatformInt64 episodeId}) =>
+    RustLib.instance.api.crateApiNeomodernPodcastDeleteDownload(
+      episodeId: episodeId,
+    );
+
+Future<List<UiPodcastEpisode>> podcastDownloads() =>
+    RustLib.instance.api.crateApiNeomodernPodcastDownloads();
+
+Future<UiPodcastStorageInfo> podcastStorageInfo() =>
+    RustLib.instance.api.crateApiNeomodernPodcastStorageInfo();
+
+Future<void> podcastSetEpisodeEnclosure({
+  required PlatformInt64 episodeId,
+  String? enclosureUrl,
+}) => RustLib.instance.api.crateApiNeomodernPodcastSetEpisodeEnclosure(
+  episodeId: episodeId,
+  enclosureUrl: enclosureUrl,
+);
+
+Future<List<UiPodcastChapter>> podcastEpisodeChapters({
+  required PlatformInt64 episodeId,
+}) => RustLib.instance.api.crateApiNeomodernPodcastEpisodeChapters(
+  episodeId: episodeId,
+);
+
+Future<UiPodcastTranscript> podcastEpisodeTranscript({
+  required PlatformInt64 episodeId,
+  required int index,
+}) => RustLib.instance.api.crateApiNeomodernPodcastEpisodeTranscript(
+  episodeId: episodeId,
+  index: index,
+);
+
+Future<UiPodcastIndexCredentials> appGetPodcastIndexCredentials() =>
+    RustLib.instance.api.crateApiNeomodernAppGetPodcastIndexCredentials();
+
+Future<UiPodcastIndexCredentials> appSetPodcastIndexCredentials({
+  required String key,
+  required String secret,
+}) => RustLib.instance.api.crateApiNeomodernAppSetPodcastIndexCredentials(
+  key: key,
+  secret: secret,
+);
+
+Future<String> podcastRemoteImage({required String url}) =>
+    RustLib.instance.api.crateApiNeomodernPodcastRemoteImage(url: url);
+
+Future<PlatformInt64?> podcastEpisodeForPath({required String path}) =>
+    RustLib.instance.api.crateApiNeomodernPodcastEpisodeForPath(path: path);
 
 class UiAlbumDetail {
   final UiAlbumRow album;
@@ -2659,11 +2811,13 @@ class UiNetSettings {
   final bool artistInfo;
   final bool metadata;
   final bool updates;
+  final bool podcasts;
   final bool allowOnline;
   final bool allowLyrics;
   final bool allowArtistInfo;
   final bool allowMetadata;
   final bool allowUpdates;
+  final bool allowPodcasts;
   final String lyricsSave;
   final bool lyricsNetease;
 
@@ -2674,11 +2828,13 @@ class UiNetSettings {
     required this.artistInfo,
     required this.metadata,
     required this.updates,
+    required this.podcasts,
     required this.allowOnline,
     required this.allowLyrics,
     required this.allowArtistInfo,
     required this.allowMetadata,
     required this.allowUpdates,
+    required this.allowPodcasts,
     required this.lyricsSave,
     required this.lyricsNetease,
   });
@@ -2691,11 +2847,13 @@ class UiNetSettings {
       artistInfo.hashCode ^
       metadata.hashCode ^
       updates.hashCode ^
+      podcasts.hashCode ^
       allowOnline.hashCode ^
       allowLyrics.hashCode ^
       allowArtistInfo.hashCode ^
       allowMetadata.hashCode ^
       allowUpdates.hashCode ^
+      allowPodcasts.hashCode ^
       lyricsSave.hashCode ^
       lyricsNetease.hashCode;
 
@@ -2710,11 +2868,13 @@ class UiNetSettings {
           artistInfo == other.artistInfo &&
           metadata == other.metadata &&
           updates == other.updates &&
+          podcasts == other.podcasts &&
           allowOnline == other.allowOnline &&
           allowLyrics == other.allowLyrics &&
           allowArtistInfo == other.allowArtistInfo &&
           allowMetadata == other.allowMetadata &&
           allowUpdates == other.allowUpdates &&
+          allowPodcasts == other.allowPodcasts &&
           lyricsSave == other.lyricsSave &&
           lyricsNetease == other.lyricsNetease;
 }
@@ -3756,6 +3916,509 @@ class UiPlaylistInfo {
           albumCovers == other.albumCovers &&
           coverMode == other.coverMode &&
           coverValue == other.coverValue;
+}
+
+class UiPodcastAlternateEnclosure {
+  final String url;
+  final String? mimeType;
+  final int? bitrate;
+  final String? title;
+
+  const UiPodcastAlternateEnclosure({
+    required this.url,
+    this.mimeType,
+    this.bitrate,
+    this.title,
+  });
+
+  @override
+  int get hashCode =>
+      url.hashCode ^ mimeType.hashCode ^ bitrate.hashCode ^ title.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPodcastAlternateEnclosure &&
+          runtimeType == other.runtimeType &&
+          url == other.url &&
+          mimeType == other.mimeType &&
+          bitrate == other.bitrate &&
+          title == other.title;
+}
+
+class UiPodcastChapter {
+  final double startTime;
+  final double? endTime;
+  final String title;
+  final String? img;
+  final String? url;
+
+  const UiPodcastChapter({
+    required this.startTime,
+    this.endTime,
+    required this.title,
+    this.img,
+    this.url,
+  });
+
+  @override
+  int get hashCode =>
+      startTime.hashCode ^
+      endTime.hashCode ^
+      title.hashCode ^
+      img.hashCode ^
+      url.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPodcastChapter &&
+          runtimeType == other.runtimeType &&
+          startTime == other.startTime &&
+          endTime == other.endTime &&
+          title == other.title &&
+          img == other.img &&
+          url == other.url;
+}
+
+class UiPodcastDirectoryShow {
+  final String source;
+  final String? itunesId;
+  final String title;
+  final String author;
+  final String? feedUrl;
+  final String? artworkUrl;
+  final String? genre;
+  final int? episodeCount;
+
+  const UiPodcastDirectoryShow({
+    required this.source,
+    this.itunesId,
+    required this.title,
+    required this.author,
+    this.feedUrl,
+    this.artworkUrl,
+    this.genre,
+    this.episodeCount,
+  });
+
+  @override
+  int get hashCode =>
+      source.hashCode ^
+      itunesId.hashCode ^
+      title.hashCode ^
+      author.hashCode ^
+      feedUrl.hashCode ^
+      artworkUrl.hashCode ^
+      genre.hashCode ^
+      episodeCount.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPodcastDirectoryShow &&
+          runtimeType == other.runtimeType &&
+          source == other.source &&
+          itunesId == other.itunesId &&
+          title == other.title &&
+          author == other.author &&
+          feedUrl == other.feedUrl &&
+          artworkUrl == other.artworkUrl &&
+          genre == other.genre &&
+          episodeCount == other.episodeCount;
+}
+
+class UiPodcastEpisode {
+  final PlatformInt64 id;
+  final PlatformInt64 feedId;
+  final String feedTitle;
+  final String? feedImagePath;
+  final String title;
+  final String descriptionText;
+  final PlatformInt64? publishedAt;
+  final PlatformInt64? durationMs;
+  final String enclosureUrl;
+  final String? mimeType;
+  final PlatformInt64? sizeBytes;
+  final PlatformInt64 positionMs;
+  final bool completed;
+  final PlatformInt64? lastPlayedAt;
+  final String downloadState;
+  final String? downloadedPath;
+  final String? downloadError;
+  final PlatformInt64? season;
+  final PlatformInt64? episodeNo;
+  final String? chaptersUrl;
+  final List<UiPodcastTranscriptRef> transcripts;
+  final List<UiPodcastAlternateEnclosure> alternates;
+  final String? selectedEnclosureUrl;
+
+  const UiPodcastEpisode({
+    required this.id,
+    required this.feedId,
+    required this.feedTitle,
+    this.feedImagePath,
+    required this.title,
+    required this.descriptionText,
+    this.publishedAt,
+    this.durationMs,
+    required this.enclosureUrl,
+    this.mimeType,
+    this.sizeBytes,
+    required this.positionMs,
+    required this.completed,
+    this.lastPlayedAt,
+    required this.downloadState,
+    this.downloadedPath,
+    this.downloadError,
+    this.season,
+    this.episodeNo,
+    this.chaptersUrl,
+    required this.transcripts,
+    required this.alternates,
+    this.selectedEnclosureUrl,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      feedId.hashCode ^
+      feedTitle.hashCode ^
+      feedImagePath.hashCode ^
+      title.hashCode ^
+      descriptionText.hashCode ^
+      publishedAt.hashCode ^
+      durationMs.hashCode ^
+      enclosureUrl.hashCode ^
+      mimeType.hashCode ^
+      sizeBytes.hashCode ^
+      positionMs.hashCode ^
+      completed.hashCode ^
+      lastPlayedAt.hashCode ^
+      downloadState.hashCode ^
+      downloadedPath.hashCode ^
+      downloadError.hashCode ^
+      season.hashCode ^
+      episodeNo.hashCode ^
+      chaptersUrl.hashCode ^
+      transcripts.hashCode ^
+      alternates.hashCode ^
+      selectedEnclosureUrl.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPodcastEpisode &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          feedId == other.feedId &&
+          feedTitle == other.feedTitle &&
+          feedImagePath == other.feedImagePath &&
+          title == other.title &&
+          descriptionText == other.descriptionText &&
+          publishedAt == other.publishedAt &&
+          durationMs == other.durationMs &&
+          enclosureUrl == other.enclosureUrl &&
+          mimeType == other.mimeType &&
+          sizeBytes == other.sizeBytes &&
+          positionMs == other.positionMs &&
+          completed == other.completed &&
+          lastPlayedAt == other.lastPlayedAt &&
+          downloadState == other.downloadState &&
+          downloadedPath == other.downloadedPath &&
+          downloadError == other.downloadError &&
+          season == other.season &&
+          episodeNo == other.episodeNo &&
+          chaptersUrl == other.chaptersUrl &&
+          transcripts == other.transcripts &&
+          alternates == other.alternates &&
+          selectedEnclosureUrl == other.selectedEnclosureUrl;
+}
+
+class UiPodcastEpisodePage {
+  final int total;
+  final List<UiPodcastEpisode> items;
+
+  const UiPodcastEpisodePage({required this.total, required this.items});
+
+  @override
+  int get hashCode => total.hashCode ^ items.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPodcastEpisodePage &&
+          runtimeType == other.runtimeType &&
+          total == other.total &&
+          items == other.items;
+}
+
+class UiPodcastFeed {
+  final PlatformInt64 id;
+  final String feedUrl;
+  final String title;
+  final String author;
+  final String description;
+  final String? homepageUrl;
+  final String? language;
+  final bool explicit;
+  final String? imagePath;
+  final List<String> categories;
+  final PlatformInt64? lastCheckedAt;
+  final String? lastError;
+  final PlatformInt64 errorCount;
+  final bool subscribed;
+  final bool autoDownload;
+  final int episodeCount;
+  final PlatformInt64? latestEpisodeAt;
+
+  const UiPodcastFeed({
+    required this.id,
+    required this.feedUrl,
+    required this.title,
+    required this.author,
+    required this.description,
+    this.homepageUrl,
+    this.language,
+    required this.explicit,
+    this.imagePath,
+    required this.categories,
+    this.lastCheckedAt,
+    this.lastError,
+    required this.errorCount,
+    required this.subscribed,
+    required this.autoDownload,
+    required this.episodeCount,
+    this.latestEpisodeAt,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      feedUrl.hashCode ^
+      title.hashCode ^
+      author.hashCode ^
+      description.hashCode ^
+      homepageUrl.hashCode ^
+      language.hashCode ^
+      explicit.hashCode ^
+      imagePath.hashCode ^
+      categories.hashCode ^
+      lastCheckedAt.hashCode ^
+      lastError.hashCode ^
+      errorCount.hashCode ^
+      subscribed.hashCode ^
+      autoDownload.hashCode ^
+      episodeCount.hashCode ^
+      latestEpisodeAt.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPodcastFeed &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          feedUrl == other.feedUrl &&
+          title == other.title &&
+          author == other.author &&
+          description == other.description &&
+          homepageUrl == other.homepageUrl &&
+          language == other.language &&
+          explicit == other.explicit &&
+          imagePath == other.imagePath &&
+          categories == other.categories &&
+          lastCheckedAt == other.lastCheckedAt &&
+          lastError == other.lastError &&
+          errorCount == other.errorCount &&
+          subscribed == other.subscribed &&
+          autoDownload == other.autoDownload &&
+          episodeCount == other.episodeCount &&
+          latestEpisodeAt == other.latestEpisodeAt;
+}
+
+class UiPodcastIndexCredentials {
+  final String key;
+  final bool hasSecret;
+
+  const UiPodcastIndexCredentials({required this.key, required this.hasSecret});
+
+  @override
+  int get hashCode => key.hashCode ^ hasSecret.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPodcastIndexCredentials &&
+          runtimeType == other.runtimeType &&
+          key == other.key &&
+          hasSecret == other.hasSecret;
+}
+
+class UiPodcastOpmlSummary {
+  final int total;
+  final int subscribed;
+  final int alreadySubscribed;
+  final int failed;
+  final List<String> errors;
+
+  const UiPodcastOpmlSummary({
+    required this.total,
+    required this.subscribed,
+    required this.alreadySubscribed,
+    required this.failed,
+    required this.errors,
+  });
+
+  @override
+  int get hashCode =>
+      total.hashCode ^
+      subscribed.hashCode ^
+      alreadySubscribed.hashCode ^
+      failed.hashCode ^
+      errors.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPodcastOpmlSummary &&
+          runtimeType == other.runtimeType &&
+          total == other.total &&
+          subscribed == other.subscribed &&
+          alreadySubscribed == other.alreadySubscribed &&
+          failed == other.failed &&
+          errors == other.errors;
+}
+
+class UiPodcastRefreshSummary {
+  final PlatformInt64 feedId;
+  final bool notModified;
+  final int addedEpisodes;
+  final int updatedEpisodes;
+  final String? error;
+
+  const UiPodcastRefreshSummary({
+    required this.feedId,
+    required this.notModified,
+    required this.addedEpisodes,
+    required this.updatedEpisodes,
+    this.error,
+  });
+
+  @override
+  int get hashCode =>
+      feedId.hashCode ^
+      notModified.hashCode ^
+      addedEpisodes.hashCode ^
+      updatedEpisodes.hashCode ^
+      error.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPodcastRefreshSummary &&
+          runtimeType == other.runtimeType &&
+          feedId == other.feedId &&
+          notModified == other.notModified &&
+          addedEpisodes == other.addedEpisodes &&
+          updatedEpisodes == other.updatedEpisodes &&
+          error == other.error;
+}
+
+class UiPodcastStorageInfo {
+  final int downloadedCount;
+  final PlatformInt64 totalBytes;
+
+  const UiPodcastStorageInfo({
+    required this.downloadedCount,
+    required this.totalBytes,
+  });
+
+  @override
+  int get hashCode => downloadedCount.hashCode ^ totalBytes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPodcastStorageInfo &&
+          runtimeType == other.runtimeType &&
+          downloadedCount == other.downloadedCount &&
+          totalBytes == other.totalBytes;
+}
+
+class UiPodcastTranscript {
+  final String format;
+  final String? language;
+  final List<UiPodcastTranscriptCue> cues;
+
+  const UiPodcastTranscript({
+    required this.format,
+    this.language,
+    required this.cues,
+  });
+
+  @override
+  int get hashCode => format.hashCode ^ language.hashCode ^ cues.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPodcastTranscript &&
+          runtimeType == other.runtimeType &&
+          format == other.format &&
+          language == other.language &&
+          cues == other.cues;
+}
+
+class UiPodcastTranscriptCue {
+  final double startTime;
+  final double? endTime;
+  final String text;
+  final String? speaker;
+
+  const UiPodcastTranscriptCue({
+    required this.startTime,
+    this.endTime,
+    required this.text,
+    this.speaker,
+  });
+
+  @override
+  int get hashCode =>
+      startTime.hashCode ^ endTime.hashCode ^ text.hashCode ^ speaker.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPodcastTranscriptCue &&
+          runtimeType == other.runtimeType &&
+          startTime == other.startTime &&
+          endTime == other.endTime &&
+          text == other.text &&
+          speaker == other.speaker;
+}
+
+class UiPodcastTranscriptRef {
+  final String url;
+  final String? mimeType;
+  final String? language;
+
+  const UiPodcastTranscriptRef({
+    required this.url,
+    this.mimeType,
+    this.language,
+  });
+
+  @override
+  int get hashCode => url.hashCode ^ mimeType.hashCode ^ language.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPodcastTranscriptRef &&
+          runtimeType == other.runtimeType &&
+          url == other.url &&
+          mimeType == other.mimeType &&
+          language == other.language;
 }
 
 class UiPrefs {

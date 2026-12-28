@@ -10,7 +10,6 @@ use super::{
     BoxFuture, ExternalTrack, ProviderConfig, ProviderKind, ResolvedStream, SourceProvider,
     SourceProviderError,
 };
-use crate::library::scan::write_atomic;
 use crate::net::{BodyError, Feature, NetPolicy, client_builder, read_json_limited};
 use reqwest::{Client, StatusCode, Url};
 use serde::Deserialize;
@@ -345,6 +344,15 @@ pub fn load_provider_configs(path: &Path) -> Vec<ProviderConfig> {
     let Ok(bytes) = std::fs::read(path) else {
         return Vec::new();
     };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Ok(meta) = std::fs::metadata(path)
+            && meta.permissions().mode() & 0o077 != 0
+        {
+            let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+        }
+    }
     serde_json::from_slice::<Vec<ProviderConfig>>(&bytes).unwrap_or_else(|e| {
         log::warn!(
             "could not parse source provider configs at {}: {e}",
@@ -367,7 +375,8 @@ pub fn save_provider_configs(
     }
     let json = serde_json::to_vec_pretty(configs)
         .map_err(|e| SourceProviderError::InvalidConfig(e.to_string()))?;
-    write_atomic(path, &json).map_err(|e| SourceProviderError::InvalidConfig(e.to_string()))
+    crate::library::scan::write_atomic_private(path, &json)
+        .map_err(|e| SourceProviderError::InvalidConfig(e.to_string()))
 }
 
 #[cfg(test)]

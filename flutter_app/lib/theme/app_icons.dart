@@ -17,6 +17,8 @@ class AppIcons {
   static const IconData search = LucideIcons.search;
   static const IconData recap = LucideIcons.chartBar;
   static const IconData sources = LucideIcons.globe;
+  static const IconData podcasts = LucideIcons.podcast;
+  static const IconData rss = LucideIcons.rss;
   static const IconData library = LucideIcons.library;
   static const IconData settings = LucideIcons.slidersHorizontal;
   static const IconData sidebarClose = LucideIcons.panelLeftClose;
@@ -101,4 +103,10 @@ class AppIcons {
   static const IconData timer = LucideIcons.timer;
   static const IconData minus = LucideIcons.minus;
   static const IconData camera = LucideIcons.camera;
+  static const IconData circleCheck = LucideIcons.circleCheck;
+  static const IconData circlePlay = LucideIcons.circlePlay;
+  static const IconData clock = LucideIcons.clock;
+  static const IconData calendar = LucideIcons.calendar;
+  static const IconData rotateCcw = LucideIcons.rotateCcw;
+  static const IconData rotateCw = LucideIcons.rotateCw;
 }

@@ -18,6 +18,7 @@ import 'package:neomodern/ui/mobile/mobile_sheet.dart';
 import 'package:neomodern/ui/mobile/now_playing_sheet.dart';
 import 'package:neomodern/ui/online_album_dialog.dart';
 import 'package:neomodern/ui/playlist_import_dialog.dart';
+import 'package:neomodern/ui/podcasts_view.dart';
 import 'package:neomodern/ui/profiles_dialog.dart';
 import 'package:neomodern/ui/settings_view.dart';
 import 'package:neomodern/ui/track_menu.dart';
@@ -27,6 +28,7 @@ import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/neomodern_logo.dart';
 import 'package:neomodern/ui/widgets/online_queue_menu.dart';
 import 'package:neomodern/ui/widgets/online_search_helpers.dart';
+import 'package:neomodern/ui/widgets/podcast_home_section.dart';
 import 'package:neomodern/ui/widgets/profile_avatar.dart';
 import 'package:neomodern/ui/widgets/swipe_track_action.dart';
 import 'package:neomodern/ui/widgets/update_banner.dart';
@@ -45,6 +47,7 @@ enum _LibraryFilter {
   albums,
   artists,
   songs,
+  podcasts,
 }
 
 enum _LibrarySort { recents, alpha }
@@ -60,6 +63,7 @@ class MobileShell extends StatefulWidget {
 
 class _MobileShellState extends State<MobileShell> {
   final GlobalKey<NavigatorState> _contentNavKey = GlobalKey<NavigatorState>();
+  final GlobalKey<_LibraryTabState> _libraryTabKey = GlobalKey<_LibraryTabState>();
   final ValueNotifier<int> _rootRev = ValueNotifier<int>(0);
 
   MobileNavTab _tab = MobileNavTab.home;
@@ -387,6 +391,37 @@ class _MobileShellState extends State<MobileShell> {
     );
   }
 
+  void _openPodcasts() {
+    _contentNavKey.currentState?.popUntil((r) => r.isFirst);
+    setState(() {
+      if (_tab != MobileNavTab.search) {
+        _searchInitialQuery = '';
+      }
+      _visitedTabs.add(MobileNavTab.library);
+      _tab = MobileNavTab.library;
+    });
+    _rootRev.value++;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _libraryTabKey.currentState?.showPodcasts();
+    });
+  }
+
+  void _openPodcastShow(PlatformInt64 feedId) {
+    _pushDetail(
+      (_) => Scaffold(
+        backgroundColor: AppTheme.zinc950,
+        body: SafeArea(
+          bottom: false,
+          child: PodcastsView(
+            controller: widget.controller,
+            embeddedMobile: true,
+            initialFeedId: feedId,
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openGenre(String genre) {
     _pushDetail(
       (_) => MobileGenrePage(
@@ -428,6 +463,8 @@ class _MobileShellState extends State<MobileShell> {
                 onOpenSettings: _openSettings,
                 onOpenFolderSettings: _openFolderSettings,
                 onOpenSearch: () => _selectTab(MobileNavTab.search),
+                onOpenPodcasts: _openPodcasts,
+                onOpenPodcastShow: _openPodcastShow,
                 onScanQr: AndroidPlatformBridge.isAndroid ? _scanQrCode : null,
               )
             : const SizedBox.shrink(),
@@ -438,12 +475,14 @@ class _MobileShellState extends State<MobileShell> {
                 onOpenAlbum: _openAlbum,
                 onOpenArtist: _openArtist,
                 onOpenPlaylist: _openPlaylist,
+                onOpenPodcastShow: _openPodcastShow,
                 onOpenGenre: _openGenre,
                 onOpenRecap: _openRecap,
               )
             : const SizedBox.shrink(),
         _visitedTabs.contains(MobileNavTab.library)
             ? _LibraryTab(
+                key: _libraryTabKey,
                 controller: ctrl,
                 onOpenPlaylist: _openPlaylist,
                 onOpenAlbum: _openAlbum,
@@ -767,6 +806,8 @@ class _HomeTab extends StatefulWidget {
     required this.onOpenSettings,
     required this.onOpenFolderSettings,
     required this.onOpenSearch,
+    this.onOpenPodcasts,
+    this.onOpenPodcastShow,
     this.onScanQr,
   });
 
@@ -781,6 +822,8 @@ class _HomeTab extends StatefulWidget {
   final VoidCallback onOpenSettings;
   final VoidCallback onOpenFolderSettings;
   final VoidCallback onOpenSearch;
+  final VoidCallback? onOpenPodcasts;
+  final ValueChanged<PlatformInt64>? onOpenPodcastShow;
   final VoidCallback? onScanQr;
 
   @override
@@ -869,10 +912,14 @@ class _HomeTabState extends State<_HomeTab> {
         widget.hasPermissionBanner ? 0.0 : MediaQuery.paddingOf(context).top;
     final screenW = MediaQuery.sizeOf(context).width;
     final cardWidth = (screenW * 0.42).clamp(132.0, 176.0);
+    final hasPodcasts = ctrl.podcastShows.isNotEmpty ||
+        ctrl.podcastContinue.isNotEmpty ||
+        ctrl.podcastLatest.isNotEmpty;
     final hasAnyContent = ctrl.trackCount > 0 ||
         (feed?.hasHistory ?? false) ||
         ctrl.favoriteCount > 0 ||
-        (feed?.mixes.isNotEmpty ?? false);
+        (feed?.mixes.isNotEmpty ?? false) ||
+        hasPodcasts;
 
     return CustomScrollView(
       slivers: [
@@ -934,6 +981,11 @@ class _HomeTabState extends State<_HomeTab> {
                             _HomeChip(
                               label: t('Songs'),
                               onTap: widget.onOpenSongs,
+                            ),
+                            const SizedBox(width: 8),
+                            _HomeChip(
+                              label: t('Podcasts'),
+                              onTap: widget.onOpenPodcasts ?? () {},
                             ),
                           ],
                         ),
@@ -1048,10 +1100,27 @@ class _HomeTabState extends State<_HomeTab> {
             sliver: SliverList(
               delegate: SliverChildListDelegate([
                 // 2-column 56px quick access grid
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 22),
-                  child: _buildQuickGrid(ctrl, feed),
-                ),
+                if (ctrl.trackCount > 0 ||
+                    ctrl.favoriteCount > 0 ||
+                    (feed?.mixes.isNotEmpty ?? false) ||
+                    (feed?.recentlyPlayedAlbums.isNotEmpty ?? false) ||
+                    (feed?.recentlyAddedAlbums.isNotEmpty ?? false) ||
+                    ctrl.playlists.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 22),
+                    child: _buildQuickGrid(ctrl, feed),
+                  ),
+
+                // Podcasts shelves
+                if (_filter == _HomeFilter.all && hasPodcasts) ...[
+                  PodcastHomeSection(
+                    controller: ctrl,
+                    onOpenPodcasts: widget.onOpenPodcasts,
+                    onOpenPodcastShow: widget.onOpenPodcastShow,
+                    mobile: true,
+                  ),
+                  const SizedBox(height: 22),
+                ],
 
                 // Daily Mixes carousel
                 if (_filter == _HomeFilter.all || _filter == _HomeFilter.mixes)
@@ -1583,6 +1652,7 @@ class _SearchTab extends StatefulWidget {
     required this.onOpenAlbum,
     required this.onOpenArtist,
     required this.onOpenPlaylist,
+    this.onOpenPodcastShow,
     required this.onOpenGenre,
     required this.onOpenRecap,
   });
@@ -1592,6 +1662,7 @@ class _SearchTab extends StatefulWidget {
   final ValueChanged<PlatformInt64> onOpenAlbum;
   final ValueChanged<String> onOpenArtist;
   final ValueChanged<PlatformInt64> onOpenPlaylist;
+  final ValueChanged<PlatformInt64>? onOpenPodcastShow;
   final ValueChanged<String> onOpenGenre;
   final VoidCallback onOpenRecap;
 
@@ -2281,26 +2352,6 @@ class _SearchTabState extends State<_SearchTab> {
     final hasOnlineSection =
         _searchingOnline || _onlineError != null || _onlineQuery.isNotEmpty;
 
-    if (!hasVisibleLocal &&
-        !hasExternalSection &&
-        !hasOnlineSection &&
-        _loadedQuery == query) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            t('No results for "{query}"', {'query': query}),
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.zinc400,
-            ),
-          ),
-        ),
-      );
-    }
-
     return ListView(
       padding: EdgeInsets.only(bottom: mobileBottomClearance(context, ctrl)),
       children: [
@@ -2526,6 +2577,12 @@ class _SearchTabState extends State<_SearchTab> {
               onOpenAlbum: widget.onOpenAlbum,
             ),
         ],
+        PodcastSearchResults(
+          controller: ctrl,
+          query: query,
+          onOpenPodcastShow: widget.onOpenPodcastShow,
+          embeddedMobile: true,
+        ),
         if (hasExternalSection) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
@@ -2986,6 +3043,7 @@ class _LibraryEntry {
 
 class _LibraryTab extends StatefulWidget {
   const _LibraryTab({
+    super.key,
     required this.controller,
     required this.onOpenPlaylist,
     required this.onOpenAlbum,
@@ -3041,6 +3099,15 @@ class _LibraryTabState extends State<_LibraryTab> {
   void _toggleFilter(_LibraryFilter next) {
     setState(() {
       _filter = _filter == next ? _LibraryFilter.all : next;
+    });
+  }
+
+  void showPodcasts() {
+    if (!mounted) return;
+    _filterFocus.unfocus();
+    setState(() {
+      _filter = _LibraryFilter.podcasts;
+      _searching = false;
     });
   }
 
@@ -3334,6 +3401,12 @@ class _LibraryTabState extends State<_LibraryTab> {
                       active: _filter == _LibraryFilter.songs,
                       onTap: () => _toggleFilter(_LibraryFilter.songs),
                     ),
+                    const SizedBox(width: 8),
+                    _HomeChip(
+                      label: t('Podcasts'),
+                      active: _filter == _LibraryFilter.podcasts,
+                      onTap: () => _toggleFilter(_LibraryFilter.podcasts),
+                    ),
                   ],
                 ),
               ),
@@ -3424,7 +3497,11 @@ class _LibraryTabState extends State<_LibraryTab> {
             },
           ),
 
-        if (_filter == _LibraryFilter.songs)
+        if (_filter == _LibraryFilter.podcasts)
+          Expanded(
+            child: PodcastsView(controller: ctrl, embeddedMobile: true),
+          )
+        else if (_filter == _LibraryFilter.songs)
           Expanded(
             child: ctrl.trackCount == 0
                 ? Center(

@@ -182,6 +182,32 @@ pub fn write_atomic(dest: &Path, data: &[u8]) -> std::io::Result<()> {
     std::fs::rename(&tmp, dest)
 }
 
+/// Atomic write for files that may contain secrets: the temporary file is
+/// created exclusively (`create_new`), flushed, and restricted to the owner
+/// (`0600` on Unix) before the rename.
+pub fn write_atomic_private(dest: &Path, data: &[u8]) -> std::io::Result<()> {
+    use std::io::Write as _;
+    let tmp = dest.with_extension("tmp");
+    match std::fs::remove_file(&tmp) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)?;
+    file.write_all(data)?;
+    file.sync_all()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))?;
+    }
+    drop(file);
+    std::fs::rename(&tmp, dest)
+}
+
 /// Finds `cover.jpg` & co. in `dir` (case-insensitive), by priority.
 fn find_cover_file(dir: &Path) -> Option<PathBuf> {
     let mut found: Vec<(usize, PathBuf)> = Vec::new();

@@ -20,6 +20,7 @@ pub mod db;
 pub mod m3u;
 pub mod pcm_verify;
 pub mod playlist_import;
+pub mod podcast;
 pub mod profiles;
 pub mod quality;
 pub mod relocate;
@@ -37,6 +38,10 @@ use std::sync::{Arc, Mutex, MutexGuard};
 pub use db::{FolderBrowseEntry, FolderBrowsePage, SortDir, SortOrder, SortSpec, TrashedTrackRow};
 pub use db::{PendingTrackInput, PendingTrackRow};
 pub use playlist_import::{ImportMatchRow, PlaylistImportPreview};
+pub use podcast::{
+    PodcastDownloadInfo, PodcastEpisodeRow, PodcastEpisodeState, PodcastFeedRow, PodcastPlayback,
+    PodcastUpsertOutcome,
+};
 pub use profiles::{
     DEFAULT_FIRST_PROFILE_NAME, MAX_PROFILES, PROFILE_COLORS, Profile, ProfileId, ProfileSummary,
 };
@@ -444,6 +449,8 @@ pub struct Library {
     user_images_dir: PathBuf,
     /// User data: recoverable Trash folder for deleted tracks.
     trash_dir: PathBuf,
+    /// Podcast episode files downloaded inside the app (never music tracks).
+    podcasts_dir: PathBuf,
     version: AtomicU64,
     scanning: AtomicBool,
     queue: Mutex<VecDeque<(i64, PathBuf)>>,
@@ -507,6 +514,7 @@ impl Library {
             covers_dir: covers_dir.to_path_buf(),
             user_images_dir: covers_dir.to_path_buf(),
             trash_dir: covers_dir.join("trash"),
+            podcasts_dir: covers_dir.join("podcasts"),
             version: AtomicU64::new(1),
             scanning: AtomicBool::new(false),
             queue: Mutex::new(VecDeque::new()),
@@ -525,6 +533,21 @@ impl Library {
 
     pub fn covers_dir(&self) -> &Path {
         &self.covers_dir
+    }
+
+    /// Directory for podcast downloads (`<data_dir>/podcasts` in the app).
+    pub fn with_podcasts_dir(mut self, dir: PathBuf) -> Self {
+        self.podcasts_dir = dir;
+        self
+    }
+
+    pub fn podcasts_dir(&self) -> &Path {
+        &self.podcasts_dir
+    }
+
+    /// Podcast artwork cache under the cover cache directory.
+    pub fn podcast_artwork_dir(&self) -> PathBuf {
+        self.covers_dir.join("podcasts")
     }
 
     /// Keeps user-chosen images (playlist covers) in `dir`, a data folder,

@@ -198,6 +198,11 @@ pub fn export(data_dir: &Path, target: &Path, now_ms: i64) -> Result<ExportInfo>
     }
     let written = write_zip(data_dir, &files, &partial, now_ms).and_then(|entry_count| {
         std::fs::rename(&partial, target)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(target, std::fs::Permissions::from_mode(0o600));
+        }
         Ok(entry_count)
     });
     let entry_count = match written {
@@ -215,6 +220,19 @@ pub fn export(data_dir: &Path, target: &Path, now_ms: i64) -> Result<ExportInfo>
     })
 }
 
+/// Secrets in `session.json` never go into an unencrypted backup file.
+fn redact_session_secrets(bytes: &[u8]) -> Vec<u8> {
+    let Ok(mut value) = serde_json::from_slice::<serde_json::Value>(bytes) else {
+        return b"{}".to_vec();
+    };
+    if let Some(obj) = value.as_object_mut() {
+        for key in ["acoustidApiKey", "podcastindexKey", "podcastindexSecret"] {
+            obj.remove(key);
+        }
+    }
+    serde_json::to_vec(&value).unwrap_or_else(|_| b"{}".to_vec())
+}
+
 fn write_zip(data_dir: &Path, files: &[(String, PathBuf)], out: &Path, now_ms: i64) -> Result<u64> {
     use zip::write::SimpleFileOptions;
     let file = std::fs::File::create(out)?;
@@ -222,6 +240,31 @@ fn write_zip(data_dir: &Path, files: &[(String, PathBuf)], out: &Path, now_ms: i
     let mut entries = Vec::with_capacity(files.len());
     let mut total = 0u64;
     for (name, path) in files {
+        if name == SESSION {
+            let raw = match std::fs::read(path) {
+                Ok(b) => b,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(e.into()),
+            };
+            let clean = redact_session_secrets(&raw);
+            let options =
+                SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+            zip.start_file(name.as_str(), options)?;
+            zip.write_all(&clean)?;
+            let digest = Sha256::digest(&clean);
+            let sha256 = hex(&digest);
+            let size = clean.len() as u64;
+            total += size;
+            if total > MAX_TOTAL_BYTES {
+                return invalid("the data is larger than a backup may be (4 GiB)");
+            }
+            entries.push(ManifestEntry {
+                name: name.clone(),
+                size,
+                sha256,
+            });
+            continue;
+        }
         let mut src = match std::fs::File::open(path) {
             Ok(f) => f,
             // A lyrics file or image removed since the listing.
@@ -424,8 +467,12 @@ pub fn verify_with(archive: &Path, out: Output<'_>, limits: Limits) -> Result<Ve
         let (got, sha) = match &target {
             _ if *kind == EntryKind::Session => {
                 let r = copy_hashed(&mut limited, &mut session)?;
+                let clean = redact_session_secrets(&session);
                 if let Some(path) = &target {
-                    std::fs::write(path, &session)?;
+                    if let Some(parent) = path.parent() {
+                        std::fs::create_dir_all(parent)?;
+                    }
+                    crate::library::scan::write_atomic_private(path, &clean)?;
                 }
                 r
             }
@@ -535,4 +582,21 @@ pub fn inspect(archive: &Path, work_dir: &Path) -> Result<BackupSummary> {
     std::fs::create_dir_all(work_dir)?;
     let db = TempFile::new(work_dir, "inspect-db");
     Ok(verify(archive, Output::DatabaseOnly(&db.0))?.summary)
+}
+
+#[cfg(test)]
+mod redaction_tests {
+    use super::redact_session_secrets;
+
+    #[test]
+    fn session_secrets_are_removed_from_backups() {
+        let raw = br#"{"volume":42,"acoustidApiKey":"A","podcastindexKey":"K","podcastindexSecret":"S","other":1}"#;
+        let out = redact_session_secrets(raw);
+        let value: serde_json::Value = serde_json::from_slice(&out).unwrap();
+        assert!(value.get("acoustidApiKey").is_none());
+        assert!(value.get("podcastindexKey").is_none());
+        assert!(value.get("podcastindexSecret").is_none());
+        assert_eq!(value.get("volume"), Some(&serde_json::json!(42)));
+        assert_eq!(value.get("other"), Some(&serde_json::json!(1)));
+    }
 }

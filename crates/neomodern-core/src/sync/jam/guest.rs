@@ -702,6 +702,7 @@ fn load_guest_track(
         path,
         title: state.now_playing.as_ref().map(|n| n.title.clone()),
         artist: state.now_playing.as_ref().map(|n| n.artist.clone()),
+        keep_on_restore: false,
     };
     if player
         .replace_queue_from(vec![track], 0, Some("jam-listen".to_owned()))

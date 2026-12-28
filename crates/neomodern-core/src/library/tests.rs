@@ -2027,6 +2027,7 @@ fn resolve_mix_start_picks_the_clicked_track_or_fails() {
         path: PathBuf::from(p),
         title: None,
         artist: None,
+        keep_on_restore: false,
     };
     let mix = [track("/m/a.flac"), track("/m/b.flac"), track("/m/c.flac")];
 

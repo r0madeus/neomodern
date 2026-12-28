@@ -89,15 +89,18 @@ pub enum Feature {
     Metadata,
     /// New-version check.
     Updates,
+    /// Podcast feeds, directory search, artwork and episode downloads.
+    Podcasts,
 }
 
 impl Feature {
-    pub const ALL: [Feature; 5] = [
+    pub const ALL: [Feature; 6] = [
         Feature::Lyrics,
         Feature::Online,
         Feature::ArtistInfo,
         Feature::Metadata,
         Feature::Updates,
+        Feature::Podcasts,
     ];
 
     fn index(self) -> usize {
@@ -115,7 +118,7 @@ pub const DISABLED_MESSAGE: &str = "disabled in Settings";
 #[derive(Debug)]
 pub struct NetPolicy {
     offline: std::sync::atomic::AtomicBool,
-    features: [std::sync::atomic::AtomicBool; 5],
+    features: [std::sync::atomic::AtomicBool; 6],
 }
 
 impl Default for NetPolicy {
@@ -204,7 +207,8 @@ mod tests {
                 "\"online\"",
                 "\"artistInfo\"",
                 "\"metadata\"",
-                "\"updates\""
+                "\"updates\"",
+                "\"podcasts\""
             ]
         );
     }
@@ -344,6 +348,12 @@ mod tests {
             ("source_provider/subsonic.rs", "client_builder()", 1),
             ("source_provider/cli.rs", "Command::new(", 1),
             ("stream_cache.rs", "client_builder()", 1),
+            // Podcast directory search (Apple iTunes + Podcast Index keyless
+            // endpoints): gated by Feature::Podcasts in DirectoryClient.
+            ("podcast/directory.rs", "client_builder()", 1),
+            // Podcast feed fetch/refresh/artwork/download: gated by
+            // Feature::Podcasts in PodcastService::fetch_url and friends.
+            ("podcast/service.rs", "client_builder()", 1),
         ];
         let mut seen = std::collections::HashMap::new();
         for f in &files {

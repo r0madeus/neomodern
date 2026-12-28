@@ -14,6 +14,7 @@ pub mod net;
 #[cfg(feature = "legacy-online")]
 pub mod online;
 pub mod player;
+pub mod podcast;
 pub mod queue;
 pub mod session;
 pub mod source_provider;

@@ -13,6 +13,7 @@ import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/cover_art.dart';
 import 'package:neomodern/ui/genre_view.dart';
 import 'package:neomodern/ui/online_album_dialog.dart';
+import 'package:neomodern/ui/podcasts_view.dart';
 import 'package:neomodern/ui/widgets/genre_cover_art.dart';
 import 'package:neomodern/ui/widgets/motion_primitives.dart';
 import 'package:neomodern/ui/widgets/online_queue_menu.dart';
@@ -27,6 +28,7 @@ class SearchView extends StatefulWidget {
     required this.onOpenAlbum,
     required this.onOpenArtist,
     this.onOpenPlaylist,
+    this.onOpenPodcastShow,
     this.onOpenOnlineSettings,
     this.focusNonce = 0,
     this.onFetchGenres,
@@ -40,6 +42,7 @@ class SearchView extends StatefulWidget {
   final ValueChanged<PlatformInt64> onOpenAlbum;
   final ValueChanged<String> onOpenArtist;
   final ValueChanged<PlatformInt64>? onOpenPlaylist;
+  final ValueChanged<PlatformInt64>? onOpenPodcastShow;
   final VoidCallback? onOpenOnlineSettings;
   final int focusNonce;
   final Future<List<UiGenreInfo>> Function()? onFetchGenres;
@@ -1052,6 +1055,11 @@ class _SearchViewState extends State<SearchView> {
                   onTap: () => ctrl.playExternalTrack(tr),
                 ),
           ],
+          PodcastSearchResults(
+            controller: ctrl,
+            query: trimmed,
+            onOpenPodcastShow: widget.onOpenPodcastShow,
+          ),
           if (_searchingOnline ||
               _onlineError != null ||
               _onlineQuery.isNotEmpty) ...[

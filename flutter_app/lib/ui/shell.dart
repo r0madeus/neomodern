@@ -17,6 +17,7 @@ import 'package:neomodern/ui/mobile/mobile_shell.dart';
 import 'package:neomodern/ui/player_bar.dart';
 import 'package:neomodern/ui/playlist_import_dialog.dart';
 import 'package:neomodern/ui/playlists_view.dart';
+import 'package:neomodern/ui/podcasts_view.dart';
 import 'package:neomodern/ui/profiles_dialog.dart';
 import 'package:neomodern/ui/recap_view.dart';
 import 'package:neomodern/ui/right_panel.dart';
@@ -47,6 +48,7 @@ enum NavTab {
   offlineCache,
   downloads,
   search,
+  podcasts,
   sources,
   recap,
   settings,
@@ -78,6 +80,7 @@ class _AppShellState extends State<AppShell> {
     NavTab.songs ||
     NavTab.albums ||
     NavTab.artists ||
+    NavTab.podcasts ||
     NavTab.folders ||
     NavTab.offlineCache ||
     NavTab.downloads ||
@@ -90,6 +93,9 @@ class _AppShellState extends State<AppShell> {
 
   String? _externalArtistName;
   int _externalArtistNonce = 0;
+
+  PlatformInt64? _externalPodcastFeedId;
+  int _externalPodcastNonce = 0;
 
   /// Detail page state reported by AlbumsView / ArtistsView (covers opening
   /// a detail from inside the grid/list as well as external navigation).
@@ -267,6 +273,24 @@ class _AppShellState extends State<AppShell> {
     setState(() => _tab = NavTab.recap);
   }
 
+  void _openPodcasts() {
+    setState(() {
+      _tab = NavTab.podcasts;
+      _lastLibraryTab = NavTab.podcasts;
+      _tabDirection = 1;
+    });
+  }
+
+  void _openPodcastShow(PlatformInt64 feedId) {
+    setState(() {
+      _tab = NavTab.podcasts;
+      _lastLibraryTab = NavTab.podcasts;
+      _externalPodcastFeedId = feedId;
+      _externalPodcastNonce++;
+      _tabDirection = 1;
+    });
+  }
+
   void _toggleRightPanel(RightPanelTab tab) {
     setState(() {
       if (_rightPanelOpen && _rightPanelTab == tab) {
@@ -378,6 +402,8 @@ class _AppShellState extends State<AppShell> {
                 onOpenSettings: _openFolderSettings,
                 onOpenSearch: _openSearch,
                 onOpenRecap: _openRecap,
+                onOpenPodcasts: _openPodcasts,
+                onOpenPodcastShow: _openPodcastShow,
               )
             : const SizedBox.shrink(),
         _visitedTabs.contains(NavTab.songs)
@@ -422,6 +448,7 @@ class _AppShellState extends State<AppShell> {
                 onOpenArtist: _openArtist,
                 onOpenPlaylist: _openPlaylist,
                 onOpenOnlineSettings: _openModulesSettings,
+                onOpenPodcastShow: _openPodcastShow,
                 focusNonce: _searchFocusNonce,
               )
             : const SizedBox.shrink(),
@@ -451,6 +478,9 @@ class _AppShellState extends State<AppShell> {
               _externalArtistName = null;
               _artistsDetailOpen = false;
             }
+            if (nav == NavTab.podcasts) {
+              _externalPodcastFeedId = null;
+            }
             _tabDirection = nav.index >= _tab.index ? 1 : -1;
             _lastLibraryTab = nav;
             _tab = nav;
@@ -473,6 +503,11 @@ class _AppShellState extends State<AppShell> {
         ),
       NavTab.downloads => DownloadsView(
           controller: ctrl,
+        ),
+      NavTab.podcasts => PodcastsView(
+          controller: ctrl,
+          externalFeedId: _externalPodcastFeedId,
+          externalNonce: _externalPodcastNonce,
         ),
       NavTab.sources => SourcesView(controller: ctrl),
       NavTab.recap => RecapView(
@@ -1779,6 +1814,15 @@ class _LibrarySubTabBar extends StatelessWidget {
         null,
       ),
       (NavTab.artists, AppIcons.artists, t('Artists'), null, null),
+      (
+        NavTab.podcasts,
+        AppIcons.podcasts,
+        t('Podcasts'),
+        controller.podcastShows.isNotEmpty
+            ? '${controller.podcastShows.length}'
+            : null,
+        null,
+      ),
       (NavTab.folders, AppIcons.folder, t('Folders'), null, null),
       (NavTab.offlineCache, AppIcons.cloud, t('Offline'), null, null),
       if (controller.downloads.isNotEmpty || activeTab == NavTab.downloads)

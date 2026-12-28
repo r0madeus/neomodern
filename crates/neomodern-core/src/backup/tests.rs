@@ -132,6 +132,7 @@ fn source() -> Source {
             path: PathBuf::from(&t[0].1),
             title: Some("one".into()),
             artist: None,
+            keep_on_restore: false,
         }],
         current_index: Some(0),
         active_profile: 1,
@@ -149,6 +150,7 @@ fn source() -> Source {
                 path: PathBuf::from(&t[1].1),
                 title: None,
                 artist: None,
+                keep_on_restore: false,
             }],
             ..Default::default()
         },

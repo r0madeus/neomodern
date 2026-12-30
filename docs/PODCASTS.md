@@ -82,7 +82,9 @@ music metadata/lyrics post-download pipeline.
   `<podcast:source>` are stored per episode (≤ 8, http/https only). The
   profile's `selected_enclosure_url` is validated against the episode's own
   list before playback; downloads and progress/cover lookups follow the
-  selected stream. The UI offers an "Audio sources" dialog.
+  selected stream. The UI offers an "Audio sources" dialog; downloads use the
+  selected source, and an existing downloaded file always takes priority over
+  a remote stream for offline playback.
 - **BYOK Podcast Index:** Settings/dialog accepts a user-supplied API key and
   secret (never embedded in the app; secret never returned by the API or
   logged). `search_with_credentials` signs `search/byterm` with SHA-1
@@ -140,13 +142,49 @@ all podcast networking and shows a notice on the Podcasts screen.
   (followed show grid) on both desktop Home and mobile Home, with "See all"
   linking to the Podcasts screen. Podcasts appear on Home even when the local
   music library is empty.
-- **Search:** the global Search screen (desktop and mobile) shows a
-  "Podcasts & Shows" block alongside music results: followed shows match
-  instantly, the directory is queried with Turkish-aware folding, and RSS /
-  Apple Podcast links can be subscribed directly. Subscribing opens the show.
+- **Search:** the global Search screen (desktop and mobile) has a Podcasts
+  filter and shows a "Podcasts & Shows" block alongside music results:
+  followed shows match instantly, the directory is queried with Turkish-aware
+  folding, and RSS / Apple Podcast links can be subscribed directly.
+  Subscribing opens the show. The Podcasts screen no longer has a second
+  directory search: its input only accepts RSS / Apple Podcast links and
+  hands show-name queries over to the global Search with the Podcasts filter
+  selected.
+- **Quality info:** episode rows and the show-notes/source dialogs show the
+  active source's codec, bitrate (declared alternate bitrate or estimated
+  from enclosure size and duration) and file size; podcast audio is never
+  transcoded.
 - **Navigation:** mobile show pages push as a sheet with back swipe; desktop
   opens the show inline inside Library › Podcasts. The home chips on mobile
   include a Podcasts shortcut.
 - **Controller state:** `PlayerController` caches subscriptions, continue
   listening and latest episodes, refreshes them on init, library-change events
   and podcast mutations so Home/Search stay in sync without extra FFI calls.
+
+## LAN sync of podcast subscriptions and episode state (schema v25)
+
+Podcast data now travels over the existing encrypted PC ↔ phone sync
+(`docs/SYNC.md`, `SYNC_VERSION = 2`, schema v25):
+
+- **Subscriptions:** `sync_podcast_subs` replicates followed show metadata
+  (feed URL, title, author, artwork/homepage URL, language, explicit) plus
+  separate LWW flags for `subscribed`, `auto_download` and `pinned`.
+  Unsubscribing writes a tombstone; the receiving device removes only its
+  local subscription row. Feeds, episodes, downloaded files and episode state
+  are never deleted by sync. A show not yet fetched on the receiving device
+  gets a minimal `podcast_feeds` stub and is refreshed by the normal
+  background refresh (episode downloads stay per device).
+- **Episode state:** `sync_podcast_states` replicates per-profile progress,
+  completion, played timestamps and the selected alternate stream, keyed by
+  `(feed_url, guid_key)` rather than local row ids. If the episode has not
+  been fetched yet the state stays pending in the sync table and is
+  materialised as soon as a refresh adds it (also resolved on the next
+  capture). An unknown `selected_enclosure_url` is ignored unless it matches
+  the episode's original or alternate source.
+- **Profiles:** rows carry `profile_id` and only sync into the profile bound
+  to the pairing, exactly like favourites/playlists/history.
+- **UX fix (2026-12-30):** subscribing in Podcasts directory search now
+  switches the row to a green "Following" state immediately instead of
+  flashing back to Subscribe; global Search updates its followed set
+  optimistically and waits for the controller's podcast snapshot refresh, so
+  a followed show never briefly shows the white Subscribe button again.

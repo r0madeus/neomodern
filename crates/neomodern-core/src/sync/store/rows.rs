@@ -1,6 +1,9 @@
 //! Reading and writing the `sync_*` tables. Every write sets `seq`.
 
-use super::{EntryRecord, FavoriteRecord, ListenRecord, PlaylistRecord, Result};
+use super::{
+    EntryRecord, FavoriteRecord, ListenRecord, PlaylistRecord, PodcastStateRecord,
+    PodcastSubRecord, Result,
+};
 use crate::library::ProfileId;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use std::collections::HashMap;
@@ -12,6 +15,12 @@ pub(super) const ENTRY_COLS: &str = "uuid, playlist_uuid, key, title, artist, al
      added_at, pos, pos_hlc, deleted, deleted_hlc";
 pub(super) const LISTEN_COLS: &str = "uid, key, title, artist, album, genre, duration_ms, path,
      started_at, ended_at, listened_ms, completed, skipped";
+pub(super) const PODCAST_SUB_COLS: &str =
+    "feed_url, title, author, image_url, homepage_url, language,
+     explicit, meta_hlc, subscribed, subscribed_hlc, auto_download, auto_download_hlc, pinned,
+     pinned_hlc";
+pub(super) const PODCAST_STATE_COLS: &str = "feed_url, episode_key, enclosure_url, position_ms,
+     completed, last_played_at, played_at, selected_enclosure_url, hlc";
 
 pub(super) fn favorite(r: &Row<'_>) -> rusqlite::Result<FavoriteRecord> {
     Ok(FavoriteRecord {
@@ -70,6 +79,39 @@ pub(super) fn listen(r: &Row<'_>) -> rusqlite::Result<ListenRecord> {
         listened_ms: r.get(10)?,
         completed: r.get(11)?,
         skipped: r.get(12)?,
+    })
+}
+
+pub(super) fn podcast_sub(r: &Row<'_>) -> rusqlite::Result<PodcastSubRecord> {
+    Ok(PodcastSubRecord {
+        feed_url: r.get(0)?,
+        title: r.get(1)?,
+        author: r.get(2)?,
+        image_url: r.get(3)?,
+        homepage_url: r.get(4)?,
+        language: r.get(5)?,
+        explicit: r.get(6)?,
+        meta_hlc: r.get(7)?,
+        subscribed: r.get(8)?,
+        subscribed_hlc: r.get(9)?,
+        auto_download: r.get(10)?,
+        auto_download_hlc: r.get(11)?,
+        pinned: r.get(12)?,
+        pinned_hlc: r.get(13)?,
+    })
+}
+
+pub(super) fn podcast_state(r: &Row<'_>) -> rusqlite::Result<PodcastStateRecord> {
+    Ok(PodcastStateRecord {
+        feed_url: r.get(0)?,
+        episode_key: r.get(1)?,
+        enclosure_url: r.get(2)?,
+        position_ms: r.get(3)?,
+        completed: r.get(4)?,
+        last_played_at: r.get(5)?,
+        played_at: r.get(6)?,
+        selected_enclosure_url: r.get(7)?,
+        hlc: r.get(8)?,
     })
 }
 
@@ -341,5 +383,135 @@ pub(super) fn delete_map(conn: &Connection, playlist_id: i64) -> Result<()> {
         "DELETE FROM sync_playlist_map WHERE playlist_id = ?1",
         [playlist_id],
     )?;
+    Ok(())
+}
+
+// --- podcasts -------------------------------------------------------------
+
+pub(super) fn all_podcast_subs(conn: &Connection, p: ProfileId) -> Result<Vec<PodcastSubRecord>> {
+    let mut st = conn.prepare(&format!(
+        "SELECT {PODCAST_SUB_COLS} FROM sync_podcast_subs WHERE profile_id = ?1
+         ORDER BY feed_url"
+    ))?;
+    let rows = st.query_map([p.0], podcast_sub)?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+pub(super) fn get_podcast_sub(
+    conn: &Connection,
+    p: ProfileId,
+    feed_url: &str,
+) -> Result<Option<PodcastSubRecord>> {
+    let mut st = conn.prepare_cached(&format!(
+        "SELECT {PODCAST_SUB_COLS} FROM sync_podcast_subs
+         WHERE profile_id = ?1 AND feed_url = ?2"
+    ))?;
+    Ok(st
+        .query_row(params![p.0, feed_url], podcast_sub)
+        .optional()?)
+}
+
+pub(super) fn put_podcast_sub(
+    conn: &Connection,
+    p: ProfileId,
+    rec: &PodcastSubRecord,
+    seq: i64,
+) -> Result<()> {
+    let mut st = conn.prepare_cached(
+        "INSERT INTO sync_podcast_subs(
+             profile_id, feed_url, title, author, image_url, homepage_url, language, explicit,
+             meta_hlc, subscribed, subscribed_hlc, auto_download, auto_download_hlc, pinned,
+             pinned_hlc, seq)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
+         ON CONFLICT(profile_id, feed_url) DO UPDATE SET
+            title = excluded.title, author = excluded.author,
+            image_url = excluded.image_url, homepage_url = excluded.homepage_url,
+            language = excluded.language, explicit = excluded.explicit,
+            meta_hlc = excluded.meta_hlc, subscribed = excluded.subscribed,
+            subscribed_hlc = excluded.subscribed_hlc,
+            auto_download = excluded.auto_download,
+            auto_download_hlc = excluded.auto_download_hlc,
+            pinned = excluded.pinned, pinned_hlc = excluded.pinned_hlc,
+            seq = excluded.seq",
+    )?;
+    st.execute(params![
+        p.0,
+        rec.feed_url,
+        rec.title,
+        rec.author,
+        rec.image_url,
+        rec.homepage_url,
+        rec.language,
+        rec.explicit,
+        rec.meta_hlc,
+        rec.subscribed,
+        rec.subscribed_hlc,
+        rec.auto_download,
+        rec.auto_download_hlc,
+        rec.pinned,
+        rec.pinned_hlc,
+        seq
+    ])?;
+    Ok(())
+}
+
+pub(super) fn all_podcast_states(
+    conn: &Connection,
+    p: ProfileId,
+) -> Result<Vec<PodcastStateRecord>> {
+    let mut st = conn.prepare(&format!(
+        "SELECT {PODCAST_STATE_COLS} FROM sync_podcast_states WHERE profile_id = ?1
+         ORDER BY feed_url, episode_key"
+    ))?;
+    let rows = st.query_map([p.0], podcast_state)?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+pub(super) fn get_podcast_state(
+    conn: &Connection,
+    p: ProfileId,
+    feed_url: &str,
+    episode_key: &str,
+) -> Result<Option<PodcastStateRecord>> {
+    let mut st = conn.prepare_cached(&format!(
+        "SELECT {PODCAST_STATE_COLS} FROM sync_podcast_states
+         WHERE profile_id = ?1 AND feed_url = ?2 AND episode_key = ?3"
+    ))?;
+    Ok(st
+        .query_row(params![p.0, feed_url, episode_key], podcast_state)
+        .optional()?)
+}
+
+pub(super) fn put_podcast_state(
+    conn: &Connection,
+    p: ProfileId,
+    rec: &PodcastStateRecord,
+    seq: i64,
+) -> Result<()> {
+    let mut st = conn.prepare_cached(
+        "INSERT INTO sync_podcast_states(
+             profile_id, feed_url, episode_key, enclosure_url, position_ms, completed,
+             last_played_at, played_at, selected_enclosure_url, hlc, seq)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+         ON CONFLICT(profile_id, feed_url, episode_key) DO UPDATE SET
+            enclosure_url = excluded.enclosure_url,
+            position_ms = excluded.position_ms, completed = excluded.completed,
+            last_played_at = excluded.last_played_at, played_at = excluded.played_at,
+            selected_enclosure_url = excluded.selected_enclosure_url,
+            hlc = excluded.hlc, seq = excluded.seq",
+    )?;
+    st.execute(params![
+        p.0,
+        rec.feed_url,
+        rec.episode_key,
+        rec.enclosure_url,
+        rec.position_ms,
+        rec.completed,
+        rec.last_played_at,
+        rec.played_at,
+        rec.selected_enclosure_url,
+        rec.hlc,
+        seq
+    ])?;
     Ok(())
 }

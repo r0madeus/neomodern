@@ -932,9 +932,11 @@ impl Library {
                 .filter(|u| !u.is_empty())
                 .filter(|u| *u == ep.enclosure_url || ep.alternates.iter().any(|a| a.url == **u))
                 .map(str::to_owned);
-            let path = selected
+            // A downloaded file always wins: it is the offline copy of the
+            // episode and must play even when a remote alternate was selected.
+            let path = downloaded
                 .clone()
-                .or_else(|| downloaded.clone())
+                .or_else(|| selected.clone())
                 .unwrap_or_else(|| ep.enclosure_url.clone());
             let start_position_ms = if ep.completed {
                 0
@@ -1166,24 +1168,59 @@ impl Library {
     }
 
     pub fn podcast_download_info(&self, episode_id: i64) -> Result<Option<PodcastDownloadInfo>> {
+        let profile = self.active_profile();
         let conn = self.conn();
         conn.query_row(
             "SELECT e.id, e.feed_id, f.title, e.title, e.enclosure_url, e.mime_type,
-                    e.downloaded_path, e.download_state
+                    e.downloaded_path, e.download_state, e.alternates_json,
+                    st.selected_enclosure_url
              FROM podcast_episodes e
              JOIN podcast_feeds f ON f.id = e.feed_id
+             LEFT JOIN podcast_episode_state st
+               ON st.episode_id = e.id AND st.profile_id = ?2
              WHERE e.id = ?1",
-            [episode_id],
+            params![episode_id, profile.0],
             |r| {
+                let episode_id: i64 = r.get(0)?;
+                let feed_id: i64 = r.get(1)?;
+                let feed_title: String = r.get(2)?;
+                let title: String = r.get(3)?;
+                let enclosure_url: String = r.get(4)?;
+                let mime_type: Option<String> = r.get(5)?;
+                let downloaded_path: Option<String> = r.get(6)?;
+                let download_state: String = r.get(7)?;
+                let alternates_json: Option<String> = r.get(8)?;
+                let selected: Option<String> = r.get(9)?;
+                // Downloads use the same active stream the user selected for
+                // playback (the main enclosure or one of its alternates).
+                let alternates: Vec<AlternateEnclosure> = alternates_json
+                    .as_deref()
+                    .and_then(|j| serde_json::from_str(j).ok())
+                    .unwrap_or_default();
+                let selected_alt = selected
+                    .as_deref()
+                    .filter(|u| *u == enclosure_url)
+                    .map(|u| (u.to_owned(), mime_type.clone()))
+                    .or_else(|| {
+                        selected.as_deref().and_then(|u| {
+                            alternates.iter().find(|a| a.url == u).map(|a| {
+                                (
+                                    a.url.clone(),
+                                    a.mime_type.clone().or_else(|| mime_type.clone()),
+                                )
+                            })
+                        })
+                    });
+                let (source_url, source_mime) = selected_alt.unwrap_or((enclosure_url, mime_type));
                 Ok(PodcastDownloadInfo {
-                    episode_id: r.get(0)?,
-                    feed_id: r.get(1)?,
-                    feed_title: r.get(2)?,
-                    title: r.get(3)?,
-                    enclosure_url: r.get(4)?,
-                    mime_type: r.get(5)?,
-                    downloaded_path: r.get(6)?,
-                    download_state: r.get(7)?,
+                    episode_id,
+                    feed_id,
+                    feed_title,
+                    title,
+                    enclosure_url: source_url,
+                    mime_type: source_mime,
+                    downloaded_path,
+                    download_state,
                 })
             },
         )
@@ -1783,6 +1820,59 @@ mod tests {
     }
 
     #[test]
+    fn download_and_playback_use_selected_source_and_prefer_offline_file() {
+        let dir = TempDir::new().unwrap();
+        let lib = lib(&dir);
+        let xml = r#"<rss xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel>
+            <title>Show</title>
+            <item><title>E</title><guid>g</guid>
+              <enclosure url="https://cdn.example/main.mp3" type="audio/mpeg" length="1000" />
+              <podcast:alternateEnclosure type="audio/opus" bitrate="96000">
+                <podcast:source uri="https://cdn.example/alt.opus" />
+              </podcast:alternateEnclosure>
+            </item></channel></rss>"#;
+        let f = parse_feed(xml.as_bytes(), None).unwrap();
+        let out = lib
+            .podcast_upsert_feed(PodcastFeedInput {
+                feed_url: "https://example.com/f.xml",
+                canonical_url: "https://example.com/f.xml",
+                parsed: &f,
+                etag: None,
+                last_modified: None,
+                itunes_id: None,
+                next_refresh_at: 0,
+                subscribe: true,
+            })
+            .unwrap();
+        let ep = lib
+            .podcast_episodes_page(out.feed_id, 0, 10, "all")
+            .unwrap()
+            .items[0]
+            .clone();
+        // Default download uses the main enclosure.
+        let info = lib.podcast_download_info(ep.id).unwrap().unwrap();
+        assert_eq!(info.enclosure_url, "https://cdn.example/main.mp3");
+        assert_eq!(info.mime_type.as_deref(), Some("audio/mpeg"));
+        // Selecting an alternate applies to downloads too.
+        lib.podcast_set_selected_enclosure(ep.id, Some("https://cdn.example/alt.opus"))
+            .unwrap();
+        let info = lib.podcast_download_info(ep.id).unwrap().unwrap();
+        assert_eq!(info.enclosure_url, "https://cdn.example/alt.opus");
+        assert_eq!(info.mime_type.as_deref(), Some("audio/opus"));
+        // A downloaded file takes priority over a remote selected stream.
+        let offline = dir.path().join("offline-alt.opus");
+        std::fs::write(&offline, b"offline").unwrap();
+        lib.podcast_download_completed(ep.id, offline.to_str().unwrap())
+            .unwrap();
+        let playback = lib.podcast_playback(ep.id).unwrap().unwrap();
+        assert_eq!(playback.path, offline.to_str().unwrap());
+        assert_eq!(
+            playback.selected_enclosure_url.as_deref(),
+            Some("https://cdn.example/alt.opus")
+        );
+    }
+
+    #[test]
     fn profile_state_is_isolated() {
         let dir = TempDir::new().unwrap();
         let lib = lib(&dir);
@@ -1811,11 +1901,11 @@ mod tests {
         let ep = lib.podcast_episode(id).unwrap().unwrap();
         assert_eq!(ep.position_ms, 0);
         assert!(!ep.completed);
-        // Fresh connection still opens schema v23 cleanly.
+        // Fresh connection still opens the current schema cleanly.
         let conn = Connection::open(dir.path().join("library.sqlite3")).unwrap();
         let ver: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(ver, 24);
+        assert_eq!(ver, crate::library::db::SCHEMA_VERSION);
     }
 }

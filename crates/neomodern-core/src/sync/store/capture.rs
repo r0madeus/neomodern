@@ -13,6 +13,7 @@ use super::hlc::Hlc;
 use super::key::{LocalTrack, Resolver, track_key};
 use super::lcs::{lcs, lis};
 use super::local::{self, CoverView, LocalPlaylist, cover_view, field, sync_name};
+use super::podcasts;
 use super::rows::{self, PlaylistRow};
 use super::{CaptureReport, EntryRecord, FavoriteRecord, ListenRecord, PlaylistRecord, Result};
 use super::{MAX_STR_BYTES, pos};
@@ -41,6 +42,13 @@ pub(super) fn run(
         favorites(ctx, res, &reappeared, &mut report)?;
         playlists(ctx, res, &reappeared, &mut report)?;
         listens(ctx, &mut report)?;
+        podcasts::capture(ctx, &mut report)?;
+        // Podcast episode state that arrived before the episode was fetched
+        // (or any remote subscription/state still pending) is resolved now
+        // inside the same capture transaction.
+        if podcasts::materialize(ctx)? {
+            report.local_changed = true;
+        }
     }
     ctx.profile = own;
     save_snapshot(ctx, res, &snapshot)?;

@@ -10,6 +10,7 @@ use super::capture::newest_wall_secs;
 use super::ctx::Ctx;
 use super::key::Resolver;
 use super::local::{self, CoverView, cover_view, is_valid_preset, sync_name};
+use super::podcasts;
 use super::rows::{self, PlaylistRow};
 use super::{PlaylistRecord, Result};
 use rusqlite::params;
@@ -26,6 +27,7 @@ pub(super) fn run(ctx: &Ctx<'_>, res: &Resolver, new_listens: &[String]) -> Resu
     favorites(ctx, res, &mut out)?;
     playlists(ctx, res, &mut out)?;
     listens(ctx, res, new_listens, &mut out)?;
+    out.changed |= podcasts::materialize(ctx)?;
     Ok(out)
 }
 

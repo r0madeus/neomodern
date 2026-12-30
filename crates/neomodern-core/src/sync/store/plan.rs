@@ -48,6 +48,8 @@ pub struct Plan {
     pub playlists: usize,
     pub entries: usize,
     pub listens: usize,
+    pub podcasts: usize,
+    pub podcast_states: usize,
     pub local_favorites: usize,
     pub favorites_turned_off: usize,
     pub playlists_deleted: Vec<String>,
@@ -60,7 +62,13 @@ impl Plan {
     /// Whether applying would change any synced data (a backup is due
     /// before the first such apply).
     pub fn changes_anything(&self) -> bool {
-        self.favorites + self.playlists + self.entries + self.listens > 0
+        self.favorites
+            + self.playlists
+            + self.entries
+            + self.listens
+            + self.podcasts
+            + self.podcast_states
+            > 0
     }
 }
 
@@ -71,6 +79,26 @@ pub(super) fn compute(ctx: &Ctx<'_>, res: &Resolver, batch: &Batch) -> Result<Pl
     entries(ctx, res, batch, &deleted, &mut plan)?;
     for l in &batch.listens {
         plan.listens += usize::from(!rows::listen_exists(ctx.conn, &l.uid)?);
+    }
+    for p in &batch.podcast_subs {
+        let Some(cur) = rows::get_podcast_sub(ctx.conn, ctx.profile, &p.feed_url)? else {
+            plan.podcasts += 1;
+            continue;
+        };
+        let wins = p.meta_hlc > cur.meta_hlc
+            || p.subscribed_hlc > cur.subscribed_hlc
+            || p.auto_download_hlc > cur.auto_download_hlc
+            || p.pinned_hlc > cur.pinned_hlc;
+        plan.podcasts += usize::from(wins);
+    }
+    for st in &batch.podcast_states {
+        let Some(cur) =
+            rows::get_podcast_state(ctx.conn, ctx.profile, &st.feed_url, &st.episode_key)?
+        else {
+            plan.podcast_states += 1;
+            continue;
+        };
+        plan.podcast_states += usize::from(st.hlc > cur.hlc);
     }
     plan.guard = guard(&plan);
     Ok(plan)

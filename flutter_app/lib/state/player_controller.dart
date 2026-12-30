@@ -3565,7 +3565,7 @@ class PlayerController extends ChangeNotifier {
     try {
       final feed = await podcastSubscribe(input: input);
       _libraryRevision++;
-      unawaited(_refreshPodcasts());
+      await _refreshPodcasts();
       notifyListeners();
       return feed;
     } catch (e) {

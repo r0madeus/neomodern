@@ -6,8 +6,9 @@ use super::key::is_normalized_key;
 use super::local::is_valid_preset;
 use super::pos;
 use super::{
-    Batch, EntryRecord, FavoriteRecord, ListenRecord, MAX_NAME_CHARS, MAX_PLAYLISTS, MAX_RECORDS,
-    MAX_STR_BYTES, PlaylistRecord, Result, SyncError,
+    Batch, EntryRecord, FavoriteRecord, ListenRecord, MAX_NAME_CHARS, MAX_PLAYLISTS,
+    MAX_PODCAST_SUBS, MAX_PODCAST_TEXT_BYTES, MAX_RECORDS, MAX_STR_BYTES, PlaylistRecord,
+    PodcastStateRecord, PodcastSubRecord, Result, SyncError,
 };
 use std::collections::HashSet;
 
@@ -24,6 +25,9 @@ pub fn check_batch(batch: &Batch) -> Result<()> {
     if batch.playlists.len() > MAX_PLAYLISTS {
         return Err(invalid("too many playlists"));
     }
+    if batch.podcast_subs.len() > MAX_PODCAST_SUBS {
+        return Err(invalid("too many podcasts"));
+    }
     unique(batch.favorites.iter().map(|f| f.key.as_str()), "favourite")?;
     unique(batch.playlists.iter().map(|p| p.uuid.as_str()), "playlist")?;
     unique(
@@ -31,10 +35,22 @@ pub fn check_batch(batch: &Batch) -> Result<()> {
         "playlist entry",
     )?;
     unique(batch.listens.iter().map(|l| l.uid.as_str()), "listen")?;
+    unique(
+        batch.podcast_subs.iter().map(|p| p.feed_url.as_str()),
+        "podcast",
+    )?;
+    let mut states = HashSet::new();
+    for st in &batch.podcast_states {
+        if !states.insert((st.feed_url.as_str(), st.episode_key.as_str())) {
+            return Err(SyncError::Invalid("duplicate podcast state".into()));
+        }
+    }
     batch.favorites.iter().try_for_each(favorite)?;
     batch.playlists.iter().try_for_each(playlist)?;
     batch.entries.iter().try_for_each(entry)?;
     batch.listens.iter().try_for_each(listen)?;
+    batch.podcast_subs.iter().try_for_each(podcast_sub)?;
+    batch.podcast_states.iter().try_for_each(podcast_state)?;
     Ok(())
 }
 
@@ -145,4 +161,57 @@ fn listen(l: &ListenRecord) -> Result<()> {
         return Err(invalid("negative listening time"));
     }
     Ok(())
+}
+
+fn podcast_text(s: &str, what: &str) -> Result<()> {
+    if s.len() > MAX_PODCAST_TEXT_BYTES {
+        return Err(SyncError::Invalid(format!("{what} too long")));
+    }
+    Ok(())
+}
+
+fn podcast_url(s: &str, what: &str) -> Result<()> {
+    if crate::podcast::validate_http_url(s).is_err() {
+        return Err(SyncError::Invalid(format!("malformed {what}")));
+    }
+    Ok(())
+}
+
+fn optional_podcast_url(s: Option<&str>, what: &str) -> Result<()> {
+    if let Some(s) = s {
+        podcast_url(s, what)?;
+    }
+    Ok(())
+}
+
+fn podcast_sub(p: &PodcastSubRecord) -> Result<()> {
+    podcast_url(&p.feed_url, "podcast feed URL")?;
+    podcast_text(&p.title, "podcast title")?;
+    podcast_text(&p.author, "podcast author")?;
+    optional_podcast_url(p.image_url.as_deref(), "podcast artwork URL")?;
+    optional_podcast_url(p.homepage_url.as_deref(), "podcast homepage URL")?;
+    if let Some(lang) = &p.language {
+        podcast_text(lang, "podcast language")?;
+    }
+    hlc(&p.meta_hlc)?;
+    hlc(&p.subscribed_hlc)?;
+    hlc(&p.auto_download_hlc)?;
+    hlc(&p.pinned_hlc)
+}
+
+fn podcast_state(s: &PodcastStateRecord) -> Result<()> {
+    podcast_url(&s.feed_url, "podcast feed URL")?;
+    if s.episode_key.trim().is_empty() {
+        return Err(invalid("empty podcast episode key"));
+    }
+    podcast_text(&s.episode_key, "podcast episode key")?;
+    podcast_url(&s.enclosure_url, "podcast enclosure URL")?;
+    if s.position_ms < 0 {
+        return Err(invalid("negative podcast position"));
+    }
+    if s.last_played_at.is_some_and(|v| v < 0) || s.played_at.is_some_and(|v| v < 0) {
+        return Err(invalid("negative podcast timestamp"));
+    }
+    optional_podcast_url(s.selected_enclosure_url.as_deref(), "podcast source URL")?;
+    hlc(&s.hlc)
 }

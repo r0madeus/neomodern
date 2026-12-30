@@ -69,6 +69,8 @@ class _MobileShellState extends State<MobileShell> {
   MobileNavTab _tab = MobileNavTab.home;
   final Set<MobileNavTab> _visitedTabs = {MobileNavTab.home};
   String _searchInitialQuery = '';
+  bool _searchInitialPodcastFilter = false;
+  int _searchTabNonce = 0;
 
   bool _hasAudioPermission = true;
   bool _requestingPermission = false;
@@ -406,6 +408,18 @@ class _MobileShellState extends State<MobileShell> {
     });
   }
 
+  void _openPodcastSearch(String query) {
+    _contentNavKey.currentState?.popUntil((r) => r.isFirst);
+    setState(() {
+      _searchInitialQuery = query;
+      _searchInitialPodcastFilter = true;
+      _searchTabNonce++;
+      _visitedTabs.add(MobileNavTab.search);
+      _tab = MobileNavTab.search;
+    });
+    _rootRev.value++;
+  }
+
   void _openPodcastShow(PlatformInt64 feedId) {
     _pushDetail(
       (_) => Scaffold(
@@ -439,6 +453,10 @@ class _MobileShellState extends State<MobileShell> {
     setState(() {
       if (next != MobileNavTab.search) {
         _searchInitialQuery = '';
+        _searchInitialPodcastFilter = false;
+      } else if (_tab != MobileNavTab.search) {
+        _searchInitialPodcastFilter = false;
+        _searchTabNonce++;
       }
       _visitedTabs.add(next);
       _tab = next;
@@ -472,6 +490,8 @@ class _MobileShellState extends State<MobileShell> {
             ? _SearchTab(
                 controller: ctrl,
                 initialQuery: _searchInitialQuery,
+                queryNonce: _searchTabNonce,
+                podcastFilter: _searchInitialPodcastFilter,
                 onOpenAlbum: _openAlbum,
                 onOpenArtist: _openArtist,
                 onOpenPlaylist: _openPlaylist,
@@ -494,6 +514,7 @@ class _MobileShellState extends State<MobileShell> {
                 onOpenOffline: _openOffline,
                 onOpenDownloads: _openDownloads,
                 onOpenSources: _openSources,
+                onSearchPodcasts: _openPodcastSearch,
               )
             : const SizedBox.shrink(),
       ],
@@ -1649,6 +1670,8 @@ class _SearchTab extends StatefulWidget {
   const _SearchTab({
     required this.controller,
     required this.initialQuery,
+    this.queryNonce = 0,
+    this.podcastFilter = false,
     required this.onOpenAlbum,
     required this.onOpenArtist,
     required this.onOpenPlaylist,
@@ -1659,6 +1682,8 @@ class _SearchTab extends StatefulWidget {
 
   final PlayerController controller;
   final String initialQuery;
+  final int queryNonce;
+  final bool podcastFilter;
   final ValueChanged<PlatformInt64> onOpenAlbum;
   final ValueChanged<String> onOpenArtist;
   final ValueChanged<PlatformInt64> onOpenPlaylist;
@@ -1719,6 +1744,7 @@ class _SearchTabState extends State<_SearchTab> {
     widget.controller.addListener(_onControllerChanged);
     unawaited(SearchHistoryStore.ensureLoaded());
     unawaited(_loadGenres());
+    if (widget.podcastFilter) _filter = SearchFilter.podcasts;
     if (widget.initialQuery.isNotEmpty) {
       unawaited(_runSearch(widget.initialQuery.trim()));
     }
@@ -1743,7 +1769,19 @@ class _SearchTabState extends State<_SearchTab> {
       _seenLibraryRevision = widget.controller.libraryRevision;
       widget.controller.addListener(_onControllerChanged);
     }
-    if (widget.initialQuery != oldWidget.initialQuery &&
+    if (widget.queryNonce != oldWidget.queryNonce) {
+      final q = widget.initialQuery.trim();
+      _searchCtrl.value = TextEditingValue(
+        text: q,
+        selection: TextSelection.collapsed(offset: q.length),
+      );
+      setState(() {
+        _filter = widget.podcastFilter
+            ? SearchFilter.podcasts
+            : SearchFilter.all;
+      });
+      if (q.isNotEmpty) unawaited(_runSearch(q));
+    } else if (widget.initialQuery != oldWidget.initialQuery &&
         widget.initialQuery != _searchCtrl.text) {
       _searchCtrl.text = widget.initialQuery;
       unawaited(_runSearch(widget.initialQuery.trim()));
@@ -2078,7 +2116,7 @@ class _SearchTabState extends State<_SearchTab> {
                       filled: false,
                       isDense: true,
                       contentPadding: EdgeInsets.zero,
-                      hintText: t('Songs, artists or albums'),
+                      hintText: t('Songs, artists, albums or podcasts'),
                       hintStyle: const TextStyle(
                         fontSize: 15,
                         color: AppTheme.zinc500,
@@ -2355,6 +2393,7 @@ class _SearchTabState extends State<_SearchTab> {
     return ListView(
       padding: EdgeInsets.only(bottom: mobileBottomClearance(context, ctrl)),
       children: [
+        if (_filter != SearchFilter.podcasts) ...[
         if (!hasVisibleLocal && _loadedQuery == query)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
@@ -2577,13 +2616,16 @@ class _SearchTabState extends State<_SearchTab> {
               onOpenAlbum: widget.onOpenAlbum,
             ),
         ],
-        PodcastSearchResults(
-          controller: ctrl,
-          query: query,
-          onOpenPodcastShow: widget.onOpenPodcastShow,
-          embeddedMobile: true,
-        ),
-        if (hasExternalSection) ...[
+        ],
+        if (_filter == SearchFilter.all ||
+            _filter == SearchFilter.podcasts)
+          PodcastSearchResults(
+            controller: ctrl,
+            query: query,
+            onOpenPodcastShow: widget.onOpenPodcastShow,
+            embeddedMobile: true,
+          ),
+        if (_filter != SearchFilter.podcasts && hasExternalSection) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
             child: Text(
@@ -2683,7 +2725,7 @@ class _SearchTabState extends State<_SearchTab> {
               ),
               ),
         ],
-        if (hasOnlineSection) ...[
+        if (_filter != SearchFilter.podcasts && hasOnlineSection) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Text(
@@ -3055,6 +3097,7 @@ class _LibraryTab extends StatefulWidget {
     required this.onOpenOffline,
     required this.onOpenDownloads,
     required this.onOpenSources,
+    required this.onSearchPodcasts,
   });
 
   final PlayerController controller;
@@ -3068,6 +3111,7 @@ class _LibraryTab extends StatefulWidget {
   final VoidCallback onOpenOffline;
   final VoidCallback onOpenDownloads;
   final VoidCallback onOpenSources;
+  final ValueChanged<String> onSearchPodcasts;
 
   @override
   State<_LibraryTab> createState() => _LibraryTabState();
@@ -3499,7 +3543,11 @@ class _LibraryTabState extends State<_LibraryTab> {
 
         if (_filter == _LibraryFilter.podcasts)
           Expanded(
-            child: PodcastsView(controller: ctrl, embeddedMobile: true),
+            child: PodcastsView(
+              controller: ctrl,
+              embeddedMobile: true,
+              onSearch: widget.onSearchPodcasts,
+            ),
           )
         else if (_filter == _LibraryFilter.songs)
           Expanded(

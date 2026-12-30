@@ -736,19 +736,24 @@ where
     let proof = Proof {
         mac: to_hex(&mac(&keys.server_mac_key, &keys.th)?),
     };
-    send_json(stream, &ServerMsg::Confirm(proof)).await?;
-    match recv_json::<_, ClientMsg>(stream).await? {
-        ClientMsg::Done => {}
-        ClientMsg::Confirm(_) => return Err(LinkError::Protocol("expected done")),
-    }
-    ticket.succeeded()?;
     let paired = Paired {
         peer_id: client.device_id,
         peer_name: client.device_name,
         secret: keys.secret,
     };
+    // Admit a Jam guest before sending the final confirmation: the client
+    // opens its session as soon as it sends Done, and the key must already be
+    // known to the server when that session handshake arrives. The exchange
+    // slot is still held (ticket is alive) during admit.
+    ticket.succeeded()?;
     if gate.is_some_and(|g| !g.admit(&paired)) {
+        let _ = send_json(stream, &ServerMsg::Error(ErrorCode::NotOpen)).await;
         return Err(LinkError::PairingNotOpen);
+    }
+    send_json(stream, &ServerMsg::Confirm(proof)).await?;
+    match recv_json::<_, ClientMsg>(stream).await? {
+        ClientMsg::Done => {}
+        ClientMsg::Confirm(_) => return Err(LinkError::Protocol("expected done")),
     }
     Ok(paired)
 }

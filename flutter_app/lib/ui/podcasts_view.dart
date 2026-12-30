@@ -45,6 +45,81 @@ String formatPodcastBytes(int bytes) {
   return '${(value / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
 }
 
+String _podcastMimeLabel(String? mime, String url) {
+  final raw = (mime ?? '').trim().toLowerCase();
+  if (raw.isNotEmpty) {
+    final base = raw.split(';').first.trim();
+    if (base == 'audio/mpeg' || base == 'audio/mp3') return 'MP3';
+    if (base == 'audio/mp4' ||
+        base == 'audio/m4a' ||
+        base == 'audio/x-m4a' ||
+        base == 'audio/aac' ||
+        base == 'audio/aacp') {
+      return 'AAC';
+    }
+    if (base == 'audio/opus' || (base == 'audio/ogg' && raw.contains('opus'))) {
+      return 'Opus';
+    }
+    if (base == 'audio/ogg' || base == 'application/ogg') return 'OGG';
+    if (base == 'audio/flac' || base == 'audio/x-flac') return 'FLAC';
+    if (base == 'audio/wav' || base == 'audio/x-wav' || base == 'audio/wave') {
+      return 'WAV';
+    }
+    if (base == 'video/mp4') return 'MP4';
+    if (base.contains('/')) return base.split('/').last.toUpperCase();
+    return base.toUpperCase();
+  }
+  final path = Uri.tryParse(url)?.path.toLowerCase() ?? url.toLowerCase();
+  if (path.endsWith('.mp3')) return 'MP3';
+  if (path.endsWith('.m4a') || path.endsWith('.aac')) return 'AAC';
+  if (path.endsWith('.opus')) return 'Opus';
+  if (path.endsWith('.ogg') || path.endsWith('.oga')) return 'OGG';
+  if (path.endsWith('.flac')) return 'FLAC';
+  if (path.endsWith('.wav')) return 'WAV';
+  if (path.endsWith('.mp4')) return 'MP4';
+  return '';
+}
+
+/// Short "MP3 · ~128 kbps · 42 MB" label for an episode's active source.
+/// Bitrate is the alternate's declared value when selected, otherwise derived
+/// from the enclosure size and duration (the feed rarely carries bitrate for
+/// the main enclosure).
+String formatPodcastQuality(UiPodcastEpisode ep) {
+  UiPodcastAlternateEnclosure? selectedAlt;
+  final selectedUrl = ep.selectedEnclosureUrl;
+  if (selectedUrl != null && selectedUrl.isNotEmpty) {
+    for (final alt in ep.alternates) {
+      if (alt.url == selectedUrl) {
+        selectedAlt = alt;
+        break;
+      }
+    }
+  }
+  final mime = selectedAlt?.mimeType ?? ep.mimeType;
+  final url = selectedAlt?.url ?? ep.enclosureUrl;
+  final label = _podcastMimeLabel(mime, url);
+  int? bitrateKbps;
+  if (selectedAlt?.bitrate != null && selectedAlt!.bitrate! > 0) {
+    bitrateKbps = (selectedAlt.bitrate! / 1000).round();
+  } else if (selectedAlt == null &&
+      ep.sizeBytes != null &&
+      ep.sizeBytes! > 0 &&
+      ep.durationMs != null &&
+      ep.durationMs! > 0) {
+    final bitsPerMs = ep.sizeBytes! * 8 / ep.durationMs!;
+    final kbps = bitsPerMs.round();
+    if (kbps >= 16 && kbps <= 4096) bitrateKbps = kbps;
+  }
+  final parts = <String>[
+    if (label.isNotEmpty) label,
+    if (bitrateKbps != null)
+      selectedAlt?.bitrate != null ? '$bitrateKbps kbps' : '~$bitrateKbps kbps',
+    if (selectedAlt == null && ep.sizeBytes != null && ep.sizeBytes! > 0)
+      formatPodcastBytes(ep.sizeBytes!),
+  ];
+  return parts.join(' · ');
+}
+
 bool _looksLikePodcastInput(String raw) {
   final value = raw.trim().toLowerCase();
   return value.startsWith('http://') ||
@@ -60,6 +135,7 @@ class PodcastsView extends StatefulWidget {
     this.initialFeedId,
     this.externalFeedId,
     this.externalNonce = 0,
+    this.onSearch,
     this.onClose,
   });
 
@@ -68,6 +144,7 @@ class PodcastsView extends StatefulWidget {
   final PlatformInt64? initialFeedId;
   final PlatformInt64? externalFeedId;
   final int externalNonce;
+  final ValueChanged<String>? onSearch;
   final VoidCallback? onClose;
 
   @override
@@ -79,10 +156,6 @@ class _PodcastsViewState extends State<PodcastsView> {
   int _section = 0; // 0 shows, 1 latest, 2 in progress, 3 downloads
   bool _loading = true;
   bool _busy = false;
-  bool _searchingDirectory = false;
-  List<UiPodcastDirectoryShow> _directory = const [];
-  bool _directoryActive = false;
-  final Set<int> _subscribing = {};
   List<UiPodcastFeed> _shows = const [];
   List<UiPodcastEpisode> _downloads = const [];
   UiPodcastStorageInfo? _storage;
@@ -120,8 +193,13 @@ class _PodcastsViewState extends State<PodcastsView> {
     if (widget.externalFeedId != null &&
         (oldWidget.externalNonce != widget.externalNonce ||
             oldWidget.externalFeedId != widget.externalFeedId)) {
-      _selectedFeedId = widget.externalFeedId;
-      unawaited(_loadSelectedFeed(widget.externalFeedId!));
+      final feedId = widget.externalFeedId!;
+      _selectedFeedId = feedId;
+      final matches = widget.controller.podcastShows.where(
+        (s) => s.id == feedId,
+      );
+      _selectedFeed = matches.isEmpty ? null : matches.first;
+      unawaited(_loadSelectedFeed(feedId));
       setState(() {});
     }
   }
@@ -175,25 +253,15 @@ class _PodcastsViewState extends State<PodcastsView> {
 
   Future<void> _handleSearch() async {
     final raw = _searchCtrl.text.trim();
-    if (raw.isEmpty || _busy) return;
+    if (raw.isEmpty) return;
     if (_looksLikePodcastInput(raw)) {
       await _subscribeFeed(raw);
       return;
     }
-    setState(() {
-      _searchingDirectory = true;
-      _directoryActive = true;
-      _directory = const [];
-    });
-    final results = await ctrl.searchPodcastsDirectory(raw);
-    if (!mounted) return;
-    setState(() {
-      _searchingDirectory = false;
-      _directory = results ?? const [];
-    });
-    if (results != null && results.isEmpty) {
-      _showSnack(t('No podcasts found.'));
-    }
+    // Show discovery lives in the single global Search screen; typing a
+    // show name here hands the query over to it (with the Podcasts filter).
+    _searchCtrl.clear();
+    widget.onSearch?.call(raw);
   }
 
   Future<void> _subscribeFeed(String input) async {
@@ -205,23 +273,8 @@ class _PodcastsViewState extends State<PodcastsView> {
       _busy = false;
       if (feed != null) {
         _searchCtrl.clear();
-        _directoryActive = false;
-        _directory = const [];
       }
     });
-    if (feed != null) {
-      _showSnack(t('Subscribed to {title}', {'title': feed.title}));
-      await _reload();
-    }
-  }
-
-  Future<void> _subscribeDirectoryShow(UiPodcastDirectoryShow show) async {
-    final feedUrl = show.feedUrl;
-    if (feedUrl == null || _subscribing.contains(show.hashCode)) return;
-    setState(() => _subscribing.add(show.hashCode));
-    final feed = await ctrl.subscribePodcast(feedUrl);
-    if (!mounted) return;
-    setState(() => _subscribing.remove(show.hashCode));
     if (feed != null) {
       _showSnack(t('Subscribed to {title}', {'title': feed.title}));
       await _reload();
@@ -625,7 +678,7 @@ class _PodcastsViewState extends State<PodcastsView> {
                           border: InputBorder.none,
                           isDense: true,
                           hintText: t(
-                            'Search podcasts or paste an RSS / Apple Podcasts link',
+                            'Search podcasts in Search, or paste an RSS / Apple Podcasts link',
                           ),
                           hintStyle: const TextStyle(
                             fontSize: 13,
@@ -634,7 +687,7 @@ class _PodcastsViewState extends State<PodcastsView> {
                         ),
                       ),
                     ),
-                    if (_busy || _searchingDirectory)
+                    if (_busy)
                       const SizedBox(
                         width: 16,
                         height: 16,
@@ -691,146 +744,45 @@ class _PodcastsViewState extends State<PodcastsView> {
           ),
         ),
         Expanded(
-          child: _directoryActive
-              ? _buildDirectory(hPad)
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 10),
-                      child: Row(
-                        children: [
-                          _PodcastChip(
-                            label: t('Shows'),
-                            active: _section == 0,
-                            onTap: () => setState(() => _section = 0),
-                          ),
-                          const SizedBox(width: 8),
-                          _PodcastChip(
-                            label: t('Latest'),
-                            active: _section == 1,
-                            onTap: () => setState(() => _section = 1),
-                          ),
-                          const SizedBox(width: 8),
-                          _PodcastChip(
-                            label: t('In Progress'),
-                            active: _section == 2,
-                            onTap: () => setState(() => _section = 2),
-                          ),
-                          const SizedBox(width: 8),
-                          _PodcastChip(
-                            label: t('Downloads'),
-                            active: _section == 3,
-                            onTap: () => setState(() => _section = 3),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(child: _buildSection(hPad)),
-                  ],
-                ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDirectory(double hPad) {
-    if (_searchingDirectory) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (_directory.isEmpty) {
-      return Center(
-        child: Text(
-          t('No podcasts found.'),
-          style: const TextStyle(color: AppTheme.zinc400),
-        ),
-      );
-    }
-    return ListView.builder(
-      padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 120),
-      itemCount: _directory.length,
-      itemBuilder: (context, index) {
-        final show = _directory[index];
-        final busy = _subscribing.contains(show.hashCode);
-        return Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: AppTheme.zinc900,
-            borderRadius: BorderRadius.circular(AppTheme.radiusXs),
-            border: Border.all(color: AppTheme.hairline),
-          ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PodcastRemoteImage(
-                controller: ctrl,
-                url: show.artworkUrl,
-                size: 56,
-                iconSize: 22,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 10),
+                child: Row(
                   children: [
-                    Text(
-                      show.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.zinc100,
-                      ),
+                    _PodcastChip(
+                      label: t('Shows'),
+                      active: _section == 0,
+                      onTap: () => setState(() => _section = 0),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      [
-                        if (show.author.isNotEmpty) show.author,
-                        if (show.genre != null && show.genre!.isNotEmpty)
-                          show.genre!,
-                        if (show.episodeCount != null)
-                          t('{n} episodes', {'n': show.episodeCount}),
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.zinc400,
-                      ),
+                    const SizedBox(width: 8),
+                    _PodcastChip(
+                      label: t('Latest'),
+                      active: _section == 1,
+                      onTap: () => setState(() => _section = 1),
+                    ),
+                    const SizedBox(width: 8),
+                    _PodcastChip(
+                      label: t('In Progress'),
+                      active: _section == 2,
+                      onTap: () => setState(() => _section = 2),
+                    ),
+                    const SizedBox(width: 8),
+                    _PodcastChip(
+                      label: t('Downloads'),
+                      active: _section == 3,
+                      onTap: () => setState(() => _section = 3),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              TextButton(
-                onPressed: (busy || show.feedUrl == null)
-                    ? null
-                    : () => _subscribeDirectoryShow(show),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppTheme.editorialInk,
-                  backgroundColor: AppTheme.editorialPaper,
-                  visualDensity: VisualDensity.compact,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppTheme.radiusXs),
-                  ),
-                ),
-                child: busy
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(
-                        t('Subscribe'),
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-              ),
+              Expanded(child: _buildSection(hPad)),
             ],
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 
@@ -1970,6 +1922,7 @@ class _PodcastEpisodeRowState extends State<_PodcastEpisodeRow> {
                     ep.feedTitle,
                     formatPodcastDate(ep.publishedAt),
                     formatPodcastDuration(ep.durationMs),
+                    formatPodcastQuality(ep),
                   ].where((s) => s.isNotEmpty).join(' · '),
                   style: AppTheme.monoStyle(
                     fontSize: 11,
@@ -2115,6 +2068,16 @@ class _PodcastEpisodeRowState extends State<_PodcastEpisodeRow> {
                         ),
                       ],
                     ),
+                    if (formatPodcastQuality(ep).isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        formatPodcastQuality(ep),
+                        style: AppTheme.monoStyle(
+                          fontSize: 10,
+                          color: AppTheme.zinc500,
+                        ),
+                      ),
+                    ],
                     if (ep.descriptionText.trim().isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(
@@ -2717,11 +2680,35 @@ class _PodcastSourcesDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selected = episode.selectedEnclosureUrl ?? episode.enclosureUrl;
+    String sourceInfo(String? mime, String url, int? bitrate, int? sizeBytes) {
+      final parts = <String>[];
+      final label = _podcastMimeLabel(mime, url);
+      if (label.isNotEmpty) parts.add(label);
+      if (bitrate != null && bitrate > 0) {
+        parts.add('${(bitrate / 1000).round().clamp(1, 99999)} kbps');
+      } else if (sizeBytes != null &&
+          sizeBytes > 0 &&
+          episode.durationMs != null &&
+          episode.durationMs! > 0) {
+        final kbps = (sizeBytes * 8 / episode.durationMs!).round();
+        if (kbps >= 16 && kbps <= 4096) parts.add('~$kbps kbps');
+      }
+      if (sizeBytes != null && sizeBytes > 0) {
+        parts.add(formatPodcastBytes(sizeBytes));
+      }
+      return parts.join(' · ');
+    }
+
     final options = <(String, String, String)>[
       (
         episode.enclosureUrl,
         t('Original source'),
-        [episode.mimeType ?? ''].where((s) => s.isNotEmpty).join(' · '),
+        sourceInfo(
+          episode.mimeType,
+          episode.enclosureUrl,
+          null,
+          episode.sizeBytes,
+        ),
       ),
       for (final a in episode.alternates)
         (
@@ -2729,11 +2716,7 @@ class _PodcastSourcesDialog extends StatelessWidget {
           (a.title != null && a.title!.trim().isNotEmpty)
               ? a.title!.trim()
               : t('Alternate source'),
-          [
-            if (a.mimeType != null && a.mimeType!.isNotEmpty) a.mimeType!,
-            if (a.bitrate != null)
-              '${(a.bitrate! / 1000).round().clamp(1, 99999)} kbps',
-          ].join(' · '),
+          sourceInfo(a.mimeType, a.url, a.bitrate, null),
         ),
     ];
     return _PodcastDialogFrame(
@@ -2928,6 +2911,7 @@ class _PodcastSearchResultsState extends State<PodcastSearchResults> {
   String _searchedQuery = '';
   List<UiPodcastDirectoryShow> _results = const [];
   final Set<String> _busy = {};
+  final Set<String> _following = {};
 
   PlayerController get ctrl => widget.controller;
 
@@ -2991,7 +2975,13 @@ class _PodcastSearchResultsState extends State<PodcastSearchResults> {
     setState(() => _busy.add(busyKey));
     final feed = await ctrl.subscribePodcast(input);
     if (!mounted) return;
-    setState(() => _busy.remove(busyKey));
+    setState(() {
+      _busy.remove(busyKey);
+      if (feed != null) {
+        _following.add(input);
+        _following.add(feed.feedUrl);
+      }
+    });
     if (feed != null && widget.onOpenPodcastShow != null) {
       widget.onOpenPodcastShow!(feed.id);
     }
@@ -3022,6 +3012,7 @@ class _PodcastSearchResultsState extends State<PodcastSearchResults> {
         final followedUrls = {
           for (final s in ctrl.podcastShows)
             if (s.feedUrl.isNotEmpty) s.feedUrl,
+          ..._following,
         };
         final directory = _results
             .where(
@@ -3213,7 +3204,10 @@ class _PodcastSearchTile extends StatelessWidget {
               const SizedBox(
                 width: 16,
                 height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppTheme.accent400,
+                ),
               )
             else if (trailingLabel != null)
               TextButton(

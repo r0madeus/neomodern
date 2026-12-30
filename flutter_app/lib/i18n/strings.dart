@@ -211,6 +211,7 @@ class AppStrings {
 
     // Songs view
     'Search songs, artists, albums...': 'Şarkı, sanatçı, albüm ara...',
+    'Search songs, artists, albums, podcasts...': 'Şarkı, sanatçı, albüm, podcast ara...',
     'No matching songs found.': 'Eşleşen şarkı bulunamadı.',
     'No songs in library yet.': 'Kütüphanede henüz şarkı yok.',
     'Add Music Folder in Settings': 'Ayarlar\'dan Müzik Klasörü Ekle',
@@ -964,6 +965,7 @@ class AppStrings {
     'Recents': 'Son eklenenler',
     'Alphabetical': 'Alfabetik',
     'Songs, artists or albums': 'Şarkı, sanatçı veya albüm ara',
+    'Songs, artists, albums or podcasts': 'Şarkı, sanatçı, albüm veya podcast ara',
     'Complete missing tags': 'Eksik etiketleri tamamla',
     'Scan albums and tracks with missing covers, years, or artist/album tags via MusicBrainz':
         'Kapak, yıl veya sanatçı/albüm etiketi eksik kayıtları MusicBrainz ile toplu tara',
@@ -1014,8 +1016,8 @@ class AppStrings {
     'Auto-complete missing tags and covers via MusicBrainz and follow live lyrics.':
         'Eksik etiket ve kapakları MusicBrainz ile tamamla, canlı şarkı sözlerini takip et.',
     'Profiles & Wi-Fi sync': 'Profiller ve Wi-Fi senkronizasyon',
-    'Keep separate favorites per profile and sync or remote-control across devices.':
-        'Her profil için ayrı favoriler tut, cihazlar arası senkronize et veya uzaktan kontrol et.',
+    'Keep separate favorites and podcasts per profile and sync or remote-control across devices.':
+        'Her profil için ayrı favoriler ve podcastler tut, cihazlar arası senkronize et veya uzaktan kontrol et.',
     'Choose profile photo': 'Profil fotoğrafı seç',
     'Welcome, {name}!': 'Hoş geldin, {name}!',
     'Your personal listening space is ready.':
@@ -1041,10 +1043,10 @@ class AppStrings {
     'Rename Profile': 'Profili Yeniden Adlandır',
     'Profile name': 'Profil adı',
     'Delete Profile': 'Profili Sil',
-    'Delete "{name}" and its favorites, playlists, and listening history?':
-        '"{name}" profilini ve favorileri, çalma listeleri ile dinleme geçmişini silmek istiyor musun?',
-    'Each profile keeps its own queue, favorites, playlists, and listening history.':
-        'Her profil kendi sırasını, favorilerini, çalma listelerini ve dinleme geçmişini ayrı tutar.',
+    'Delete "{name}" and its favorites, podcasts, playlists, and listening history?':
+        '"{name}" profilini ve favorileri, podcastleri, çalma listeleri ile dinleme geçmişini silmek istiyor musun?',
+    'Each profile keeps its own queue, favorites, podcasts, playlists, and listening history.':
+        'Her profil kendi sırasını, favorilerini, podcastlerini, çalma listelerini ve dinleme geçmişini ayrı tutar.',
     'PIN protected': 'PIN korumalı',
     'Change / Clear PIN': 'PIN değiştir / kaldır',
     'Set PIN': 'PIN koy',
@@ -1358,6 +1360,7 @@ class AppStrings {
     'Export OPML': 'OPML dışa aktar',
     'Refresh all': 'Tümünü yenile',
     'Search podcasts or paste an RSS / Apple Podcasts link': 'Podcast ara veya RSS / Apple Podcasts bağlantısı yapıştır',
+    'Search podcasts in Search, or paste an RSS / Apple Podcasts link': 'Search ekranında podcast ara veya RSS / Apple Podcasts bağlantısı yapıştır',
     'Shows': 'Programlar',
     'Latest': 'Son Bölümler',
     'In Progress': 'Devam Edenler',

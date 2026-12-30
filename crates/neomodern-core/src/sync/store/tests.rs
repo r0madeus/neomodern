@@ -7,7 +7,7 @@ use super::key::Resolver;
 use super::rows::{self, ENTRY_COLS};
 use super::*;
 use crate::library::{NewListenEvent, ProfileId, db};
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet};
 
 // --- test devices -----------------------------------------------------------
@@ -2038,6 +2038,459 @@ fn migration_v14_to_v15_keeps_sync_rows_in_profile_one() {
         let pk: i64 =
             count("SELECT COUNT(*) FROM pragma_table_info('sync_favorites') WHERE pk > 0");
         assert_eq!(pk, 2);
+        assert_eq!(
+            count("PRAGMA user_version"),
+            crate::library::db::SCHEMA_VERSION
+        );
+        assert_eq!(count("SELECT COUNT(*) FROM pragma_foreign_key_check"), 0);
+    }
+}
+
+// --- podcasts (schema v25) -------------------------------------------------
+
+fn add_podcast_feed(
+    dev: &Device,
+    feed_url: &str,
+    title: &str,
+    image_url: &str,
+    homepage_url: &str,
+) -> i64 {
+    let now = dev.secs();
+    dev.conn
+        .execute(
+            "INSERT INTO podcast_feeds(
+                 feed_url, canonical_url, title, author, description, homepage_url, language,
+                 explicit, image_url, categories_json, next_refresh_at, created_at, updated_at)
+             VALUES (?1, ?1, ?2, 'Author', 'Desc', ?3, 'tr', 0, ?4, '[]', 0, ?5, ?5)",
+            rusqlite::params![feed_url, title, homepage_url, image_url, now],
+        )
+        .unwrap();
+    dev.conn.last_insert_rowid()
+}
+
+fn add_podcast_episode(
+    dev: &Device,
+    feed_url: &str,
+    guid_key: &str,
+    enclosure_url: &str,
+    alternate_url: &str,
+) -> i64 {
+    let feed_id: i64 = dev
+        .conn
+        .query_row(
+            "SELECT id FROM podcast_feeds WHERE feed_url = ?1",
+            [feed_url],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let now = dev.secs();
+    let alternates = serde_json::json!([
+        {"url": alternate_url, "title": "Alternate", "mimeType": "audio/mpeg"}
+    ])
+    .to_string();
+    dev.conn
+        .execute(
+            "INSERT INTO podcast_episodes(
+                 feed_id, guid_key, guid, title, description_text, enclosure_url, duration_ms,
+                 alternates_json, first_seen_at, updated_at)
+             VALUES (?1, ?2, ?2, 'Episode 1', '', ?3, 600000, ?4, ?5, ?5)",
+            rusqlite::params![feed_id, guid_key, enclosure_url, alternates, now],
+        )
+        .unwrap();
+    dev.conn.last_insert_rowid()
+}
+
+fn set_podcast_sub(
+    dev: &Device,
+    profile: ProfileId,
+    feed_url: &str,
+    auto_download: bool,
+    pinned: bool,
+) {
+    let feed_id: i64 = dev
+        .conn
+        .query_row(
+            "SELECT id FROM podcast_feeds WHERE feed_url = ?1",
+            [feed_url],
+            |r| r.get(0),
+        )
+        .unwrap();
+    dev.conn
+        .execute(
+            "INSERT INTO podcast_subscriptions(profile_id, feed_id, subscribed_at, auto_download,
+                                               pinned)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(profile_id, feed_id) DO UPDATE SET
+                 auto_download = excluded.auto_download, pinned = excluded.pinned",
+            rusqlite::params![
+                profile.0,
+                feed_id,
+                dev.secs(),
+                i64::from(auto_download),
+                i64::from(pinned)
+            ],
+        )
+        .unwrap();
+}
+
+fn set_podcast_state(
+    dev: &Device,
+    profile: ProfileId,
+    episode_id: i64,
+    position_ms: i64,
+    completed: bool,
+    played_at: Option<i64>,
+    selected: Option<&str>,
+) {
+    dev.conn
+        .execute(
+            "INSERT INTO podcast_episode_state(
+                 profile_id, episode_id, position_ms, completed, last_played_at, played_at,
+                 selected_enclosure_url)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(profile_id, episode_id) DO UPDATE SET
+                 position_ms = excluded.position_ms, completed = excluded.completed,
+                 last_played_at = excluded.last_played_at, played_at = excluded.played_at,
+                 selected_enclosure_url = excluded.selected_enclosure_url",
+            rusqlite::params![
+                profile.0,
+                episode_id,
+                position_ms,
+                i64::from(completed),
+                dev.secs(),
+                played_at,
+                selected
+            ],
+        )
+        .unwrap();
+}
+
+fn podcast_sub_exists(conn: &Connection, profile: ProfileId, feed_url: &str) -> bool {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM podcast_subscriptions s
+                       JOIN podcast_feeds f ON f.id = s.feed_id
+                       WHERE s.profile_id = ?1 AND f.feed_url = ?2)",
+        rusqlite::params![profile.0, feed_url],
+        |r| r.get::<_, bool>(0),
+    )
+    .unwrap()
+}
+
+fn local_podcast_state(conn: &Connection, episode_id: i64) -> Option<(i64, bool, Option<String>)> {
+    conn.query_row(
+        "SELECT position_ms, completed, selected_enclosure_url
+         FROM podcast_episode_state WHERE profile_id = 1 AND episode_id = ?1",
+        [episode_id],
+        |r| Ok((r.get(0)?, r.get::<_, i64>(1)? != 0, r.get(2)?)),
+    )
+    .optional()
+    .unwrap()
+}
+
+#[test]
+fn podcast_subscriptions_and_state_sync_across_devices() {
+    let mut a = Device::new("PC");
+    let mut b = Device::new("Phone");
+    pair(&a, &b);
+    let feed_url = "https://example.com/feed.xml";
+    let guid_key = "ep-guid-1";
+    let enclosure = "https://cdn.example/ep1.mp3";
+    let alternate = "https://cdn.example/alt.mp3";
+    let feed_id = add_podcast_feed(
+        &a,
+        feed_url,
+        "Show A",
+        "https://cdn.example/art.jpg",
+        "https://example.com",
+    );
+    let ep_id = add_podcast_episode(&a, feed_url, guid_key, enclosure, alternate);
+    set_podcast_sub(&a, ProfileId::FIRST, feed_url, true, true);
+    set_podcast_state(
+        &a,
+        ProfileId::FIRST,
+        ep_id,
+        120_000,
+        false,
+        None,
+        Some(alternate),
+    );
+    a.tick(1_000);
+    pull(&b, &a);
+    // B got the show metadata and subscription even without fetching the feed.
+    let (title, author, image, homepage, auto_download, pinned): (
+        String,
+        String,
+        Option<String>,
+        Option<String>,
+        bool,
+        bool,
+    ) = b
+        .conn
+        .query_row(
+            "SELECT f.title, f.author, f.image_url, f.homepage_url, s.auto_download, s.pinned
+             FROM podcast_subscriptions s JOIN podcast_feeds f ON f.id = s.feed_id
+             WHERE s.profile_id = 1 AND f.feed_url = ?1",
+            [feed_url],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get::<_, i64>(4)? != 0,
+                    r.get::<_, i64>(5)? != 0,
+                ))
+            },
+        )
+        .unwrap();
+    assert_eq!(title, "Show A");
+    assert_eq!(author, "Author");
+    assert_eq!(image.as_deref(), Some("https://cdn.example/art.jpg"));
+    assert_eq!(homepage.as_deref(), Some("https://example.com/"));
+    assert!(auto_download && pinned);
+    assert!(podcast_sub_exists(&b.conn, ProfileId::FIRST, feed_url));
+    // B has not fetched the episode yet: the state waits in the sync table.
+    let pending: i64 = b
+        .conn
+        .query_row(
+            "SELECT COUNT(*) FROM sync_podcast_states WHERE feed_url = ?1 AND episode_key = ?2",
+            [feed_url, guid_key],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(pending, 1);
+    // A feed refresh adds the episode; the next capture resolves the waiting state.
+    let b_ep = add_podcast_episode(&b, feed_url, guid_key, enclosure, alternate);
+    let report = b.capture();
+    assert!(report.local_changed);
+    assert_eq!(
+        local_podcast_state(&b.conn, b_ep),
+        Some((120_000, false, Some(alternate.into())))
+    );
+    // Capture after materialise is a no-op (no restamping ping-pong).
+    let again = b.capture();
+    assert_eq!(again.stamped, 0);
+    assert!(!again.local_changed);
+
+    // B advances playback and toggles auto-download; A converges.
+    set_podcast_state(
+        &b,
+        ProfileId::FIRST,
+        b_ep,
+        300_000,
+        true,
+        Some(b.secs()),
+        None,
+    );
+    set_podcast_sub(&b, ProfileId::FIRST, feed_url, false, false);
+    b.tick(1_000);
+    pull(&a, &b);
+    assert_eq!(
+        local_podcast_state(&a.conn, ep_id),
+        Some((300_000, true, None))
+    );
+    let flags: (bool, bool) = a
+        .conn
+        .query_row(
+            "SELECT auto_download, pinned FROM podcast_subscriptions s
+             JOIN podcast_feeds f ON f.id = s.feed_id
+             WHERE s.profile_id = 1 AND f.feed_url = ?1",
+            [feed_url],
+            |r| Ok((r.get::<_, i64>(0)? != 0, r.get::<_, i64>(1)? != 0)),
+        )
+        .unwrap();
+    assert_eq!(flags, (false, false));
+
+    // Unsubscribe on A propagates to B's subscription, but never deletes the
+    // feed/episode rows or playback state.
+    a.tick(1_000);
+    a.conn
+        .execute(
+            "DELETE FROM podcast_subscriptions WHERE profile_id = 1 AND feed_id = ?1",
+            [feed_id],
+        )
+        .unwrap();
+    pull(&b, &a);
+    assert!(!podcast_sub_exists(&b.conn, ProfileId::FIRST, feed_url));
+    let got_episode: i64 = b
+        .conn
+        .query_row(
+            "SELECT COUNT(*) FROM podcast_episodes WHERE id = ?1",
+            [b_ep],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(got_episode, 1);
+    assert_eq!(
+        local_podcast_state(&b.conn, b_ep),
+        Some((300_000, true, None))
+    );
+}
+
+#[test]
+fn podcast_sync_ignores_an_unknown_selected_stream() {
+    let a = Device::new("PC");
+    let b = Device::new("Phone");
+    pair(&a, &b);
+    let feed_url = "https://example.com/feed.xml";
+    let guid_key = "ep-guid-2";
+    let enclosure = "https://cdn.example/ep2.mp3";
+    let alternate = "https://cdn.example/alt2.mp3";
+    add_podcast_feed(
+        &a,
+        feed_url,
+        "Show B",
+        "https://cdn.example/art2.jpg",
+        "https://example.com",
+    );
+    let ep_a = add_podcast_episode(&a, feed_url, guid_key, enclosure, alternate);
+    set_podcast_sub(&a, ProfileId::FIRST, feed_url, false, false);
+    // A stale/foreign selected stream must not make B stream an arbitrary URL.
+    set_podcast_state(
+        &a,
+        ProfileId::FIRST,
+        ep_a,
+        10_000,
+        false,
+        None,
+        Some("https://evil.example/stream.mp3"),
+    );
+    a.capture();
+    pull(&b, &a);
+    let b_ep = add_podcast_episode(&b, feed_url, guid_key, enclosure, alternate);
+    b.capture();
+    assert_eq!(
+        local_podcast_state(&b.conn, b_ep),
+        Some((10_000, false, None))
+    );
+}
+
+#[test]
+fn podcast_sync_stays_within_the_bound_profile() {
+    let a = Device::new("PC");
+    let b = Device::new("Phone");
+    let second = b.add_profile("Second");
+    pair(&a, &b);
+    let feed_url = "https://example.com/feed.xml";
+    add_podcast_feed(
+        &a,
+        feed_url,
+        "Show",
+        "https://cdn.example/art.jpg",
+        "https://example.com",
+    );
+    set_podcast_sub(&a, ProfileId::FIRST, feed_url, false, false);
+    a.capture();
+    pull(&b, &a);
+    assert!(podcast_sub_exists(&b.conn, ProfileId::FIRST, feed_url));
+    assert!(!podcast_sub_exists(&b.conn, second, feed_url));
+    // A second profile on the same device has its own subscription row.
+    set_podcast_sub(&b, second, feed_url, true, false);
+    b.capture();
+    assert!(podcast_sub_exists(&b.conn, second, feed_url));
+}
+
+#[test]
+fn podcast_records_are_validated() {
+    let dev = Device::new("PC");
+    let other = Device::new("Phone");
+    let mut batch = Batch {
+        from_device: other.id.clone(),
+        upto_seq: 1,
+        ..Batch::default()
+    };
+    dev.capture();
+    // Old batches without podcast fields still parse (serde default).
+    let empty: Batch = serde_json::from_str(
+        r#"{
+        "fromDevice":"0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+        "uptoSeq":0,"more":false,"favorites":[],"playlists":[],"entries":[],"listens":[]
+    }"#,
+    )
+    .unwrap();
+    assert!(empty.podcast_subs.is_empty() && empty.podcast_states.is_empty());
+
+    let hlc = Hlc {
+        wall_ms: 1_700_000_000_000,
+        counter: 0,
+        device: other.id.clone(),
+    }
+    .encode();
+    let valid_sub = PodcastSubRecord {
+        feed_url: "https://example.com/feed.xml".into(),
+        title: "Show".into(),
+        author: "Author".into(),
+        image_url: None,
+        homepage_url: None,
+        language: None,
+        explicit: false,
+        meta_hlc: hlc.clone(),
+        subscribed: true,
+        subscribed_hlc: hlc.clone(),
+        auto_download: false,
+        auto_download_hlc: hlc.clone(),
+        pinned: false,
+        pinned_hlc: hlc.clone(),
+    };
+    batch.podcast_subs.push(valid_sub.clone());
+    check_batch(&batch).unwrap();
+
+    let mut bad_url = valid_sub.clone();
+    bad_url.feed_url = "javascript:alert(1)".into();
+    batch.podcast_subs[0] = bad_url;
+    assert!(check_batch(&batch).is_err());
+
+    let mut dup = batch.clone();
+    dup.podcast_subs = vec![valid_sub.clone(), valid_sub.clone()];
+    assert!(check_batch(&dup).is_err());
+
+    let mut bad_state = Batch {
+        from_device: other.id.clone(),
+        upto_seq: 1,
+        ..Batch::default()
+    };
+    bad_state.podcast_states.push(PodcastStateRecord {
+        feed_url: "https://example.com/feed.xml".into(),
+        episode_key: "ep-1".into(),
+        enclosure_url: "https://cdn.example/ep.mp3".into(),
+        position_ms: -1,
+        completed: false,
+        last_played_at: None,
+        played_at: None,
+        selected_enclosure_url: None,
+        hlc,
+    });
+    assert!(check_batch(&bad_state).is_err());
+    bad_state.podcast_states[0].position_ms = 10;
+    bad_state.podcast_states[0].selected_enclosure_url = Some("ftp://example.com/a.mp3".into());
+    assert!(check_batch(&bad_state).is_err());
+}
+
+#[test]
+fn migration_v24_to_v25_creates_podcast_sync_tables() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("v24.sqlite3");
+    {
+        let conn = Connection::open(&path).unwrap();
+        db::init(&conn).unwrap();
+        conn.execute_batch(
+            "DROP TABLE sync_podcast_states;
+             DROP TABLE sync_podcast_subs;
+             PRAGMA user_version = 24;",
+        )
+        .unwrap();
+    }
+    for _ in 0..2 {
+        let conn = Connection::open(&path).unwrap();
+        db::init(&conn).unwrap();
+        let count = |sql: &str| -> i64 { conn.query_row(sql, [], |r| r.get(0)).unwrap() };
+        for table in ["sync_podcast_subs", "sync_podcast_states"] {
+            assert_eq!(
+                count(&format!("SELECT COUNT(*) FROM {table}")),
+                0,
+                "{table}"
+            );
+        }
         assert_eq!(
             count("PRAGMA user_version"),
             crate::library::db::SCHEMA_VERSION

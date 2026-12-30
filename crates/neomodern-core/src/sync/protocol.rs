@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 /// Version of the sync payload (these messages and the batch format). Both
 /// sides must use the same one; a mismatch stops with "update the app".
-pub const SYNC_VERSION: u32 = 1;
+pub const SYNC_VERSION: u32 = 2;
 
 /// Largest serialised message this side sends. The link carries up to
 /// 1 MiB; the margin covers the JSON envelope.

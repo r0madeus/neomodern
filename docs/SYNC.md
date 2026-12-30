@@ -6,9 +6,11 @@ design every change to `src-tauri/src/sync/` must follow.
 ## Goals
 
 1. **Data sync** between the owner's own devices on the same Wi-Fi:
-   favourites, playlists (name, cover preset, songs, order, "date added")
-   and listening history. Audio files, tags, covers and settings are **not**
-   synced.
+   favourites, playlists (name, cover preset, songs, order, "date added"),
+   listening history, podcast subscriptions (show metadata,
+   auto-download/pinned flags, unsubscribe tombstones) and per-profile
+   podcast episode state (progress, completion, selected stream). Audio
+   files, episode downloads, tags, covers and settings are **not** synced.
 2. **Remote control**: the phone shows what the PC is playing and controls
    it (play/pause, next/previous, seek, volume, shuffle/repeat, jump to a
    queue entry).
@@ -68,7 +70,7 @@ is **kept as unresolved** in the sync tables and becomes visible as soon as
 the song appears in the library. Nothing is ever dropped because a song is
 missing on one device.
 
-## Replicated state (schema v13, `sync_*` tables)
+## Replicated state (schema v25, `sync_*` tables)
 
 The existing tables (`favorites`, `playlists`, `playlist_tracks`,
 `listen_events`) stay exactly as they are and keep being what the app reads
@@ -86,6 +88,8 @@ local tables). No existing code path has to change.
 | `sync_peers` | device_id | local only: name, secret, last seq sent/received, last sync |
 | `sync_meta` | key/value | local only: device_id, device name, hlc state, seq; `peer_address:<device_id>` = the paired computer's `ip:port` (phone side); `device_id:profile:<id>` = the link id of a non-first phone profile (K25); `peer_wire:<key>` = the computer's own id when the pairing row key differs (K25) |
 | `sync_present` | track id | local only: tracks present at the last capture (a song that re-appears gets its synced state back instead of being read as "unfavourited") |
+| `sync_podcast_subs` | `(profile_id, feed_url)` | LWW per field group: metadata (`title`, `author`, `image_url`, `homepage_url`, `language`, `explicit`) by `meta_hlc`; `subscribed`, `auto_download`, `pinned` each own hlc; `subscribed = false` is an unsubscribe tombstone |
+| `sync_podcast_states` | `(profile_id, feed_url, episode_key)` | whole-row LWW register by `hlc`: `position_ms`, `completed`, `last_played_at`, `played_at`, `selected_enclosure_url`; keyed by feed URL + episode `guid_key` (never local ids) |
 
 Every replicated row has `seq INTEGER` – a local, strictly increasing
 sequence set whenever the row is inserted or changed locally *or by a
@@ -121,6 +125,12 @@ Runs inside one transaction, before every sync and after local changes
   are left alone.
 - Listening history: local events without `uid` get one; events not yet in
   `sync_listens` are copied (append-only).
+- Podcast subscriptions: active local subscriptions are copied/updated with
+  their feed metadata and flags; a subscription that disappeared locally
+  writes `subscribed = false` (the feed row is never deleted by capture).
+- Podcast episode state: local progress/completion/selected stream rows are
+  copied by `(feed_url, guid_key)`; rows whose episode is missing locally
+  are left pending in the sync table, never deleted.
 
 ### Materialise (sync → local)
 
@@ -133,6 +143,18 @@ After a merge changed something, inside the same transaction:
   playlists are removed locally.
 - New `sync_listens` rows → `listen_events` (track resolved by key, `path` =
   local path when resolved, else the sender's path; `source = 'sync'`).
+- Podcasts: an active subscription creates a minimal `podcast_feeds` stub if
+  the show is not on this device yet (title/author/artwork/homepage/language/
+  explicit from the sync record; `next_refresh_at = 0` so the next refresh
+  fetches episodes) and inserts/updates `podcast_subscriptions` with the
+  synced flags. An unsubscribe tombstone deletes only this profile's
+  subscription row; feed rows, episodes, downloaded files and episode state
+  are never deleted by sync. Episode state is materialised once the feed's
+  episode with the matching `guid_key` (or enclosure URL fallback) exists;
+  an unknown `selected_enclosure_url` is dropped unless it matches the
+  episode's original or alternate source. Pending episode states are also
+  resolved at the end of capture, and the capture/materialise path bumps the
+  library so the UI refreshes.
 - Bumps the library version so the UI refreshes.
 
 Materialise never writes a row capture would then see as a new local
@@ -292,8 +314,11 @@ reply  (computer -> the probing address, unicast, < 400 bytes):
 - **Validation before apply**: the whole incoming batch is checked first
   (types via serde with `deny_unknown_fields`, string lengths ≤ 1 KiB, names
   ≤ 200 chars, uuids/hlcs well-formed, ≤ 200 000 records per sync, ≤ 5 000
-  playlists, positions well-formed). One bad record rejects the batch;
-  nothing is applied.
+  playlists, ≤ 5 000 podcast subscriptions, podcast URLs must be http(s)
+  without credentials and ≤ 2048 bytes, podcast metadata/keys ≤ 4096 bytes,
+  positions/timestamps non-negative). One bad record rejects the batch;
+  nothing is applied. `SYNC_VERSION` is 2; an older app fails the handshake
+  with the "update the app" message.
 - **One transaction**: capture → merge → materialise → watermark commit
   together or not at all. A dropped connection mid-sync leaves the
   database exactly as before (the watermark did not move; the batch is
@@ -433,7 +458,10 @@ shows its own cover for a key (`sync_cover_for_key`).
 
 - Store: unit tests for capture, merge, materialise, unresolved keys,
   first-sync rules, idempotence, randomised convergence (2 and 3 devices),
-  mass-delete guard, validation, backup rotation.
+  mass-delete guard, validation, backup rotation, and podcast
+  subscription/episode-state sync (stub feed, unresolved episode state,
+  tombstoned unsubscribe without deleting feed/episode/files, profile
+  isolation, invalid selected stream ignored).
 - Link: pairing (right code, wrong code, expired code), sessions (wrong
   PSK, unknown device, oversized frame, chunking), all over loopback.
 - Service (`sync/service_tests.rs`): end-to-end over loopback with port 0:

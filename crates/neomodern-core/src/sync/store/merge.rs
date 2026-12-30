@@ -10,7 +10,10 @@
 use super::ctx::Ctx;
 use super::hlc::Hlc;
 use super::rows;
-use super::{Batch, EntryRecord, FavoriteRecord, ListenRecord, MergeStats, PlaylistRecord, Result};
+use super::{
+    Batch, EntryRecord, FavoriteRecord, ListenRecord, MergeStats, PlaylistRecord,
+    PodcastStateRecord, PodcastSubRecord, Result,
+};
 
 pub(super) struct MergeOutcome {
     pub stats: MergeStats,
@@ -38,6 +41,12 @@ pub(super) fn run(ctx: &mut Ctx<'_>, batch: &Batch) -> Result<MergeOutcome> {
         }
     }
     stats.listens = new_listens.len();
+    for p in &batch.podcast_subs {
+        stats.podcast_subs += usize::from(podcast_sub(ctx, p)?);
+    }
+    for st in &batch.podcast_states {
+        stats.podcast_states += usize::from(podcast_state(ctx, st)?);
+    }
     Ok(MergeOutcome { stats, new_listens })
 }
 
@@ -60,7 +69,16 @@ fn observe_all(ctx: &mut Ctx<'_>, batch: &Batch) {
                 .entries
                 .iter()
                 .flat_map(|e| [e.pos_hlc.as_str(), e.deleted_hlc.as_str()]),
-        );
+        )
+        .chain(batch.podcast_subs.iter().flat_map(|p| {
+            [
+                p.meta_hlc.as_str(),
+                p.subscribed_hlc.as_str(),
+                p.auto_download_hlc.as_str(),
+                p.pinned_hlc.as_str(),
+            ]
+        }))
+        .chain(batch.podcast_states.iter().map(|s| s.hlc.as_str()));
     if let Some(newest) = stamps.max().and_then(Hlc::parse) {
         ctx.observe(&newest);
     }
@@ -152,4 +170,62 @@ fn listen(ctx: &mut Ctx<'_>, incoming: &ListenRecord) -> Result<bool> {
     }
     let seq = ctx.next_seq();
     rows::insert_listen(ctx.conn, ctx.profile, incoming, seq)
+}
+
+fn podcast_sub(ctx: &mut Ctx<'_>, incoming: &PodcastSubRecord) -> Result<bool> {
+    let Some(current) = rows::get_podcast_sub(ctx.conn, ctx.profile, &incoming.feed_url)? else {
+        let seq = ctx.next_seq();
+        rows::put_podcast_sub(ctx.conn, ctx.profile, incoming, seq)?;
+        return Ok(true);
+    };
+    let mut rec = current;
+    let mut changed = false;
+    if incoming.meta_hlc > rec.meta_hlc {
+        rec.title = incoming.title.clone();
+        rec.author = incoming.author.clone();
+        rec.image_url = incoming.image_url.clone();
+        rec.homepage_url = incoming.homepage_url.clone();
+        rec.language = incoming.language.clone();
+        rec.explicit = incoming.explicit;
+        rec.meta_hlc = incoming.meta_hlc.clone();
+        changed = true;
+    }
+    changed |= lww(
+        &mut rec.subscribed,
+        &mut rec.subscribed_hlc,
+        &incoming.subscribed,
+        &incoming.subscribed_hlc,
+    );
+    changed |= lww(
+        &mut rec.auto_download,
+        &mut rec.auto_download_hlc,
+        &incoming.auto_download,
+        &incoming.auto_download_hlc,
+    );
+    changed |= lww(
+        &mut rec.pinned,
+        &mut rec.pinned_hlc,
+        &incoming.pinned,
+        &incoming.pinned_hlc,
+    );
+    if changed {
+        let seq = ctx.next_seq();
+        rows::put_podcast_sub(ctx.conn, ctx.profile, &rec, seq)?;
+    }
+    Ok(changed)
+}
+
+fn podcast_state(ctx: &mut Ctx<'_>, incoming: &PodcastStateRecord) -> Result<bool> {
+    if let Some(current) = rows::get_podcast_state(
+        ctx.conn,
+        ctx.profile,
+        &incoming.feed_url,
+        &incoming.episode_key,
+    )? && current.hlc >= incoming.hlc
+    {
+        return Ok(false);
+    }
+    let seq = ctx.next_seq();
+    rows::put_podcast_state(ctx.conn, ctx.profile, incoming, seq)?;
+    Ok(true)
 }

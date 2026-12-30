@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 /// The newest schema this build knows; a newer database is refused.
-pub const SCHEMA_VERSION: i64 = 24;
+pub const SCHEMA_VERSION: i64 = 25;
 
 pub(super) const SCHEMA_V1: &str = "
 CREATE TABLE folders (
@@ -621,6 +621,58 @@ fn migrate_v24(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// Schema v25: podcast subscriptions and episode state in the replicated
+/// sync record (docs/SYNC.md). Sync rows key podcasts by feed URL and episode
+/// guid key, never by local ids, so a show/episode missing on one device is
+/// kept unresolved instead of cascading away.
+const SCHEMA_V25: &str = "
+CREATE TABLE IF NOT EXISTS sync_podcast_subs (
+    profile_id        INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    feed_url          TEXT NOT NULL,
+    title             TEXT NOT NULL,
+    author            TEXT NOT NULL,
+    image_url         TEXT,
+    homepage_url      TEXT,
+    language          TEXT,
+    explicit          INTEGER NOT NULL,
+    meta_hlc          TEXT NOT NULL,
+    subscribed        INTEGER NOT NULL,
+    subscribed_hlc    TEXT NOT NULL,
+    auto_download     INTEGER NOT NULL,
+    auto_download_hlc TEXT NOT NULL,
+    pinned            INTEGER NOT NULL,
+    pinned_hlc        TEXT NOT NULL,
+    seq               INTEGER NOT NULL,
+    PRIMARY KEY (profile_id, feed_url)
+);
+CREATE INDEX IF NOT EXISTS sync_podcast_subs_profile_seq
+    ON sync_podcast_subs(profile_id, seq);
+CREATE TABLE IF NOT EXISTS sync_podcast_states (
+    profile_id             INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    feed_url               TEXT NOT NULL,
+    episode_key            TEXT NOT NULL,
+    enclosure_url          TEXT NOT NULL,
+    position_ms            INTEGER NOT NULL,
+    completed              INTEGER NOT NULL,
+    last_played_at         INTEGER,
+    played_at              INTEGER,
+    selected_enclosure_url TEXT,
+    hlc                    TEXT NOT NULL,
+    seq                    INTEGER NOT NULL,
+    PRIMARY KEY (profile_id, feed_url, episode_key)
+);
+CREATE INDEX IF NOT EXISTS sync_podcast_states_profile_seq
+    ON sync_podcast_states(profile_id, seq);
+";
+
+fn migrate_v25(conn: &Connection) -> Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute_batch(SCHEMA_V25)?;
+    tx.pragma_update(None, "user_version", 25)?;
+    tx.commit()?;
+    Ok(())
+}
+
 /// Schema v16: an optional PIN per profile (K25), stored salted and hashed
 /// (see `library::profiles`). Repeating it is harmless.
 fn migrate_v16(conn: &Connection) -> Result<()> {
@@ -875,6 +927,9 @@ pub fn init_with_first_profile(conn: &Connection, first_profile_name: &str) -> R
     }
     if version < 24 {
         migrate_v24(conn)?;
+    }
+    if version < 25 {
+        migrate_v25(conn)?;
     }
     // Indexes of the profile-scoped queries lead with `profile_id`.
     conn.execute_batch(

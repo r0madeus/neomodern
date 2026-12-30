@@ -194,7 +194,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                       icon: AppIcons.smartphone,
                       title: t('Profiles & Wi-Fi sync'),
                       subtitle: t(
-                        'Keep separate favorites per profile and sync or remote-control across devices.',
+                        'Keep separate favorites and podcasts per profile and sync or remote-control across devices.',
                       ),
                     ),
                   ],

@@ -103,6 +103,9 @@ class _AppShellState extends State<AppShell> {
   bool _artistsDetailOpen = false;
 
   int _searchFocusNonce = 0;
+  String _searchExternalQuery = '';
+  int _searchExternalNonce = 0;
+  bool _searchExternalPodcastsOnly = false;
 
   bool _sidebarCollapsed = false;
   bool _draggingSidebar = false;
@@ -267,6 +270,16 @@ class _AppShellState extends State<AppShell> {
 
   void _openFavorites() {
     setState(() => _tab = NavTab.favorites);
+  }
+
+  void _openPodcastSearch(String query) {
+    setState(() {
+      _tab = NavTab.search;
+      _searchExternalQuery = query;
+      _searchExternalPodcastsOnly = true;
+      _searchExternalNonce++;
+      _searchFocusNonce++;
+    });
   }
 
   void _openRecap() {
@@ -450,6 +463,9 @@ class _AppShellState extends State<AppShell> {
                 onOpenOnlineSettings: _openModulesSettings,
                 onOpenPodcastShow: _openPodcastShow,
                 focusNonce: _searchFocusNonce,
+                externalQuery: _searchExternalQuery,
+                externalNonce: _searchExternalNonce,
+                externalPodcastsOnly: _searchExternalPodcastsOnly,
               )
             : const SizedBox.shrink(),
         stackIndex == 5
@@ -508,6 +524,7 @@ class _AppShellState extends State<AppShell> {
           controller: ctrl,
           externalFeedId: _externalPodcastFeedId,
           externalNonce: _externalPodcastNonce,
+          onSearch: _openPodcastSearch,
         ),
       NavTab.sources => SourcesView(controller: ctrl),
       NavTab.recap => RecapView(

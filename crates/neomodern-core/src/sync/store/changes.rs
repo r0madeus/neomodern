@@ -2,9 +2,13 @@
 //! watermark, in `seq` order, a page at a time.
 
 use super::ctx::{current_seq, device_id};
-use super::rows::{self, ENTRY_COLS, FAVORITE_COLS, LISTEN_COLS, PLAYLIST_COLS};
+use super::rows::{
+    self, ENTRY_COLS, FAVORITE_COLS, LISTEN_COLS, PLAYLIST_COLS, PODCAST_STATE_COLS,
+    PODCAST_SUB_COLS,
+};
 use super::{
-    Batch, EntryRecord, FavoriteRecord, ListenRecord, MAX_RECORDS, PlaylistRecord, Result,
+    Batch, EntryRecord, FavoriteRecord, ListenRecord, MAX_RECORDS, PlaylistRecord,
+    PodcastStateRecord, PodcastSubRecord, Result,
 };
 use crate::library::ProfileId;
 use rusqlite::{Connection, Row};
@@ -19,6 +23,8 @@ enum Record {
     Playlist(PlaylistRecord),
     Entry(EntryRecord),
     Listen(ListenRecord),
+    PodcastSub(PodcastSubRecord),
+    PodcastState(PodcastStateRecord),
 }
 
 /// Rows of `profile` with `seq > after`, at most `limit` (capped at the batch limit).
@@ -67,6 +73,24 @@ pub fn changes_since(
         limit,
         |r| rows::listen(r).map(Record::Listen),
     )?);
+    found.extend(read(
+        conn,
+        profile,
+        "sync_podcast_subs",
+        PODCAST_SUB_COLS,
+        after,
+        limit,
+        |r| rows::podcast_sub(r).map(Record::PodcastSub),
+    )?);
+    found.extend(read(
+        conn,
+        profile,
+        "sync_podcast_states",
+        PODCAST_STATE_COLS,
+        after,
+        limit,
+        |r| rows::podcast_state(r).map(Record::PodcastState),
+    )?);
     found.sort_by_key(|(seq, _)| *seq);
     let more = found.len() > limit;
     found.truncate(limit);
@@ -88,6 +112,8 @@ pub fn changes_since(
             Record::Playlist(p) => batch.playlists.push(p),
             Record::Entry(e) => batch.entries.push(e),
             Record::Listen(l) => batch.listens.push(l),
+            Record::PodcastSub(p) => batch.podcast_subs.push(p),
+            Record::PodcastState(s) => batch.podcast_states.push(s),
         }
     }
     Ok(batch)

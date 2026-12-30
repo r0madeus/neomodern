@@ -6,7 +6,7 @@ import 'package:neomodern/theme/app_theme.dart';
 import 'package:neomodern/ui/online_album_dialog.dart';
 import 'package:neomodern/ui/widgets/smooth_scroll.dart';
 
-enum SearchFilter { all, songs, albums, artists, playlists }
+enum SearchFilter { all, songs, albums, artists, playlists, podcasts }
 
 /// Returns true when an online album/collection item is a playlist (Deezer or
 /// YouTube playlist) rather than a studio album.
@@ -104,6 +104,7 @@ class SearchFilterBar extends StatelessWidget {
       (SearchFilter.albums, t('Albums')),
       (SearchFilter.artists, t('Artists')),
       (SearchFilter.playlists, t('Playlists')),
+      (SearchFilter.podcasts, t('Podcasts')),
     ];
     return Padding(
       padding: padding,

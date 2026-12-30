@@ -27,6 +27,7 @@ mod materialize;
 mod merge;
 mod peers;
 mod plan;
+mod podcasts;
 mod pos;
 mod reconcile;
 mod rows;
@@ -60,6 +61,12 @@ pub const MAX_NAME_CHARS: usize = 200;
 pub const MAX_RECORDS: usize = 200_000;
 /// Most playlists in one batch.
 pub const MAX_PLAYLISTS: usize = 5_000;
+/// Most podcast subscriptions in one batch.
+pub const MAX_PODCAST_SUBS: usize = 5_000;
+/// Longest podcast metadata/key string accepted in a record (bytes).
+/// Feed URLs are capped at 2048 bytes by the podcast parser; guid keys may
+/// be one byte longer, so 4096 leaves room for future metadata.
+pub const MAX_PODCAST_TEXT_BYTES: usize = 4_096;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SyncError {
@@ -155,6 +162,45 @@ pub struct ListenRecord {
     pub skipped: bool,
 }
 
+/// A followed podcast show. `subscribed`, `auto_download` and `pinned` are
+/// separate LWW registers; the display metadata is one LWW group keyed by
+/// `meta_hlc`. A `subscribed = false` record is an unsubscribe tombstone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PodcastSubRecord {
+    pub feed_url: String,
+    pub title: String,
+    pub author: String,
+    pub image_url: Option<String>,
+    pub homepage_url: Option<String>,
+    pub language: Option<String>,
+    pub explicit: bool,
+    pub meta_hlc: String,
+    pub subscribed: bool,
+    pub subscribed_hlc: String,
+    pub auto_download: bool,
+    pub auto_download_hlc: String,
+    pub pinned: bool,
+    pub pinned_hlc: String,
+}
+
+/// Per-profile podcast episode state (progress/completion/selected stream).
+/// One LWW register: the whole row is compared by `hlc`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PodcastStateRecord {
+    pub feed_url: String,
+    /// The episode's stable `guid_key` (guid, or `enclosure:<url>`).
+    pub episode_key: String,
+    pub enclosure_url: String,
+    pub position_ms: i64,
+    pub completed: bool,
+    pub last_played_at: Option<i64>,
+    pub played_at: Option<i64>,
+    pub selected_enclosure_url: Option<String>,
+    pub hlc: String,
+}
+
 /// One page of changes: every record with `seq` in `(after, upto_seq]` on
 /// the sender, up to the page limit.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -171,11 +217,20 @@ pub struct Batch {
     pub playlists: Vec<PlaylistRecord>,
     pub entries: Vec<EntryRecord>,
     pub listens: Vec<ListenRecord>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub podcast_subs: Vec<PodcastSubRecord>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub podcast_states: Vec<PodcastStateRecord>,
 }
 
 impl Batch {
     pub fn len(&self) -> usize {
-        self.favorites.len() + self.playlists.len() + self.entries.len() + self.listens.len()
+        self.favorites.len()
+            + self.playlists.len()
+            + self.entries.len()
+            + self.listens.len()
+            + self.podcast_subs.len()
+            + self.podcast_states.len()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -217,6 +272,8 @@ pub struct MergeStats {
     pub playlists: usize,
     pub entries: usize,
     pub listens: usize,
+    pub podcast_subs: usize,
+    pub podcast_states: usize,
 }
 
 #[derive(Debug, Clone, Default)]

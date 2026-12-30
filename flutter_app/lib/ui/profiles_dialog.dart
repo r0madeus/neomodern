@@ -506,7 +506,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
         title: Text(t('Delete Profile')),
         content: Text(
           t(
-            'Delete "{name}" and its favorites, playlists, and listening history?',
+            'Delete "{name}" and its favorites, podcasts, playlists, and listening history?',
             {'name': profile.name},
           ),
         ),
@@ -583,7 +583,7 @@ class _ProfilesDialogState extends State<ProfilesDialog> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    t('Each profile keeps its own queue, favorites, playlists, and listening history.'),
+                    t('Each profile keeps its own queue, favorites, podcasts, playlists, and listening history.'),
                     style: const TextStyle(
                       fontSize: 12,
                       color: AppTheme.zinc400,

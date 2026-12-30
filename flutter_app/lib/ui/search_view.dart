@@ -31,6 +31,9 @@ class SearchView extends StatefulWidget {
     this.onOpenPodcastShow,
     this.onOpenOnlineSettings,
     this.focusNonce = 0,
+    this.externalQuery = '',
+    this.externalNonce = 0,
+    this.externalPodcastsOnly = false,
     this.onFetchGenres,
     this.onSearchArtists,
     this.onSearchAlbums,
@@ -45,6 +48,9 @@ class SearchView extends StatefulWidget {
   final ValueChanged<PlatformInt64>? onOpenPodcastShow;
   final VoidCallback? onOpenOnlineSettings;
   final int focusNonce;
+  final String externalQuery;
+  final int externalNonce;
+  final bool externalPodcastsOnly;
   final Future<List<UiGenreInfo>> Function()? onFetchGenres;
   final Future<List<UiArtistRow>> Function(String query)? onSearchArtists;
   final Future<List<UiAlbumRow>> Function(String query)? onSearchAlbums;
@@ -103,6 +109,18 @@ class _SearchViewState extends State<SearchView> {
         if (mounted) _focusNode.requestFocus();
       });
     }
+    final initialExternal = widget.externalQuery.trim();
+    if (initialExternal.isNotEmpty) {
+      _queryCtrl.value = TextEditingValue(
+        text: initialExternal,
+        selection: TextSelection.collapsed(offset: initialExternal.length),
+      );
+      _debouncedQuery = initialExternal;
+      if (widget.externalPodcastsOnly) {
+        _filter = SearchFilter.podcasts;
+      }
+      unawaited(_runSearch(initialExternal));
+    }
   }
 
   void _onControllerChanged() {
@@ -125,6 +143,24 @@ class _SearchViewState extends State<SearchView> {
       widget.controller.addListener(_onControllerChanged);
     }
     if (widget.focusNonce != oldWidget.focusNonce) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusNode.requestFocus();
+      });
+    }
+    if (widget.externalNonce != oldWidget.externalNonce) {
+      final q = widget.externalQuery.trim();
+      _queryCtrl.value = TextEditingValue(
+        text: q,
+        selection: TextSelection.collapsed(offset: q.length),
+      );
+      setState(() {
+        _selectedGenre = null;
+        _debouncedQuery = q;
+        if (widget.externalPodcastsOnly) {
+          _filter = SearchFilter.podcasts;
+        }
+      });
+      if (q.isNotEmpty) unawaited(_runSearch(q));
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _focusNode.requestFocus();
       });
@@ -437,7 +473,7 @@ class _SearchViewState extends State<SearchView> {
                         color: AppTheme.zinc100,
                       ),
                       decoration: InputDecoration(
-                        hintText: t('Search songs, artists, albums...'),
+                        hintText: t('Search songs, artists, albums, podcasts...'),
                         hintStyle: const TextStyle(
                           fontSize: 13.5,
                           color: AppTheme.zinc500,
@@ -805,6 +841,7 @@ class _SearchViewState extends State<SearchView> {
         controller: scrollController,
         padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
         children: [
+          if (_filter != SearchFilter.podcasts) ...[
           Text(
             t('In your library').toUpperCase(),
             style: const TextStyle(
@@ -1055,14 +1092,18 @@ class _SearchViewState extends State<SearchView> {
                   onTap: () => ctrl.playExternalTrack(tr),
                 ),
           ],
-          PodcastSearchResults(
-            controller: ctrl,
-            query: trimmed,
-            onOpenPodcastShow: widget.onOpenPodcastShow,
-          ),
-          if (_searchingOnline ||
-              _onlineError != null ||
-              _onlineQuery.isNotEmpty) ...[
+          ],
+          if (_filter == SearchFilter.all ||
+              _filter == SearchFilter.podcasts)
+            PodcastSearchResults(
+              controller: ctrl,
+              query: trimmed,
+              onOpenPodcastShow: widget.onOpenPodcastShow,
+            ),
+          if (_filter != SearchFilter.podcasts &&
+              (_searchingOnline ||
+                  _onlineError != null ||
+                  _onlineQuery.isNotEmpty)) ...[
             const SizedBox(height: 28),
             _buildOnlineSection(ctrl),
           ],

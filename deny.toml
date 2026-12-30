@@ -7,18 +7,9 @@ all-features = true
 [advisories]
 # Security advisories from the RustSec database fail CI. Each ignore needs a
 # written reason and should be revisited when the upstream crate catches up.
-ignore = [
-    # curve25519-dalek 4.1.3's AVX-512 bug only applies to nightly builds
-    # with the AVX-512 backend; our stable toolchains never enable it.
-    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 via snow/spake2; AVX-512 backend is nightly-only and our stable builds are unaffected. Revisit when spake2 allows curve25519-dalek >= 5.1.0." },
-    # The remaining entries are unmaintained notices, not vulnerabilities,
-    # from transitive dependencies that have no upgrade path at their pinned
-    # direct dependency.
-    { id = "RUSTSEC-2024-0436", reason = "paste (build-time proc-macro) is pulled in by lofty 0.25.5; remove when lofty is bumped." },
-    { id = "RUSTSEC-2026-0370", reason = "zvariant is unmaintained, not a vulnerability; pulled in by souvlaki 0.9.3 / zbus 5.x. Revisit when souvlaki supports zbus 6." },
-    { id = "RUSTSEC-2026-0371", reason = "zbus_names is unmaintained, not a vulnerability; pulled in by souvlaki 0.9.3 / zbus 5.x. Revisit when souvlaki supports zbus 6." },
-    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive is unmaintained, not a vulnerability; pulled in by souvlaki 0.9.3 / zbus 5.x. Revisit when souvlaki supports zbus 6." },
-]
+# Keep this list empty unless a transitive advisory truly has no upgrade path;
+# stale entries only add "advisory was not encountered" noise.
+ignore = []
 
 [licenses]
 # NeoModern is GPL-3.0-only; every dependency must be GPL-compatible or a

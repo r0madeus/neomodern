@@ -7,7 +7,7 @@
 **Serious audio features, a calm modern interface.**  
 A free, open-source music player for Windows, Linux and Android — gapless playback, ReplayGain, a 10-band EQ and no cloud account required. Built for people who own their music, whether it's meticulously tagged FLAC or a messy folder of MP3s.
 
-**Status:** Beta (0.21) — usable day to day; expect rough edges and changes between releases.  
+**Status:** Beta (0.25.0) — usable day to day; expect rough edges and changes between releases.<br>
 **Platforms:** Windows · Linux · Android  
 **License:** GPL-3.0-only
 
@@ -30,11 +30,16 @@ A free, open-source music player for Windows, Linux and Android — gapless play
 - **Search, daylists, listening stats & recap**, multiple profiles with optional PIN, English and Turkish UI.
 
 ### Playlists & import
-- Import **CSV** (Exportify, Google Takeout) or **M3U** playlists into playlists or favorites.
+- Import **CSV** (Exportify, Google Takeout), **M3U/M3U8**, Exportify/Takeout `.zip` archives and Spotify / YouTube Music / Deezer playlist links into playlists or favorites.
 - Tracks you don't have yet are kept as placeholders. If you have enabled an [external source](docs/SOURCE-PROVIDERS.md), they can be streamed or downloaded into your library.
 
+### Podcasts
+- Subscribe from **RSS feeds, OPML, Apple Podcasts links** or directory search, with a dedicated Podcasts filter in the global Search.
+- Show pages with paged episodes, show notes, episode search/filters, chapters, transcripts, alternative audio sources, downloads with auto-download and storage summary, plus resume/completed state.
+- Podcast subscriptions and episode progress sync over encrypted LAN sync when enabled. → [docs/PODCASTS.md](docs/PODCASTS.md)
+
 ### PC ↔ phone *(optional, off by default)*
-- **Encrypted LAN sync** of favorites, playlists and history — pair by QR or 6-digit code, no account, no internet. Never touches your audio files. → [docs/SYNC.md](docs/SYNC.md)
+- **Encrypted LAN sync** of favorites, playlists, history and podcast subscriptions/episode state — pair by QR or 6-digit code, no account, no internet. Never touches your audio files. → [docs/SYNC.md](docs/SYNC.md)
 - **Remote control** of desktop playback from your phone.
 - **Wi-Fi track transfer** between paired devices (manual copy only).
 - **Local Jam:** friends listen in sync on their own headphones and add songs to the host's queue. → [docs/JAM.md](docs/JAM.md)
@@ -44,7 +49,13 @@ A free, open-source music player for Windows, Linux and Android — gapless play
 - Downloads get cleaned titles, tags, covers and synced lyrics (LRCLIB); an offline cache keeps streamed tracks playable.
 
 ### Updates
-- In-app updater with checksum verification and small delta patches on every platform.
+- In-app updater with signed checksum verification (Minisign Ed25519) and small delta patches on every platform. → [docs/UPDATE-SIGNING.md](docs/UPDATE-SIGNING.md)
+
+### Security & privacy
+- **Local-first, no account required:** no telemetry, analytics or ads; Offline Mode and per-feature network switches stop optional network features.
+- **Encrypted device links:** LAN sync, remote control and Jam use SPAKE2 pairing and Noise-encrypted sessions, off by default and local-network only.
+- **Verified releases and checks:** signed `SHA256SUMS.txt`, delta patches with checksum verification, and CI checks including `cargo-deny`, gitleaks and CodeQL.
+- See the [privacy policy](PRIVACY.md) for what is stored locally and what optional services can receive.
 
 ---
 
@@ -73,6 +84,7 @@ chmod +x NeoModern-*.AppImage
 | Topic | Doc |
 |---|---|
 | Roadmap and status | [ROADMAP.md](docs/ROADMAP.md) |
+| Podcasts | [PODCASTS.md](docs/PODCASTS.md) |
 | LAN sync and remote | [SYNC.md](docs/SYNC.md) |
 | Local Jam | [JAM.md](docs/JAM.md) |
 | External sources | [SOURCE-PROVIDERS.md](docs/SOURCE-PROVIDERS.md) |
@@ -80,13 +92,14 @@ chmod +x NeoModern-*.AppImage
 | Backup and restore | [BACKUP.md](docs/BACKUP.md) |
 | Data layout | [DATA-LAYOUT.md](docs/DATA-LAYOUT.md) |
 | Privacy policy | [PRIVACY.md](PRIVACY.md) |
+| Update signing | [UPDATE-SIGNING.md](docs/UPDATE-SIGNING.md) |
 | Performance | [PERFORMANCE.md](docs/PERFORMANCE.md) |
 
 ---
 
 ## Architecture
 
-- **Core — `crates/neomodern-core`:** Rust (edition 2024), the single source of truth for playback state, queue, SQLite library, tags, trash, sync and updates.
+- **Core — `crates/neomodern-core`:** Rust (edition 2024), the single source of truth for playback state, queue, SQLite library, tags, trash, podcasts, sync/Jam and updates.
 - **Bridge — `flutter_app/rust`:** `flutter_rust_bridge` FFI (paged queries, covers passed as file paths, throttled playback ticks).
 - **UI — `flutter_app`:** Flutter.
 - **Audio:** `libmpv2` on desktop, ExoPlayer / Media3 on Android.
@@ -136,7 +149,7 @@ cargo test --workspace
 cd flutter_app && flutter pub get && flutter analyze && flutter test
 ```
 
-Audio tests run headless (`ao=null`) and need no sound card.
+Audio tests run headless (`ao=null`) and need no sound card. CI also runs `cargo-deny`, gitleaks, CodeQL (Rust + Actions) and the parser property tests (`cargo test -p neomodern-core --test parser_properties`).
 
 ---
 

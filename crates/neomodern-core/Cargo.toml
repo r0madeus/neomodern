@@ -68,3 +68,4 @@ webpki-roots = "=1.0.12"
 [dev-dependencies]
 hound = "=3.5.1"
 tempfile = "=3.27.0"
+proptest = "=1.12.0"

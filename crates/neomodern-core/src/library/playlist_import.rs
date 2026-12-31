@@ -517,6 +517,7 @@ fn parse_csv_rows(text: &str) -> Vec<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
 
     fn lib_sample() -> Vec<ImportCandidate> {
         vec![
@@ -590,5 +591,17 @@ mod tests {
         assert_eq!(preview.detected_format, "M3U");
         assert_eq!(preview.matched_count, 1);
         assert_eq!(preview.matched_track_ids, vec![2]);
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(64))]
+
+        #[test]
+        fn csv_parser_never_panics_on_arbitrary_text(
+            input in prop::collection::vec(any::<char>(), 0..512)
+                .prop_map(|chars| chars.into_iter().collect::<String>())
+        ) {
+            let _ = parse_csv_rows(&input);
+        }
     }
 }

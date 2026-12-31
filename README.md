@@ -79,6 +79,7 @@ chmod +x NeoModern-*.AppImage
 | Profiles | [PROFILES.md](docs/PROFILES.md) |
 | Backup and restore | [BACKUP.md](docs/BACKUP.md) |
 | Data layout | [DATA-LAYOUT.md](docs/DATA-LAYOUT.md) |
+| Privacy policy | [PRIVACY.md](PRIVACY.md) |
 | Performance | [PERFORMANCE.md](docs/PERFORMANCE.md) |
 
 ---

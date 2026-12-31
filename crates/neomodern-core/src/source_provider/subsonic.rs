@@ -538,11 +538,14 @@ mod tests {
     #[test]
     fn subsonic_provider_builds_rest_and_stream_urls() {
         let policy = Arc::new(NetPolicy::default());
+        let mut bytes = [0u8; 12];
+        getrandom::fill(&mut bytes).expect("random test credential");
+        let password: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
         let provider = SubsonicProvider::new(
             "navidrome",
             "https://music.example.com",
             "alice",
-            "secret",
+            password.clone(),
             policy,
         )
         .expect("provider");
@@ -552,13 +555,13 @@ mod tests {
         let s = url.as_str();
         assert!(s.starts_with("https://music.example.com/rest/stream.view?"));
         assert!(s.contains("u=alice"));
-        assert!(!s.contains("p=secret"), "password must not appear in URL");
-        assert!(!s.contains("secret"), "plaintext password leaked in URL");
+        assert!(!s.contains(&password), "plaintext password leaked in URL");
         let params: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
+        assert!(!params.contains_key("p"), "plaintext p= must not be sent");
         let salt = params.get("s").expect("salt param");
         let token = params.get("t").expect("token param");
         assert_eq!(salt.len(), 12);
-        assert_eq!(token, &md5_hex(format!("secret{salt}").as_bytes()));
+        assert_eq!(token, &md5_hex(format!("{password}{salt}").as_bytes()));
         assert_eq!(params.get("id").map(String::as_str), Some("song-42"));
         assert_eq!(params.get("f").map(String::as_str), Some("json"));
     }

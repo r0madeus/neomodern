@@ -1,0 +1,47 @@
+name: Feature request
+description: Suggest an idea or improvement for NeoModern.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        New features are discussed before code is written. Describe the problem first, not only a solution.
+        Large features need the maintainer's decision before a pull request is opened.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what makes it hard or impossible today?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What would you like NeoModern to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other ways to solve this, or how other players handle it.
+  - type: dropdown
+    id: platforms
+    attributes:
+      label: Where should this work?
+      multiple: true
+      options:
+        - Windows
+        - Linux
+        - Android
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope checks
+      options:
+        - label: This works offline or is optional and off by default, with no account required.
+          required: true
+        - label: This does not add telemetry, ads or tracking.
+          required: true
+        - label: I searched existing issues and this is not a duplicate.
+          required: true

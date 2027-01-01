@@ -6,12 +6,14 @@
 #include <flutter_linux/flutter_linux.h>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "status_notifier_item.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
   GtkWindow* window;
   FlMethodChannel* tray_channel;
+  SniTray* sni_tray;
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS
   GtkStatusIcon* tray_icon;
 G_GNUC_END_IGNORE_DEPRECATIONS
@@ -45,6 +47,14 @@ static void invoke_tray_action(MyApplication* self, const char* action) {
                                   nullptr, nullptr, nullptr);
 }
 
+static void quit_from_tray(MyApplication* self) {
+  self->force_quit = TRUE;
+  if (self->window != nullptr) {
+    gtk_widget_destroy(GTK_WIDGET(self->window));
+  }
+  g_application_quit(G_APPLICATION(self));
+}
+
 static void on_tray_show(GtkMenuItem* item, gpointer user_data) {
   restore_window(MY_APPLICATION(user_data));
 }
@@ -58,12 +68,7 @@ static void on_tray_next(GtkMenuItem* item, gpointer user_data) {
 }
 
 static void on_tray_quit(GtkMenuItem* item, gpointer user_data) {
-  MyApplication* self = MY_APPLICATION(user_data);
-  self->force_quit = TRUE;
-  if (self->window != nullptr) {
-    gtk_widget_destroy(GTK_WIDGET(self->window));
-  }
-  g_application_quit(G_APPLICATION(self));
+  quit_from_tray(MY_APPLICATION(user_data));
 }
 
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS
@@ -101,6 +106,36 @@ static void on_tray_popup(GtkStatusIcon* icon, guint button, guint activate_time
 }
 
 static void ensure_tray_icon(MyApplication* self) {
+  if (self->sni_tray != nullptr && self->sni_tray->registered()) {
+    return;
+  }
+  if (self->sni_tray != nullptr) {
+    delete self->sni_tray;
+    self->sni_tray = nullptr;
+  }
+
+  // Prefer StatusNotifierItem: works on Wayland (KDE, GNOME with the
+  // AppIndicator extension) and inside Flatpak.
+  SniTray::Callbacks callbacks;
+  callbacks.on_activate = [self]() { restore_window(self); };
+  callbacks.on_play_pause = [self]() { invoke_tray_action(self, "playPause"); };
+  callbacks.on_next = [self]() { invoke_tray_action(self, "next"); };
+  callbacks.on_quit = [self]() { quit_from_tray(self); };
+  const gchar* tray_icon_name = APPLICATION_ID;
+  GtkIconTheme* icon_theme = gtk_icon_theme_get_default();
+  if (icon_theme == nullptr ||
+      !gtk_icon_theme_has_icon(icon_theme, tray_icon_name)) {
+    tray_icon_name = "audio-x-generic";
+  }
+  self->sni_tray = new SniTray(APPLICATION_ID, "NeoModern", tray_icon_name,
+                               callbacks);
+  if (self->sni_tray->Register()) {
+    return;
+  }
+  delete self->sni_tray;
+  self->sni_tray = nullptr;
+
+  // Legacy XEmbed fallback for X11 sessions without a StatusNotifier host.
   if (self->tray_icon != nullptr) {
     gtk_status_icon_set_visible(self->tray_icon, TRUE);
     return;
@@ -115,11 +150,28 @@ static void ensure_tray_icon(MyApplication* self) {
 }
 
 static void hide_tray_icon(MyApplication* self) {
+  if (self->sni_tray != nullptr) {
+    delete self->sni_tray;
+    self->sni_tray = nullptr;
+  }
   if (self->tray_icon != nullptr) {
     gtk_status_icon_set_visible(self->tray_icon, FALSE);
   }
 }
 G_GNUC_END_IGNORE_DEPRECATIONS
+
+static gboolean tray_is_available(MyApplication* self) {
+  if (self->sni_tray != nullptr && self->sni_tray->registered()) {
+    return TRUE;
+  }
+G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+  if (self->tray_icon != nullptr &&
+      gtk_status_icon_is_embedded(self->tray_icon)) {
+    return TRUE;
+  }
+G_GNUC_END_IGNORE_DEPRECATIONS
+  return FALSE;
+}
 
 static void install_window_css() {
   GtkCssProvider* provider = gtk_css_provider_new();
@@ -203,15 +255,9 @@ static gboolean on_window_delete_event(GtkWidget* widget, GdkEvent* event,
   MyApplication* self = MY_APPLICATION(user_data);
   if (self->close_to_tray && !self->force_quit) {
     ensure_tray_icon(self);
-    // GtkStatusIcon relies on the X11 XEmbed tray protocol and is invisible on
-    // Wayland / stock GNOME without an indicator host. Never hide the window
-    // into an unreachable background process unless the icon is actually
-    // embedded in a visible system tray.
-G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-    const gboolean tray_visible =
-        self->tray_icon != nullptr && gtk_status_icon_is_embedded(self->tray_icon);
-G_GNUC_END_IGNORE_DEPRECATIONS
-    if (tray_visible) {
+    // Never hide the window into an unreachable background process unless a
+    // visible tray host accepted the item.
+    if (tray_is_available(self)) {
       notify_window_visibility(self, FALSE);
       gtk_widget_hide(widget);
       return TRUE;
@@ -381,6 +427,10 @@ static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->tray_channel);
+  if (self->sni_tray != nullptr) {
+    delete self->sni_tray;
+    self->sni_tray = nullptr;
+  }
   g_clear_object(&self->tray_icon);
   self->window = nullptr;
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
@@ -398,6 +448,7 @@ static void my_application_class_init(MyApplicationClass* klass) {
 static void my_application_init(MyApplication* self) {
   self->window = nullptr;
   self->tray_channel = nullptr;
+  self->sni_tray = nullptr;
   self->tray_icon = nullptr;
   self->close_to_tray = TRUE;
   self->force_quit = FALSE;

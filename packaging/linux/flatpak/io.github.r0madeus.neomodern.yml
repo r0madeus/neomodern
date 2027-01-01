@@ -66,6 +66,6 @@ modules:
     sources:
       - type: git
         url: https://github.com/r0madeus/neomodern.git
-        commit: 3dcbe81c86f5257ca7e51e7cbe674da811276959
+        commit: 972e51dc59bc3cd88bcd0c65521748d5de0cff13
       - generated/sources/cargo.json
       - generated/sources/pubspec.json

@@ -1,0 +1,63 @@
+id: io.github.r0madeus.neomodern
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.llvm22
+command: neomodern
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --socket=pulseaudio
+  - --filesystem=home
+  - --filesystem=/run/media
+  - --filesystem=/media
+  - --filesystem=/mnt
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --env=GTK_USE_PORTAL=1
+  - --env=LC_NUMERIC=C
+modules:
+  - name: neomodern
+    buildsystem: simple
+    subdir: flutter_app
+    build-options:
+      arch:
+        x86_64:
+          env:
+            BUNDLE_PATH: flutter_app/build/linux/x64/release/bundle
+        aarch64:
+          env:
+            BUNDLE_PATH: flutter_app/build/linux/arm64/release/bundle
+      append-path: /usr/lib/sdk/llvm22/bin:/run/build/neomodern/flutter/bin
+      prepend-ld-library-path: /usr/lib/sdk/llvm22/lib
+      env:
+        PUB_CACHE: /run/build/neomodern/.pub-cache
+        LIBRARY_PATH: /app/lib:/app/lib/x86_64-linux-gnu:/app/lib/aarch64-linux-gnu
+        RUSTFLAGS: -L native=/app/lib -L native=/app/lib/x86_64-linux-gnu -L native=/app/lib/aarch64-linux-gnu
+    build-commands:
+      - cd flutter_app && flutter build linux --release --no-pub --no-version-check --suppress-analytics
+      - install -d /app/io.github.r0madeus.neomodern
+      - cp -r "$BUNDLE_PATH"/. /app/io.github.r0madeus.neomodern/
+      - install -d /app/bin
+      - ln -s /app/io.github.r0madeus.neomodern/neomodern /app/bin/neomodern
+      - install -Dm644 packaging/linux/io.github.r0madeus.neomodern.desktop /app/share/applications/io.github.r0madeus.neomodern.desktop
+      - install -Dm644 packaging/linux/io.github.r0madeus.neomodern.metainfo.xml /app/share/metainfo/io.github.r0madeus.neomodern.metainfo.xml
+      - install -Dm644 assets/icons/icon.svg /app/share/icons/hicolor/scalable/apps/io.github.r0madeus.neomodern.svg
+      - install -Dm644 assets/icons/icon-512.png /app/share/icons/hicolor/512x512/apps/io.github.r0madeus.neomodern.png
+      - install -Dm644 assets/icons/icon-256.png /app/share/icons/hicolor/256x256/apps/io.github.r0madeus.neomodern.png
+      - install -Dm644 LICENSE /app/share/licenses/io.github.r0madeus.neomodern/LICENSE
+    modules:
+      - generated/modules/mpv.json
+      - generated/modules/rustup-1.100.1.json
+      - generated/modules/flutter-sdk-3.50.4.json
+    sources:
+      - type: git
+        url: https://github.com/r0madeus/neomodern.git
+        tag: v0.25.0
+      - type: git
+        url: https://github.com/flutter/flutter.git
+        tag: 3.50.4
+        dest: flutter

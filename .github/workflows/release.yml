@@ -275,21 +275,11 @@ jobs:
 
           app_id="io.github.r0madeus.neomodern"
           desktop_file="$RUNNER_TEMP/$app_id.desktop"
-          cat > "$desktop_file" <<EOF
-          [Desktop Entry]
-          Type=Application
-          Name=NeoModern
-          Comment=Local-first music player
-          Exec=neomodern %U
-          Icon=$app_id
-          Categories=AudioVideo;Audio;Player;
-          MimeType=audio/mpeg;audio/flac;audio/ogg;audio/wav;audio/x-wav;audio/mp4;audio/aac;audio/opus;audio/x-m4a;audio/x-vorbis+ogg;
-          Terminal=false
-          StartupWMClass=$app_id
-          EOF
+          install -Dm644 packaging/linux/io.github.r0madeus.neomodern.desktop \
+            "$desktop_file"
 
           icon_file="$RUNNER_TEMP/$app_id.png"
-          cp "assets/icons/icon-256.png" "$icon_file"
+          cp "assets/icons/icon-512.png" "$icon_file"
 
           linuxdeploy_libs=()
           for so in "$appdir"/usr/bin/lib/*.so*; do

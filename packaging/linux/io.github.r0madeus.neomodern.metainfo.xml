@@ -3,6 +3,7 @@
   <id>io.github.r0madeus.neomodern</id>
   <name>NeoModern</name>
   <summary>Local-first music player for Windows, Linux and Android</summary>
+  <summary xml:lang="tr">Yerel-öncelikli, platformlar arası müzik çalar</summary>
   <developer id="io.github.r0madeus">
     <name>r0madeus</name>
   </developer>
@@ -13,12 +14,19 @@
   <description>
     <p>NeoModern is a local-first music player for people who own their music. It plays local files with libmpv on desktop and ExoPlayer on Android, and needs no account, cloud service or telemetry.</p>
     <p>Features include gapless playback, ReplayGain, a 10-band EQ, crossfade, WASAPI exclusive mode on Windows, a folder browser, tag editing with MusicBrainz matching, listening statistics, profiles, podcast support and optional encrypted LAN sync between paired devices.</p>
+    <p xml:lang="tr">NeoModern, müziğine sahip olan kişiler için yerel-öncelikli bir müzik çalar. Masaüstünde libmpv, Android'de ExoPlayer ile yerel dosyaları çalar; hesap, bulut hizmeti veya telemetri gerektirmez.</p>
+    <p xml:lang="tr">Gapless çalma, ReplayGain, 10 bantlı ekolayzer, crossfade, Windows'ta WASAPI exclusive modu, klasör tarayıcısı, MusicBrainz eşleştirmeli etiket düzenleme, dinleme istatistikleri, profiller, podcast desteği ve isteğe bağlı şifreli yerel ağ senkronizasyonu içerir.</p>
     <ul>
       <li>Plays FLAC, ALAC, WAV, AIFF, Opus, Vorbis, MP3, AAC/M4A, WavPack, APE and more</li>
+      <li xml:lang="tr">FLAC, ALAC, WAV, AIFF, Opus, Vorbis, MP3, AAC/M4A, WavPack, APE ve daha fazlasını çalar</li>
       <li>Gapless playback, ReplayGain and a 10-band EQ with preamp</li>
+      <li xml:lang="tr">Gapless çalma, ReplayGain ve preampli ile 10 bantlı ekolayzer</li>
       <li>Local library, playlists, podcasts and optional external sources</li>
+      <li xml:lang="tr">Yerel kütüphane, çalma listeleri, podcast'ler ve isteğe bağlı harici kaynaklar</li>
       <li>No account, no telemetry; library data stays on your device</li>
+      <li xml:lang="tr">Hesap yok, telemetri yok; kütüphane verileri cihazında kalır</li>
       <li>English and Turkish interface</li>
+      <li xml:lang="tr">İngilizce ve Türkçe arayüz</li>
     </ul>
   </description>
 
@@ -39,6 +47,24 @@
   <url type="homepage">https://github.com/r0madeus/neomodern</url>
   <url type="bugtracker">https://github.com/r0madeus/neomodern/issues</url>
   <url type="vcs-browser">https://github.com/r0madeus/neomodern</url>
+
+  <screenshots>
+    <screenshot type="default">
+      <image type="source">https://raw.githubusercontent.com/r0madeus/neomodern/main/docs/screenshots/desktop-library.png</image>
+      <caption>Home with recently added albums and player bar</caption>
+      <caption xml:lang="tr">Son eklenen albümler ve çalar çubuğuyla ana sayfa</caption>
+    </screenshot>
+    <screenshot>
+      <image type="source">https://raw.githubusercontent.com/r0madeus/neomodern/main/docs/screenshots/desktop-now-playing.png</image>
+      <caption>Now playing panel with cover art and synced lyrics preview</caption>
+      <caption xml:lang="tr">Kapak görseli ve senkron söz önizlemesiyle şimdi çalan paneli</caption>
+    </screenshot>
+  </screenshots>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#E5484D</color>
+    <color type="primary" scheme_preference="dark">#F06166</color>
+  </branding>
 
   <provides>
     <binary>neomodern</binary>

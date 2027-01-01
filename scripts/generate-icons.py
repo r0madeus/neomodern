@@ -88,15 +88,36 @@ def render_icon(
     return img.resize((size, size), Image.Resampling.LANCZOS)
 
 
+def render_icon_svg() -> str:
+    """Scalable desktop/app icon matching the raster logo geometry."""
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" '
+        'viewBox="0 0 64 64">\n'
+        '  <rect x="1.28" y="1.28" width="61.44" height="61.44" rx="13.5168" '
+        'fill="#09090B" stroke="#27272C" stroke-width="0.96"/>\n'
+        '  <path d="M18 49 L18 30 A14 14 0 0 1 46 30 L46 49" fill="none" '
+        'stroke="#FAFAFA" stroke-width="7.5" stroke-linecap="round" '
+        'stroke-linejoin="round"/>\n'
+        '  <path d="M32 33 L32 46" fill="none" stroke="#E5484D" '
+        'stroke-width="7.5" stroke-linecap="round"/>\n'
+        '</svg>\n'
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate NeoModern Monochrome + REC icons.")
     parser.add_argument("--preview", type=Path, default=None, help="Optional preview sheet PNG path.")
     args = parser.parse_args()
 
-    # 1. Desktop PNG (Linux AppImage / reference)
+    # 1. Desktop PNGs (Linux AppImage / Flatpak / reference) + scalable SVG
     icon_256 = render_icon(256, GRAPHITE, BONE, REC_RED, border_color=HAIRLINE)
     icon_256_path = ROOT / "assets" / "icons" / "icon-256.png"
     icon_256.save(icon_256_path, format="PNG", optimize=True)
+
+    icon_512 = render_icon(512, GRAPHITE, BONE, REC_RED, border_color=HAIRLINE)
+    icon_512.save(ROOT / "assets" / "icons" / "icon-512.png", format="PNG", optimize=True)
+    (ROOT / "assets" / "icons" / "icon.svg").write_text(render_icon_svg(), encoding="utf-8")
 
     # 2. Windows multi-resolution ICO (assets + Windows runner)
     ico_sizes = [16, 24, 32, 48, 64, 128, 256]

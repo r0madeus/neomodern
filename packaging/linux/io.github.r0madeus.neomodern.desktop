@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=NeoModern
+Comment=Local-first music player
+Comment[tr]=Yerel-öncelikli müzik çalar
+Exec=neomodern %U
+Icon=io.github.r0madeus.neomodern
+Categories=AudioVideo;Audio;Player;
+MimeType=audio/mpeg;audio/flac;audio/ogg;audio/wav;audio/x-wav;audio/mp4;audio/aac;audio/opus;audio/x-m4a;audio/x-vorbis+ogg;
+Keywords=music;audio;player;local;flac;
+Keywords[tr]=müzik;ses;çalar;yerel;flac;
+Terminal=false
+StartupNotify=true
+StartupWMClass=io.github.r0madeus.neomodern

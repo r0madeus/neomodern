@@ -4,58 +4,64 @@
 
 # NeoModern
 
-**Serious audio features, a calm modern interface.**  
-A free, open-source music player for Windows, Linux and Android — gapless playback, ReplayGain, a 10-band EQ and no cloud account required. Built for people who own their music, whether it's meticulously tagged FLAC or a messy folder of MP3s.
+A local-first music player for Windows, Linux and Android, built for people who
+own their music: gapless playback, ReplayGain, a 10-band EQ and no cloud account
+required.
 
-**Status:** Beta (0.25.0) — usable day to day; expect rough edges and changes between releases.<br>
+**Status:** Beta (0.25.0). Usable day to day; expect rough edges between releases.  
 **Platforms:** Windows · Linux · Android  
 **License:** GPL-3.0-only
 
 ---
 
-## Highlights
+<!-- Screenshots: add the images from docs/screenshots/ here once captured (see docs/SCREENSHOTS.md). -->
+
+## Features
 
 ### Playback
-- **Native audio engines:** `libmpv` on Windows and Linux, ExoPlayer / Media3 on Android.
-- **Audiophile essentials:** gapless playback, ReplayGain (track / album), 10-band EQ, crossfade, WASAPI exclusive mode on Windows.
-- **Every format FFmpeg decodes:** FLAC, ALAC, WAV, AIFF, Opus, Vorbis, MP3, AAC/M4A, WavPack, APE and more.
-- **System integration:** media keys (Windows SMTC, Linux MPRIS), tray, global shortcuts, Android lockscreen and notification controls.
+- Native audio engines: `libmpv` on Windows and Linux, ExoPlayer / Media3 on Android.
+- Gapless playback, ReplayGain (track and album), 10-band EQ with preamp, crossfade, and WASAPI exclusive mode on Windows.
+- Plays what FFmpeg decodes: FLAC, ALAC, WAV, AIFF, Opus, Vorbis, MP3, AAC/M4A, WavPack, APE and more.
+- System integration: media keys, Windows SMTC, Linux MPRIS, system tray, global shortcuts, Android lockscreen and notification controls.
 
 ### Library
-- **Songs, albums, artists — and your real folders.** A folder browser works even for untagged collections.
-- **Smart filename fallback:** untagged files are read as `Artist - Title`; embedded tags always win.
-- **Tag editor** with safe atomic writes and undo, **MusicBrainz** matching with cover art, and **AcoustID** fingerprinting to identify untagged files by sound.
-- **Quality & duplicate manager:** spots lossless vs lossy copies and duplicates, keeps remasters separate.
-- **Recoverable trash:** deletes can be undone or restored; trash auto-empties after 30 days (configurable).
-- **Search, daylists, listening stats & recap**, multiple profiles with optional PIN, English and Turkish UI.
+- Songs, albums and artists, plus a folder browser for untagged collections.
+- Untagged files fall back to `Artist - Title` from the file name; embedded tags always win.
+- Tag editor with atomic writes and undo; MusicBrainz matching with cover art; AcoustID fingerprinting to identify untagged files.
+- Quality and duplicate manager: spots lossless vs lossy copies and duplicates while keeping remasters separate.
+- Recoverable trash: delete with undo, restore individual tracks, auto-empty after 30 days (configurable).
+- Search, daylists, listening stats and recap, multiple profiles with an optional PIN, English and Turkish UI.
 
 ### Playlists & import
-- Import **CSV** (Exportify, Google Takeout), **M3U/M3U8**, Exportify/Takeout `.zip` archives and Spotify / YouTube Music / Deezer playlist links into playlists or favorites.
-- Tracks you don't have yet are kept as placeholders. If you have enabled an [external source](docs/SOURCE-PROVIDERS.md), they can be streamed or downloaded into your library.
+- Import CSV (Exportify, Google Takeout), M3U/M3U8, Exportify/Takeout `.zip` archives and Spotify / YouTube Music / Deezer playlist links into playlists or favourites.
+- Tracks you do not have yet are kept as placeholders; with an [external source](docs/SOURCE-PROVIDERS.md) enabled they can be streamed or downloaded into your library.
+- Imports only use playlist data you export or that your own account can access; the terms of those services still apply. NeoModern is not affiliated with Spotify, YouTube Music or Deezer, and those names are trademarks of their respective owners.
 
 ### Podcasts
-- Subscribe from **RSS feeds, OPML, Apple Podcasts links** or directory search, with a dedicated Podcasts filter in the global Search.
-- Show pages with paged episodes, show notes, episode search/filters, chapters, transcripts, alternative audio sources, downloads with auto-download and storage summary, plus resume/completed state.
-- Podcast subscriptions and episode progress sync over encrypted LAN sync when enabled. → [docs/PODCASTS.md](docs/PODCASTS.md)
+- Subscribe from RSS feeds, OPML, Apple Podcasts links or directory search, with a dedicated Podcasts filter in global Search.
+- Show pages with paged episodes, show notes, episode search and filters, chapters, transcripts, alternative audio sources, downloads with auto-download and storage summary, plus resume/completed state.
+- Podcast subscriptions and episode progress sync over the optional encrypted LAN sync. See [docs/PODCASTS.md](docs/PODCASTS.md).
 
-### PC ↔ phone *(optional, off by default)*
-- **Encrypted LAN sync** of favorites, playlists, history and podcast subscriptions/episode state — pair by QR or 6-digit code, no account, no internet. Never touches your audio files. → [docs/SYNC.md](docs/SYNC.md)
-- **Remote control** of desktop playback from your phone.
-- **Wi-Fi track transfer** between paired devices (manual copy only).
-- **Local Jam:** friends listen in sync on their own headphones and add songs to the host's queue. → [docs/JAM.md](docs/JAM.md)
+### Optional features (off by default)
 
-### External sources *(optional, off by default)*
-- Connect **Subsonic / Navidrome**, a custom **HTTP JSON** API or a desktop **CLI** tool in Settings → Sources. Without one, NeoModern is a purely local player.
-- Downloads get cleaned titles, tags, covers and synced lyrics (LRCLIB); an offline cache keeps streamed tracks playable.
+These are opt-in and can be disabled in Settings, so a purely local setup never
+touches the network or other devices.
+
+- **PC ↔ phone (experimental):** encrypted LAN sync of favourites, playlists, history and podcast state, remote control of desktop playback, Wi-Fi track transfer between paired devices, and Local Jam (shared listening with queue adds). Pair by QR or 6-digit code; no account or internet involved; audio files are never modified. See [docs/SYNC.md](docs/SYNC.md) and [docs/JAM.md](docs/JAM.md).
+- **External sources (experimental):** Subsonic / Navidrome, a custom HTTP JSON API or a desktop CLI tool. Downloaded tracks get cleaned titles, tags, covers and synced lyrics (LRCLIB); an offline LRU cache keeps streamed tracks playable. See [docs/SOURCE-PROVIDERS.md](docs/SOURCE-PROVIDERS.md).
+- **Online metadata:** MusicBrainz, AcoustID, Cover Art Archive, artist info and lyrics lookups are per-feature switches. There is no telemetry, analytics or ads.
 
 ### Updates
-- In-app updater with signed checksum verification (Minisign Ed25519) and small delta patches on every platform. → [docs/UPDATE-SIGNING.md](docs/UPDATE-SIGNING.md)
+- In-app updater with signed checksum verification (Minisign Ed25519) and small delta patches. See [docs/UPDATE-SIGNING.md](docs/UPDATE-SIGNING.md).
 
-### Security & privacy
-- **Local-first, no account required:** no telemetry, analytics or ads; Offline Mode and per-feature network switches stop optional network features.
-- **Encrypted device links:** LAN sync, remote control and Jam use SPAKE2 pairing and Noise-encrypted sessions, off by default and local-network only.
-- **Verified releases and checks:** signed `SHA256SUMS.txt`, delta patches with checksum verification, and CI checks including `cargo-deny`, gitleaks and CodeQL.
-- See the [privacy policy](PRIVACY.md) for what is stored locally and what optional services can receive.
+---
+
+## Security & privacy
+
+- **Local-first:** no account, no telemetry, no ads. Offline Mode and per-feature network switches stop all optional network access.
+- **Encrypted device links:** LAN sync, remote control and Jam use SPAKE2 pairing and Noise-encrypted sessions, are off by default and stay on the local network.
+- **Verified releases:** signed `SHA256SUMS.txt`, delta patches verified against it, and CI checks including `cargo-deny`, gitleaks and CodeQL.
+- See [PRIVACY.md](PRIVACY.md) for what is stored locally and what optional services can receive.
 
 ---
 
@@ -83,17 +89,21 @@ chmod +x NeoModern-*.AppImage
 
 | Topic | Doc |
 |---|---|
-| Roadmap and status | [ROADMAP.md](docs/ROADMAP.md) |
-| Podcasts | [PODCASTS.md](docs/PODCASTS.md) |
-| LAN sync and remote | [SYNC.md](docs/SYNC.md) |
-| Local Jam | [JAM.md](docs/JAM.md) |
-| External sources | [SOURCE-PROVIDERS.md](docs/SOURCE-PROVIDERS.md) |
-| Profiles | [PROFILES.md](docs/PROFILES.md) |
-| Backup and restore | [BACKUP.md](docs/BACKUP.md) |
-| Data layout | [DATA-LAYOUT.md](docs/DATA-LAYOUT.md) |
+| Roadmap and status | [docs/ROADMAP.md](docs/ROADMAP.md) |
+| Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Security policy | [SECURITY.md](SECURITY.md) |
+| Screenshot capture list | [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) |
+| Release notes template | [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) |
+| Podcasts | [docs/PODCASTS.md](docs/PODCASTS.md) |
+| LAN sync and remote | [docs/SYNC.md](docs/SYNC.md) |
+| Local Jam | [docs/JAM.md](docs/JAM.md) |
+| External sources | [docs/SOURCE-PROVIDERS.md](docs/SOURCE-PROVIDERS.md) |
+| Profiles | [docs/PROFILES.md](docs/PROFILES.md) |
+| Backup and restore | [docs/BACKUP.md](docs/BACKUP.md) |
+| Data layout | [docs/DATA-LAYOUT.md](docs/DATA-LAYOUT.md) |
 | Privacy policy | [PRIVACY.md](PRIVACY.md) |
-| Update signing | [UPDATE-SIGNING.md](docs/UPDATE-SIGNING.md) |
-| Performance | [PERFORMANCE.md](docs/PERFORMANCE.md) |
+| Update signing | [docs/UPDATE-SIGNING.md](docs/UPDATE-SIGNING.md) |
+| Performance | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) |
 
 ---
 
@@ -149,13 +159,15 @@ cargo test --workspace
 cd flutter_app && flutter pub get && flutter analyze && flutter test
 ```
 
-Audio tests run headless (`ao=null`) and need no sound card. CI also runs `cargo-deny`, gitleaks, CodeQL (Rust + Actions) and the parser property tests (`cargo test -p neomodern-core --test parser_properties`).
+Audio tests run headless (`ao=null`) and need no sound card. CI also runs `cargo-deny`, gitleaks, CodeQL (Rust and Actions) and the parser property tests (`cargo test -p neomodern-core --test parser_properties`).
 
 ---
 
 ## Contributing
 
-Bug reports and pull requests are welcome via [GitHub Issues](https://github.com/r0madeus/neomodern/issues). Please run the checks above before opening a PR. Architecture rules and conventions (for humans and AI agents) are in [AGENTS.md](AGENTS.md); new features are discussed before they land, see the [roadmap](docs/ROADMAP.md).
+Bug reports and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Please run the checks above before opening a PR. Architecture rules and conventions are in [AGENTS.md](AGENTS.md); new features are discussed before they land, see the [roadmap](docs/ROADMAP.md).
+
+Some code and documentation in this repository is written with AI coding agents under the maintainer's direction and review. The maintainer reviews every change and is responsible for each release.
 
 ---
 

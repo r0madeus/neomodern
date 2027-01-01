@@ -252,7 +252,7 @@ contributors and agents.
 ## Next
 
 1. **Real-device verification**: delta updates (`NMD1`), Android audio/notification/icon selector, PC ↔ Phone Sync + Remote Control + Listen Together, and desktop Close-to-Tray.
-2. **WinGet**: new-package PR (microsoft/winget-pkgs#487424, now at 0.21.0) awaits moderator review. After it merges, the `winget` job in `release.yml` opens an update PR for every stable release (needs the `WINGET_TOKEN` secret).
+2. **WinGet**: `r0madeus.NeoModern` is published (microsoft/winget-pkgs#487424 merged 2026-12-31, 0.25.0). The `winget` job in `release.yml` opens an update PR for every stable release (`WINGET_TOKEN` secret is configured).
 3. **Large-library leftovers** (`docs/PERFORMANCE.md`): 90-day / all-time stats optimization.
 4. **Later, not decided**: K29 `SourceProvider` optional auth headers & `/playlists` endpoints for external bridges (e.g. `ytmusicapi`).
 

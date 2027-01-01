@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
+import 'package:neomodern/platform/flatpak.dart';
 import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_icons.dart';
 import 'package:neomodern/theme/app_theme.dart';
@@ -176,6 +177,24 @@ class UpdateBanner extends StatelessWidget {
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
+                    ),
+                  )
+                else if (Flatpak.isActive)
+                  OutlinedButton(
+                    onPressed: controller.openFlathubPage,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.zinc100,
+                      side: const BorderSide(color: AppTheme.zinc700),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      minimumSize: const Size(0, 28),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(
+                      t('Open Flathub'),
+                      style: const TextStyle(fontSize: 12),
                     ),
                   )
                 else if (info.url != null && info.url!.isNotEmpty)

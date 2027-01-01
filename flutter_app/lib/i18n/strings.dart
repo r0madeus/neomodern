@@ -615,6 +615,9 @@ class AppStrings {
     'Current version: {v}': 'Mevcut sürüm: {v}',
     'Check GitHub releases for a newer version of NeoModern':
         'NeoModern\'in yeni sürümü için GitHub sürümlerini denetle',
+    'Updates are delivered through Flathub.':
+        'Güncellemeler Flathub üzerinden gelir.',
+    'Open Flathub': 'Flathub\'u Aç',
     'Click "Check for updates" to verify whether a new version is available.':
         'Yeni bir sürüm olup olmadığını kontrol etmek için "Güncellemeleri denetle"ye tıkla.',
     'Update available: {version}': 'Güncelleme mevcut: {version}',

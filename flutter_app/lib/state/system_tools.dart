@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:neomodern/platform/flatpak.dart';
+
 /// External command-line tools detected on the system `PATH`.
 class DetectedSystemTools {
   const DetectedSystemTools({this.ytdlpPath, this.ffmpegPath});
@@ -34,12 +36,17 @@ DetectedSystemTools detectSystemToolsOnPath({
   String? pathEnv,
   bool? isWindows,
   bool? isAndroid,
+  bool? isFlatpak,
 }) {
   if (isAndroid ?? Platform.isAndroid) {
     return const DetectedSystemTools();
   }
 
   final windows = isWindows ?? Platform.isWindows;
+  // Flatpak uses the runtime's ffmpeg; there is no user-managed PATH to attach.
+  if (!windows && (isFlatpak ?? Flatpak.isActive)) {
+    return const DetectedSystemTools();
+  }
   final rawPath =
       pathEnv ?? Platform.environment['PATH'] ?? Platform.environment['Path'] ?? '';
   if (rawPath.trim().isEmpty) {

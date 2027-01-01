@@ -13,6 +13,7 @@ pub mod metadata;
 pub mod net;
 #[cfg(feature = "legacy-online")]
 pub mod online;
+pub mod platform;
 pub mod player;
 pub mod podcast;
 pub mod queue;

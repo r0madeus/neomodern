@@ -1050,15 +1050,25 @@ void main() {
       pathEnv: '${tempDir.path}$sep/nonexistent_dir_neomodern',
       isWindows: isWin,
       isAndroid: false,
+      isFlatpak: false,
     );
     expect(detected.ytdlpPath, ytdlpFile.path);
     expect(detected.ffmpegPath, ffmpegFile.path);
     expect(detected.names, ['yt-dlp', 'ffmpeg']);
 
+    final flatpakDetected = detectSystemToolsOnPath(
+      pathEnv: tempDir.path,
+      isWindows: false,
+      isAndroid: false,
+      isFlatpak: true,
+    );
+    expect(flatpakDetected.hasAny, isFalse);
+
     final androidDetected = detectSystemToolsOnPath(
       pathEnv: tempDir.path,
       isWindows: true,
       isAndroid: true,
+      isFlatpak: false,
     );
     expect(androidDetected.hasAny, isFalse);
 
@@ -1066,6 +1076,7 @@ void main() {
       pathEnv: '',
       isWindows: true,
       isAndroid: false,
+      isFlatpak: false,
     );
     expect(emptyDetected.hasAny, isFalse);
   });

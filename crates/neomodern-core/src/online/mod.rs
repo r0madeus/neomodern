@@ -432,8 +432,12 @@ impl OnlineService {
     }
 
     /// The app's own ffmpeg if it was installed, otherwise `ffmpeg` on PATH.
+    /// Flatpak builds always use the runtime's ffmpeg.
     #[cfg(not(target_os = "android"))]
     pub fn resolve_ffmpeg_bin(&self) -> String {
+        if crate::platform::is_flatpak() {
+            return "ffmpeg".into();
+        }
         self.tools
             .as_ref()
             .and_then(tools::ToolsDir::installed_ffmpeg)
@@ -454,6 +458,12 @@ impl OnlineService {
         tool: tools::Tool,
         progress: &(dyn Fn(tools::InstallProgress) + Sync),
     ) -> Result<String, OnlineError> {
+        if crate::platform::is_flatpak() {
+            return Err(OnlineError::Message(
+                "Downloadable helper tools are disabled in the Flatpak build; use the runtime tools instead."
+                    .into(),
+            ));
+        }
         self.http(Feature::Online)?;
         let dir = self
             .tools
@@ -517,15 +527,23 @@ impl OnlineService {
     }
 
     /// The yt-dlp to run: the path set in Settings, else the app's own
-    /// downloaded copy, else `yt-dlp` on PATH.
+    /// downloaded copy, else `yt-dlp` on PATH. Flatpak builds never use a
+    /// managed copy (they are not downloadable there).
     pub fn resolve_ytdlp_bin(&self, store: &SessionStore) -> String {
-        store
+        let custom = store
             .ytdlp_path()
             .map(|p| display_path(&p))
             .filter(|s| !s.trim().is_empty())
-            .filter(|custom| is_valid_ytdlp_binary_path(Path::new(custom)))
-            .or_else(|| self.managed_ytdlp().map(|p| display_path(&p)))
-            .unwrap_or_else(|| "yt-dlp".into())
+            .filter(|custom| is_valid_ytdlp_binary_path(Path::new(custom)));
+        if let Some(custom) = custom {
+            return custom;
+        }
+        if !crate::platform::is_flatpak()
+            && let Some(managed) = self.managed_ytdlp()
+        {
+            return display_path(&managed);
+        }
+        "yt-dlp".into()
     }
 
     pub fn remember_stream_cover(&self, url: &str, cover: Option<String>) {
@@ -616,6 +634,7 @@ impl OnlineService {
         let ffmpeg_bin = self.resolve_ffmpeg_bin();
         let ytdlp_version = command_first_line(&ytdlp_bin, &["--version"]);
         let ffmpeg_available = command_first_line(&ffmpeg_bin, &["-version"]).is_some();
+        let flatpak = crate::platform::is_flatpak();
         let managed =
             |bin: &str, path: Option<PathBuf>| path.is_some_and(|p| display_path(&p) == bin);
         OnlineStatus {
@@ -624,14 +643,17 @@ impl OnlineService {
             ffmpeg_available,
             download_dir: display_path(&self.resolve_download_dir(store, lib)),
             ytdlp_path: store.ytdlp_path().map(|p| display_path(&p)),
-            can_install_tools: self.tools.is_some() && tools::current_assets().is_some(),
-            managed_ytdlp: managed(&ytdlp_bin, self.managed_ytdlp()),
-            managed_ffmpeg: managed(
-                &ffmpeg_bin,
-                self.tools
-                    .as_ref()
-                    .and_then(tools::ToolsDir::installed_ffmpeg),
-            ),
+            can_install_tools: !flatpak
+                && self.tools.is_some()
+                && tools::current_assets().is_some(),
+            managed_ytdlp: !flatpak && managed(&ytdlp_bin, self.managed_ytdlp()),
+            managed_ffmpeg: !flatpak
+                && managed(
+                    &ffmpeg_bin,
+                    self.tools
+                        .as_ref()
+                        .and_then(tools::ToolsDir::installed_ffmpeg),
+                ),
         }
     }
 

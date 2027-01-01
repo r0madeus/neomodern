@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/i18n/strings.dart';
 import 'package:neomodern/platform/android_audio_bridge.dart';
+import 'package:neomodern/platform/flatpak.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
 import 'package:neomodern/theme/app_icons.dart';
@@ -1973,7 +1974,9 @@ class _SettingsViewState extends State<SettingsView> {
       title: t('Updates'),
       subtitle: info != null
           ? t('Current version: {v}', {'v': info.currentVersion})
-          : t('Check GitHub releases for a newer version of NeoModern'),
+          : Flatpak.isActive
+              ? t('Updates are delivered through Flathub.')
+              : t('Check GitHub releases for a newer version of NeoModern'),
       trailing: OutlinedButton.icon(
         onPressed: (checking || downloading) ? null : ctrl.checkForUpdate,
         style: OutlinedButton.styleFrom(
@@ -1990,6 +1993,16 @@ class _SettingsViewState extends State<SettingsView> {
         label: Text(checking ? t('Checking...') : t('Check for updates')),
       ),
       children: [
+        if (Flatpak.isActive && info != null) ...[
+          Text(
+            t('Updates are delivered through Flathub.'),
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppTheme.zinc400,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
         if (info == null)
           Text(
             t('Click "Check for updates" to verify whether a new version is available.'),
@@ -2053,6 +2066,16 @@ class _SettingsViewState extends State<SettingsView> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
+                ),
+              ] else if (info.updateAvailable && Flatpak.isActive) ...[
+                const SizedBox(width: 10),
+                OutlinedButton(
+                  onPressed: ctrl.openFlathubPage,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.zinc100,
+                    side: const BorderSide(color: AppTheme.zinc800),
+                  ),
+                  child: Text(t('Open Flathub')),
                 ),
               ] else if (info.updateAvailable &&
                   info.url != null &&

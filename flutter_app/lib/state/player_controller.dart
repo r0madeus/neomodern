@@ -3898,6 +3898,10 @@ class PlayerController extends ChangeNotifier {
     await UpdateInstaller.openReleaseUrl(url);
   }
 
+  Future<void> openFlathubPage() async {
+    await UpdateInstaller.openFlathubPage();
+  }
+
   @visibleForTesting
   void setUpdateStateForTest({
     UiUpdateInfo? info,

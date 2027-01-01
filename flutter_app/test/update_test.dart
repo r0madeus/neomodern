@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neomodern/platform/android_audio_bridge.dart';
+import 'package:neomodern/platform/flatpak.dart';
 import 'package:neomodern/platform/update_installer.dart';
 import 'package:neomodern/src/rust/api/neomodern.dart';
 import 'package:neomodern/state/player_controller.dart';
@@ -13,10 +14,42 @@ import 'package:neomodern/ui/widgets/update_banner.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUp(() {
+    Flatpak.debugIsActiveOverride = false;
+  });
+
   tearDown(() {
+    Flatpak.debugIsActiveOverride = null;
     AndroidPlatformBridge.debugIsAndroidOverride = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(AndroidPlatformBridge.channel, null);
+  });
+
+  group('Flatpak.detect', () {
+    test('accepts FLATPAK_ID or the sandbox info file', () {
+      expect(
+        Flatpak.detect(
+          environment: const {'FLATPAK_ID': Flatpak.appId},
+          hasInfoFile: false,
+        ),
+        isTrue,
+      );
+      expect(
+        Flatpak.detect(environment: const {}, hasInfoFile: true),
+        isTrue,
+      );
+      expect(
+        Flatpak.detect(
+          environment: const {'FLATPAK_ID': '  '},
+          hasInfoFile: false,
+        ),
+        isFalse,
+      );
+      expect(
+        Flatpak.detect(environment: const {}, hasInfoFile: false),
+        isFalse,
+      );
+    });
   });
 
   group('AndroidPlatformBridge.installApk', () {
@@ -168,6 +201,29 @@ void main() {
 
       await tester.pumpWidget(wrap(ctrl));
       expect(find.text('View Release'), findsOneWidget);
+      expect(find.text('Update'), findsNothing);
+    });
+
+    testWidgets('points Flatpak builds to Flathub instead of releases', (
+      tester,
+    ) async {
+      Flatpak.debugIsActiveOverride = true;
+      final ctrl = PlayerController();
+      addTearDown(ctrl.dispose);
+
+      ctrl.setUpdateStateForTest(
+        info: const UiUpdateInfo(
+          currentVersion: '0.12.0',
+          updateAvailable: true,
+          version: '0.13.0',
+          url: 'https://github.com/r0madeus/neomodern/releases/tag/v0.13.0',
+          installable: false,
+        ),
+      );
+
+      await tester.pumpWidget(wrap(ctrl));
+      expect(find.text('Open Flathub'), findsOneWidget);
+      expect(find.text('View Release'), findsNothing);
       expect(find.text('Update'), findsNothing);
     });
   });

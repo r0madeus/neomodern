@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:neomodern/platform/android_audio_bridge.dart';
+import 'package:neomodern/platform/flatpak.dart';
 
 /// Result of handing a verified update artifact to the host platform.
 enum UpdateInstallOutcome {
@@ -122,6 +123,15 @@ class UpdateInstaller {
     if (!url.startsWith(_allowedReleasePrefix)) {
       return false;
     }
+    return _openUrl(url);
+  }
+
+  /// Opens this app's Flathub page in the system browser.
+  static Future<bool> openFlathubPage() {
+    return _openUrl(Flatpak.storeUrl);
+  }
+
+  static Future<bool> _openUrl(String url) async {
     try {
       if (Platform.isWindows) {
         await Process.start(

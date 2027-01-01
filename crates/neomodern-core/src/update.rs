@@ -64,16 +64,24 @@ enum PlatformTarget {
 
 impl PlatformTarget {
     fn current() -> Option<Self> {
-        if cfg!(target_os = "android") && std::env::consts::ARCH == "aarch64" {
+        Self::for_runtime(
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            crate::platform::is_flatpak(),
+            std::env::var_os("APPIMAGE").is_some_and(|v| !v.is_empty()),
+        )
+    }
+
+    fn for_runtime(os: &str, arch: &str, flatpak: bool, appimage: bool) -> Option<Self> {
+        if os == "android" && arch == "aarch64" {
             return Some(Self::AndroidArm64);
         }
-        if cfg!(target_os = "windows") && std::env::consts::ARCH == "x86_64" {
+        if os == "windows" && arch == "x86_64" {
             return Some(Self::WindowsX64);
         }
-        if cfg!(target_os = "linux")
-            && std::env::consts::ARCH == "x86_64"
-            && std::env::var_os("APPIMAGE").is_some_and(|v| !v.is_empty())
-        {
+        // Flatpak builds update through Flathub, never through the in-app
+        // AppImage/installer updater.
+        if os == "linux" && arch == "x86_64" && !flatpak && appimage {
             return Some(Self::LinuxAppImage);
         }
         None
@@ -933,6 +941,30 @@ tul/tZ/JosEzAGe+g6mtB21GKT9Vd3b2kc6TAm2kqpDcrnxcoVF2djP3Vgg60Pts7VmdtN8j6AK4ZbeX
             assert!(is_release_complete(&complete));
             assert!(can_install(&complete));
         }
+    }
+
+    #[test]
+    fn flatpak_never_installs_updates_in_app() {
+        assert_eq!(
+            PlatformTarget::for_runtime("linux", "x86_64", true, true),
+            None
+        );
+        assert_eq!(
+            PlatformTarget::for_runtime("linux", "x86_64", false, true),
+            Some(PlatformTarget::LinuxAppImage)
+        );
+        assert_eq!(
+            PlatformTarget::for_runtime("linux", "x86_64", false, false),
+            None
+        );
+        assert_eq!(
+            PlatformTarget::for_runtime("windows", "x86_64", false, false),
+            Some(PlatformTarget::WindowsX64)
+        );
+        assert_eq!(
+            PlatformTarget::for_runtime("android", "aarch64", false, false),
+            Some(PlatformTarget::AndroidArm64)
+        );
     }
 
     #[test]

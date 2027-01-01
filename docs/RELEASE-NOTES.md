@@ -1,31 +1,18 @@
 # Release notes style
 
-Every GitHub release uses English first and Turkish second, so both UI
-languages are covered. Keep notes short: 3–6 bullets per language, grouped by
+Every GitHub release uses English. Keep notes short: 3–6 bullets, grouped by
 theme, describing user-visible changes only. Mention breaking changes or
 required manual steps explicitly.
 
 Template:
 
 ```markdown
-## NeoModern vX.Y.Z — Short title (English)
+## NeoModern vX.Y.Z — Short title
 
 - **Theme:** one-line outcome-oriented bullet with the concrete behavior.
 - **Theme:** ...
 - **Stability and security:** fixes and dependency updates worth knowing.
 - **CI / build:** only if release or build behavior changed.
-
-<details>
-<summary>Türkçe</summary>
-
-## NeoModern vX.Y.Z — Kısa başlık
-
-- **Tema:** kullanıcıya yansıyan sonucu anlatan tek satır.
-- **Tema:** ...
-- **Kararlılık ve güvenlik:** bilinmesi gereken düzeltmeler ve bağımlılık güncellemeleri.
-- **CI / derleme:** yalnız release veya derleme davranışı değiştiyse.
-
-</details>
 ```
 
 Rules:

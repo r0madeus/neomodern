@@ -3,6 +3,11 @@
 Thanks for taking a look. This document covers how to report bugs, propose
 features and send pull requests.
 
+All participation in this project is covered by the
+[Code of Conduct](CODE_OF_CONDUCT.md). Accessibility barriers are treated as
+bugs; see [ACCESSIBILITY.md](ACCESSIBILITY.md) for the current status and how to
+report one.
+
 ## Reporting bugs
 
 Open an issue with the bug report template. Include:

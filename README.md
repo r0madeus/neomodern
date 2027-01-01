@@ -91,6 +91,8 @@ chmod +x NeoModern-*.AppImage
 |---|---|
 | Roadmap and status | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Code of conduct | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
+| Accessibility | [ACCESSIBILITY.md](ACCESSIBILITY.md) |
 | Security policy | [SECURITY.md](SECURITY.md) |
 | Screenshot capture list | [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) |
 | Release notes template | [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) |

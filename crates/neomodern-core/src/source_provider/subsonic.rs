@@ -299,7 +299,7 @@ impl SubsonicProvider {
             .get(url)
             .send()
             .await
-            .map_err(|e| SourceProviderError::Request(e.to_string()))?;
+            .map_err(|e| SourceProviderError::Request(e.without_url().to_string()))?;
         if !resp.status().is_success() {
             return Err(SourceProviderError::Request(format!(
                 "Subsonic server returned HTTP {}",

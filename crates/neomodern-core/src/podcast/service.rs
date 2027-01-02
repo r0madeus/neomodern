@@ -919,12 +919,26 @@ impl PodcastService {
         let old = library.podcast_clear_download(episode_id)?;
         match old {
             Some(path) => {
-                if !path.starts_with(library.podcasts_dir()) {
+                if path
+                    .components()
+                    .any(|c| matches!(c, std::path::Component::ParentDir))
+                    || !path.starts_with(library.podcasts_dir())
+                {
                     log::warn!("refusing to delete a podcast file outside the podcasts folder");
                     return Ok(false);
                 }
-                let existed = path.is_file();
-                if let Err(e) = std::fs::remove_file(&path)
+                let Ok(canonical_root) = std::fs::canonicalize(library.podcasts_dir()) else {
+                    return Ok(false);
+                };
+                let Ok(canonical_path) = std::fs::canonicalize(&path) else {
+                    return Ok(false);
+                };
+                if !canonical_path.starts_with(&canonical_root) {
+                    log::warn!("refusing to delete a podcast file outside the podcasts folder");
+                    return Ok(false);
+                }
+                let existed = canonical_path.is_file();
+                if let Err(e) = std::fs::remove_file(&canonical_path)
                     && e.kind() != std::io::ErrorKind::NotFound
                 {
                     log::debug!("could not remove podcast download: {e}");

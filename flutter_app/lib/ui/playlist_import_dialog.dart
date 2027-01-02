@@ -449,10 +449,19 @@ class _PlaylistImportSourceDialogState
           (file.path?.toLowerCase().endsWith('.zip') ?? false);
 
       if (isZip) {
+        const maxZipBytes = 64 * 1024 * 1024;
         final path = file.path;
+        if (path != null && path.isNotEmpty) {
+          if (await File(path).length() > maxZipBytes) {
+            throw Exception(t('ZIP archive is too large to import.'));
+          }
+        }
         final Uint8List bytes = (path != null && path.isNotEmpty)
             ? await File(path).readAsBytes()
             : await file.readAsBytes();
+        if (bytes.length > maxZipBytes) {
+          throw Exception(t('ZIP archive is too large to import.'));
+        }
         final entries = extractPlaylistFilesFromZip(bytes);
         if (entries.isEmpty) {
           throw Exception(t('No CSV or M3U playlists found inside this ZIP.'));

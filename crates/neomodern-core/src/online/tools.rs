@@ -305,10 +305,11 @@ fn run_with_timeout(mut cmd: Command, timeout: Duration, what: &str) -> Result<(
         .map_err(|e| OnlineError::Message(format!("could not start {what}: {e}")))?;
     let stderr = child.stderr.take();
     let drain = std::thread::spawn(move || {
+        const MAX_TOOL_STDERR_BYTES: u64 = 256 * 1024;
         let mut buf = String::new();
-        if let Some(mut s) = stderr {
+        if let Some(s) = stderr {
             use std::io::Read;
-            let _ = s.read_to_string(&mut buf);
+            let _ = s.take(MAX_TOOL_STDERR_BYTES).read_to_string(&mut buf);
         }
         buf
     });

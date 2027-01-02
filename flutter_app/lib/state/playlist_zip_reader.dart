@@ -152,6 +152,12 @@ List<ZipPlaylistFile> extractPlaylistFilesFromZip(Uint8List bytes) {
         sink.close();
         decoded = limited.takeBytes();
       } on _ZipEntryTooLarge {
+        totalBytes += _maxEntryBytes;
+        if (totalBytes > _maxTotalBytes) {
+          throw const FormatException(
+            'ZIP archive contains too much playlist data.',
+          );
+        }
         continue;
       } catch (_) {
         continue;

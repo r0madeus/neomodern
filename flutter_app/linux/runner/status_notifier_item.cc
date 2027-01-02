@@ -521,6 +521,7 @@ void SniTray::OnMenuMethodCall(GDBusConnection* connection,
     while (g_variant_iter_loop(&iter, "{&sv}", &key, &value)) {
       if (strcmp(key, name) == 0) {
         found = g_variant_ref(value);
+        g_variant_unref(value);
         break;
       }
     }
@@ -529,8 +530,9 @@ void SniTray::OnMenuMethodCall(GDBusConnection* connection,
       ReturnError(invocation, "unknown dbusmenu property");
       return;
     }
-    g_dbus_method_invocation_return_value(invocation,
-                                          g_variant_new("(v)", found));
+    GVariant* reply = g_variant_new("(v)", found);
+    g_variant_unref(found);
+    g_dbus_method_invocation_return_value(invocation, reply);
     return;
   }
 

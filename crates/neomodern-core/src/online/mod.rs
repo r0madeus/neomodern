@@ -2378,9 +2378,10 @@ fn run_ytdlp_bytes(
         })?;
     let drain = |pipe: Option<Box<dyn Read + Send>>| {
         std::thread::spawn(move || {
+            const MAX_YTDLP_PIPE_BYTES: u64 = 16 * 1024 * 1024;
             let mut buf = Vec::new();
-            if let Some(mut pipe) = pipe {
-                let _ = pipe.read_to_end(&mut buf);
+            if let Some(pipe) = pipe {
+                let _ = pipe.take(MAX_YTDLP_PIPE_BYTES).read_to_end(&mut buf);
             }
             buf
         })

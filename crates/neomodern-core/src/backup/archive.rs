@@ -226,7 +226,13 @@ fn redact_session_secrets(bytes: &[u8]) -> Vec<u8> {
         return b"{}".to_vec();
     };
     if let Some(obj) = value.as_object_mut() {
-        for key in ["acoustidApiKey", "podcastindexKey", "podcastindexSecret"] {
+        for key in [
+            "acoustidApiKey",
+            "podcastindexKey",
+            "podcastindexSecret",
+            "ytdlpPath",
+            "downloadDir",
+        ] {
             obj.remove(key);
         }
     }

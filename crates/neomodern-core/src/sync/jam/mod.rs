@@ -335,11 +335,15 @@ impl JamMsg {
             Self::JamAudioChunk {
                 track_key,
                 ext,
+                total_bytes,
+                offset,
                 data_b64,
                 ..
             } => {
                 text_ok(track_key)
-                    && ext.len() <= 16
+                    && is_allowed_upload_ext(ext)
+                    && *total_bytes <= 128 * 1024 * 1024
+                    && *offset <= *total_bytes
                     && data_b64.len() <= listen_together::MAX_AUDIO_CHUNK_BYTES * 2
             }
             Self::JamDone { .. } | Self::JamEnded { .. } | Self::JamPong { .. } => true,

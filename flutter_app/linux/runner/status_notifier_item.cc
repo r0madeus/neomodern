@@ -563,6 +563,10 @@ void SniTray::OnMenuMethodCall(GDBusConnection* connection,
       }
       if (strcmp(event_id, "clicked") == 0) {
         self->DispatchMenuEvent(id);
+        if (id == kMenuQuit) {
+          g_variant_unref(data);
+          break;
+        }
       }
       g_variant_unref(data);
     }

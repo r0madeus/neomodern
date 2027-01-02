@@ -104,11 +104,15 @@ pub fn classify(name: &str) -> std::result::Result<EntryKind, String> {
             .and_then(|rest| rest.strip_prefix('/'))
             && safe_file_name(file)
         {
-            return Ok(if folder == "lyrics" {
-                EntryKind::Lyrics
-            } else {
-                EntryKind::Image
-            });
+            if folder == "lyrics" {
+                let lower = file.to_ascii_lowercase();
+                if !(lower.ends_with(".lrc") || lower.ends_with(".txt") || lower.ends_with(".json"))
+                {
+                    return Err(format!("unsupported lyrics file extension in backup: {name}"));
+                }
+                return Ok(EntryKind::Lyrics);
+            }
+            return Ok(EntryKind::Image);
         }
     }
     Err(format!("unknown entry in backup: {name}"))

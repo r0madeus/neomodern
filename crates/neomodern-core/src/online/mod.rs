@@ -2193,8 +2193,8 @@ fn download_one_track(
         return Ok(existing);
     }
 
-    let out_tpl = target_dir.join(format!("{stem}.%(ext)s"));
-    let out_tpl_str = display_path(&out_tpl);
+    let escaped_prefix = display_path(&target_dir.join(&stem)).replace('%', "%%");
+    let out_tpl_str = format!("{escaped_prefix}.%(ext)s");
     let query = pick_source(ytdlp_bin, track);
 
     let mut args: Vec<&str> = vec![

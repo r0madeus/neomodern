@@ -296,19 +296,30 @@ fn path_str(path: &Path) -> EngineResult<&str> {
 #[cfg(target_os = "linux")]
 fn ensure_c_numeric_locale() {
     // libmpv refuses to initialize when LC_NUMERIC != "C" (GTK sets LC_ALL
-    // from the user's locale on Linux desktops).
-    const LC_NUMERIC: std::ffi::c_int = 1;
-    unsafe extern "C" {
-        fn setlocale(
-            category: std::ffi::c_int,
-            locale: *const std::ffi::c_char,
-        ) -> *const std::ffi::c_char;
-    }
-    // SAFETY: "C\0" is a static NUL-terminated string and LC_NUMERIC is 1 on
-    // Linux (glibc and musl).
-    unsafe {
-        setlocale(LC_NUMERIC, c"C".as_ptr());
-    }
+    // from the user's locale on Linux desktops). Guard with Once and skip
+    // mutation if startup already pinned LC_NUMERIC to "C".
+    static LOCALE_ONCE: std::sync::Once = std::sync::Once::new();
+    LOCALE_ONCE.call_once(|| {
+        const LC_NUMERIC: std::ffi::c_int = 1;
+        unsafe extern "C" {
+            fn setlocale(
+                category: std::ffi::c_int,
+                locale: *const std::ffi::c_char,
+            ) -> *const std::ffi::c_char;
+        }
+        // SAFETY: Querying with NULL does not mutate global locale state; "C\0"
+        // is a static NUL-terminated string and LC_NUMERIC is 1 on Linux.
+        unsafe {
+            let current = setlocale(LC_NUMERIC, std::ptr::null());
+            let already_c = !current.is_null()
+                && std::ffi::CStr::from_ptr(current)
+                    .to_bytes()
+                    .eq_ignore_ascii_case(b"C");
+            if !already_c {
+                setlocale(LC_NUMERIC, c"C".as_ptr());
+            }
+        }
+    });
 }
 
 #[cfg(target_os = "linux")]
@@ -549,6 +560,7 @@ impl MpvEngine {
                 "user-agent",
                 concat!("NeoModern/", env!("CARGO_PKG_VERSION")),
             )?;
+            i.set_property("tls-verify", "yes")?;
             #[cfg(target_os = "linux")]
             if let Some(ca_bundle) = system_ca_bundle()
                 && let Err(e) = i.set_property("tls-ca-file", ca_bundle)

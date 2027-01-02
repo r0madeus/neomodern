@@ -717,9 +717,13 @@ pub(in crate::sync) async fn serve(sh: Arc<Shared>, session: Session) {
         guest_id,
         writer,
         limiter: RateLimiter::remote_commands(),
+        active_upload: None,
     };
     if let Err(e) = s.run(&mut inbox, &mut close).await {
         log::debug!("jam: a guest session ended: {e}");
+    }
+    if let Some((_, _, part_path)) = s.active_upload.take() {
+        let _ = std::fs::remove_file(part_path);
     }
 }
 
@@ -728,6 +732,7 @@ struct GuestSession {
     guest_id: String,
     writer: link::SessionWriter,
     limiter: RateLimiter,
+    active_upload: Option<(String, u64, PathBuf)>,
 }
 
 impl GuestSession {
@@ -1067,22 +1072,51 @@ impl GuestSession {
                 let part_path =
                     uploads_dir.join(format!("{safe_guest}_{upload_id}.{clean_ext}.part"));
                 let final_path = uploads_dir.join(format!("{safe_guest}_{upload_id}.{clean_ext}"));
+
+                // Bound concurrent uploads per guest to 1, require sequential
+                // offsets (no sparse seeks), rate-limit new uploads, and cap
+                // total disk usage in jam-uploads/.
+                if offset == 0 {
+                    if !self.limiter.try_acquire() {
+                        return self.send(&refuse(JamErrorCode::RateLimited)).await;
+                    }
+                    if let Some((_, _, old_part)) = self.active_upload.take() {
+                        let _ = std::fs::remove_file(old_part);
+                    }
+                    const MAX_JAM_UPLOADS_TOTAL_BYTES: u64 = 250 * 1024 * 1024;
+                    let used_bytes: u64 = std::fs::read_dir(&uploads_dir)
+                        .ok()
+                        .into_iter()
+                        .flatten()
+                        .flatten()
+                        .filter_map(|e| e.metadata().ok().map(|m| m.len()))
+                        .sum();
+                    if used_bytes.saturating_add(total_bytes) > MAX_JAM_UPLOADS_TOTAL_BYTES {
+                        return self.send(&refuse(JamErrorCode::UploadFailed)).await;
+                    }
+                    self.active_upload = Some((upload_id.clone(), 0, part_path.clone()));
+                } else {
+                    match self.active_upload.as_ref() {
+                        Some((active_id, expected_offset, _))
+                            if active_id == &upload_id && *expected_offset == offset => {}
+                        _ => return self.send(&refuse(JamErrorCode::UploadFailed)).await,
+                    }
+                }
+                let next_offset = offset.saturating_add(bytes.len() as u64);
                 let write_res = run_blocking(move || -> Result<bool, JamErrorCode> {
-                    use std::io::{Seek, SeekFrom, Write};
+                    use std::io::Write;
                     std::fs::create_dir_all(&uploads_dir)
                         .map_err(|_| JamErrorCode::UploadFailed)?;
                     let mut f = std::fs::OpenOptions::new()
                         .create(true)
                         .truncate(offset == 0)
+                        .append(offset > 0)
                         .write(true)
                         .open(&part_path)
                         .map_err(|_| JamErrorCode::UploadFailed)?;
-                    f.seek(SeekFrom::Start(offset))
-                        .map_err(|_| JamErrorCode::UploadFailed)?;
                     f.write_all(&bytes)
                         .map_err(|_| JamErrorCode::UploadFailed)?;
-                    let end = offset.saturating_add(bytes.len() as u64);
-                    if end == total_bytes {
+                    if next_offset == total_bytes {
                         drop(f);
                         std::fs::rename(&part_path, &final_path)
                             .map_err(|_| JamErrorCode::UploadFailed)?;
@@ -1093,9 +1127,20 @@ impl GuestSession {
                 })
                 .await?;
                 match write_res {
-                    Err(code) => self.send(&refuse(code)).await,
-                    Ok(false) => self.send(&JamMsg::JamDone { id, error: None }).await,
+                    Err(code) => {
+                        if let Some((_, _, p)) = self.active_upload.take() {
+                            let _ = std::fs::remove_file(p);
+                        }
+                        self.send(&refuse(code)).await
+                    }
+                    Ok(false) => {
+                        if let Some((_, exp, _)) = self.active_upload.as_mut() {
+                            *exp = next_offset;
+                        }
+                        self.send(&JamMsg::JamDone { id, error: None }).await
+                    }
                     Ok(true) => {
+                        self.active_upload = None;
                         let jam = Arc::clone(&self.sh.jam);
                         let guest = self.guest_id.clone();
                         let path = self

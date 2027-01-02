@@ -136,8 +136,9 @@ pub fn rotate_before_import(data_dir: &Path, keep: usize) {
     }
 }
 
-/// Keeps this device's automatic-backup settings in the staged
-/// `session.json`: they name a folder of this computer.
+/// Keeps this device's local path and backup settings in the staged
+/// `session.json` so imported backups cannot point this machine at untrusted
+/// binaries or foreign directories.
 fn keep_device_settings(data_dir: &Path, staged: &Path) -> Result<()> {
     let Ok(bytes) = std::fs::read(staged) else {
         return Ok(());
@@ -145,14 +146,15 @@ fn keep_device_settings(data_dir: &Path, staged: &Path) -> Result<()> {
     let Ok(serde_json::Value::Object(mut new)) = serde_json::from_slice(&bytes) else {
         return Ok(());
     };
-    let current = std::fs::read(data_dir.join(SESSION))
+    let existing = std::fs::read(data_dir.join(SESSION))
         .ok()
-        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
-        .and_then(|v| v.get("autoBackup").cloned());
-    match current {
-        Some(v) => new.insert("autoBackup".into(), v),
-        None => new.remove("autoBackup"),
-    };
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+    for key in ["autoBackup", "ytdlpPath", "downloadDir"] {
+        match existing.as_ref().and_then(|v| v.get(key)).cloned() {
+            Some(v) => new.insert(key.into(), v),
+            None => new.remove(key),
+        };
+    }
     let json = serde_json::to_vec(&new).map_err(|e| super::BackupError::Invalid(e.to_string()))?;
     std::fs::write(staged, json)?;
     Ok(())

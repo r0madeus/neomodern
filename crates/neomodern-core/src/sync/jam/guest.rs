@@ -770,25 +770,64 @@ async fn run_session(
                             Some(*id)
                         }
                         JamMsg::JamAudioChunk { id, track_key, ext, total_bytes, offset, data_b64 } => {
+                            const MAX_GUEST_AUDIO_BYTES: u64 = 128 * 1024 * 1024;
                             if lt.downloading_key.as_deref() == Some(track_key.as_str())
+                                && *total_bytes <= MAX_GUEST_AUDIO_BYTES
+                                && super::is_allowed_upload_ext(ext)
                                 && let Ok(chunk) = super::listen_together::decode_b64(data_b64)
                             {
-                                if *offset == lt.download_buf.len() as u64 {
+                                let next_len = (lt.download_buf.len() as u64)
+                                    .saturating_add(chunk.len() as u64);
+                                if *offset == lt.download_buf.len() as u64
+                                    && next_len <= *total_bytes
+                                    && next_len <= MAX_GUEST_AUDIO_BYTES
+                                {
                                     lt.download_buf.extend_from_slice(&chunk);
-                                    lt.download_ext = ext.clone();
+                                    lt.download_ext = ext.to_ascii_lowercase();
                                     lt.download_total = *total_bytes;
+                                } else {
+                                    lt.download_buf.clear();
+                                    lt.downloading_key = None;
+                                    break End::Failed(
+                                        "Invalid or oversized audio chunk from host".into(),
+                                    );
                                 }
                                 let received = lt.download_buf.len() as u64;
                                 if received >= *total_bytes || chunk.is_empty() {
-                                    // Finished downloading track into ephemeral temp file.
-                                    let dir = std::env::temp_dir().join("neomodern_jam");
+                                    // Finished downloading track into ephemeral per-user temp file.
+                                    #[cfg(unix)]
+                                    let dir_name = format!(
+                                        "neomodern_jam_{}",
+                                        std::process::id()
+                                    );
+                                    #[cfg(not(unix))]
+                                    let dir_name = format!("neomodern_jam_{}", std::process::id());
+                                    let dir = std::env::temp_dir().join(dir_name);
                                     let _ = std::fs::create_dir_all(&dir);
+                                    #[cfg(unix)]
+                                    {
+                                        use std::os::unix::fs::PermissionsExt;
+                                        let _ = std::fs::set_permissions(
+                                            &dir,
+                                            std::fs::Permissions::from_mode(0o700),
+                                        );
+                                    }
                                     let file_path = dir.join(format!(
-                                        "jam_{}.{}",
+                                        "jam_{}_{}.{}",
                                         unix_now_ms(),
+                                        id,
                                         lt.download_ext
                                     ));
-                                    if std::fs::write(&file_path, &lt.download_buf).is_ok() {
+                                    let write_ok = std::fs::OpenOptions::new()
+                                        .write(true)
+                                        .create_new(true)
+                                        .open(&file_path)
+                                        .and_then(|mut f| {
+                                            use std::io::Write;
+                                            f.write_all(&lt.download_buf)
+                                        })
+                                        .is_ok();
+                                    if write_ok {
                                         lt.temp_files.push(file_path.clone());
                                         lt.loaded_track_key = lt.downloading_key.take();
                                         lt.download_buf.clear();

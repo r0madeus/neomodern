@@ -100,6 +100,46 @@ struct InFlightPushRecv {
     final_path: PathBuf,
     file: std::fs::File,
     expected_seq: u32,
+    bytes_written: u64,
+    completed: bool,
+}
+
+impl Drop for InFlightPushRecv {
+    fn drop(&mut self) {
+        if !self.completed {
+            let _ = std::fs::remove_file(&self.part_path);
+        }
+    }
+}
+
+const MAX_CONCURRENT_PUSH_TRANSFERS: usize = 4;
+const MAX_PUSH_FILE_BYTES: u64 = 512 * 1024 * 1024;
+
+fn is_allowed_transfer_audio_name(name: &str) -> bool {
+    let Some(ext) = Path::new(name).extension().and_then(|e| e.to_str()) else {
+        return false;
+    };
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "mp3"
+            | "flac"
+            | "m4a"
+            | "aac"
+            | "ogg"
+            | "opus"
+            | "wav"
+            | "wma"
+            | "aiff"
+            | "aif"
+            | "alac"
+            | "wv"
+            | "ape"
+            | "dsf"
+            | "dff"
+            | "webm"
+            | "mka"
+            | "mp4"
+    )
 }
 
 /// How a session ended.
@@ -1306,6 +1346,15 @@ impl Conn {
                         })
                         .await;
                 }
+                if self.incoming_transfer_push.len() >= MAX_CONCURRENT_PUSH_TRANSFERS {
+                    return self
+                        .send(&Msg::TransferPushDone {
+                            id,
+                            saved_path: None,
+                            error: Some("too many concurrent file transfers".into()),
+                        })
+                        .await;
+                }
                 let lib = Arc::clone(&self.sh.lib);
                 let fallback_root = self
                     .sh
@@ -1328,7 +1377,16 @@ impl Conn {
 
                 let safe_artist = sanitize_segment(&artist, "Unknown Artist");
                 let safe_album = sanitize_segment(&album, "Transfers");
-                let safe_name = sanitize_segment(&file_name, "track.audio");
+                let safe_name = sanitize_segment(&file_name, "track.mp3");
+                if !is_allowed_transfer_audio_name(&safe_name) {
+                    return self
+                        .send(&Msg::TransferPushDone {
+                            id,
+                            saved_path: None,
+                            error: Some("unsupported audio file extension".into()),
+                        })
+                        .await;
+                }
                 let target_dir = dest_dir.join(safe_artist).join(safe_album);
                 if let Err(e) = std::fs::create_dir_all(&target_dir) {
                     return self
@@ -1339,7 +1397,31 @@ impl Conn {
                         })
                         .await;
                 }
-                let final_path = target_dir.join(&safe_name);
+                let mut final_path = target_dir.join(&safe_name);
+                if final_path.exists() {
+                    let stem = Path::new(&safe_name)
+                        .file_stem()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or("track");
+                    let ext = Path::new(&safe_name)
+                        .extension()
+                        .and_then(|e| e.to_str())
+                        .unwrap_or("mp3");
+                    let mut counter = 2u32;
+                    while final_path.exists() && counter < 10_000 {
+                        final_path = target_dir.join(format!("{stem} ({counter}).{ext}"));
+                        counter += 1;
+                    }
+                    if final_path.exists() {
+                        return self
+                            .send(&Msg::TransferPushDone {
+                                id,
+                                saved_path: None,
+                                error: Some("destination file already exists".into()),
+                            })
+                            .await;
+                    }
+                }
                 let part_path = target_dir.join(format!(".{safe_name}.{id}.part"));
                 let file = match std::fs::File::create(&part_path) {
                     Ok(f) => f,
@@ -1359,6 +1441,8 @@ impl Conn {
                     final_path,
                     file,
                     expected_seq: 0,
+                    bytes_written: 0,
+                    completed: false,
                 }
             }
         };
@@ -1386,6 +1470,17 @@ impl Conn {
                     .await;
             }
         };
+        let next_bytes = recv.bytes_written.saturating_add(bytes.len() as u64);
+        if next_bytes > MAX_PUSH_FILE_BYTES {
+            let _ = std::fs::remove_file(&recv.part_path);
+            return self
+                .send(&Msg::TransferPushDone {
+                    id,
+                    saved_path: None,
+                    error: Some("transferred file exceeds maximum size limit".into()),
+                })
+                .await;
+        }
         if let Err(e) = recv.file.write_all(&bytes) {
             let _ = std::fs::remove_file(&recv.part_path);
             return self
@@ -1396,11 +1491,11 @@ impl Conn {
                 })
                 .await;
         }
+        recv.bytes_written = next_bytes;
         recv.expected_seq = recv.expected_seq.saturating_add(1);
 
         if done {
             let _ = recv.file.flush();
-            drop(recv.file);
             if let Err(e) = std::fs::rename(&recv.part_path, &recv.final_path) {
                 let _ = std::fs::remove_file(&recv.part_path);
                 return self
@@ -1411,8 +1506,9 @@ impl Conn {
                     })
                     .await;
             }
+            recv.completed = true;
             let lib = Arc::clone(&self.sh.lib);
-            let dest_root = recv.dest_dir;
+            let dest_root = recv.dest_dir.clone();
             let final_str = crate::library::scan::display_path(&recv.final_path);
             let final_str_for_scan = final_str.clone();
             let _ = run_blocking(move || {

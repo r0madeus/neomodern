@@ -916,6 +916,8 @@ fn entry_names_are_classified_strictly() {
         "images/albums/con.",
         "Library.sqlite3",
         "lyrics/./a",
+        "lyrics/yt-dlp.exe",
+        "lyrics/yt-dlp",
         "",
     ] {
         assert!(classify(bad).is_err(), "{bad}");

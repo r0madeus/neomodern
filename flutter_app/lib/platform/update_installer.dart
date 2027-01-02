@@ -118,9 +118,20 @@ class UpdateInstaller {
     }
   }
 
+  static final RegExp _safeReleasePath = RegExp(r'^/[A-Za-z0-9._~/-]+$');
+
   /// Opens a NeoModern GitHub release URL in the system browser.
   static Future<bool> openReleaseUrl(String url) async {
     if (!url.startsWith(_allowedReleasePrefix)) {
+      return false;
+    }
+    final parsed = Uri.tryParse(url);
+    if (parsed == null ||
+        parsed.scheme != 'https' ||
+        parsed.host != 'github.com' ||
+        parsed.hasQuery ||
+        parsed.hasFragment ||
+        !_safeReleasePath.hasMatch(parsed.path)) {
       return false;
     }
     return _openUrl(url);
@@ -135,8 +146,8 @@ class UpdateInstaller {
     try {
       if (Platform.isWindows) {
         await Process.start(
-          'cmd',
-          <String>['/c', 'start', '', url],
+          'rundll32',
+          <String>['url.dll,FileProtocolHandler', url],
           mode: ProcessStartMode.detached,
         );
         return true;

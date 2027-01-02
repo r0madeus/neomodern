@@ -963,6 +963,9 @@ fn parse_tz_offset(token: &str) -> Option<i64> {
     if let Some(rest) = t.strip_prefix('+').or_else(|| t.strip_prefix('-')) {
         let sign = if t.starts_with('-') { -1 } else { 1 };
         let digits: String = rest.chars().filter(|c| *c != ':').collect();
+        if !digits.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
         if digits.len() == 4 {
             let h: i64 = digits[0..2].parse().ok()?;
             let m: i64 = digits[2..4].parse().ok()?;
@@ -1219,6 +1222,12 @@ mod tests {
             Some(1_727_845_200)
         );
         assert_eq!(parse_pub_date("2024-10-02T05:00:00Z"), Some(1_727_845_200));
+        assert_eq!(parse_tz_offset("+😀"), None);
+        assert_eq!(parse_tz_offset("+€0"), None);
+        assert_eq!(
+            parse_pub_date("2024-10-02T05:00:00+😀"),
+            Some(1_727_845_200)
+        );
         assert_eq!(parse_pub_date("garbage"), None);
     }
 

@@ -47,10 +47,19 @@ static void invoke_tray_action(MyApplication* self, const char* action) {
                                   nullptr, nullptr, nullptr);
 }
 
+static void on_window_destroy(GtkWidget* widget, gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (GTK_WIDGET(self->window) == widget) {
+    self->window = nullptr;
+  }
+}
+
 static void quit_from_tray(MyApplication* self) {
   self->force_quit = TRUE;
   if (self->window != nullptr) {
-    gtk_widget_destroy(GTK_WIDGET(self->window));
+    GtkWidget* window = GTK_WIDGET(self->window);
+    self->window = nullptr;
+    gtk_widget_destroy(window);
   }
   g_application_quit(G_APPLICATION(self));
 }
@@ -331,6 +340,7 @@ static void my_application_activate(GApplication* application) {
   attach_titlebar(window);
   g_signal_connect(window, "delete-event", G_CALLBACK(on_window_delete_event),
                    self);
+  g_signal_connect(window, "destroy", G_CALLBACK(on_window_destroy), self);
 
   // GTK sets LC_ALL from the user's locale during init, which breaks libmpv
   // ("Non-C locale detected"). Keep LC_NUMERIC pinned to "C".

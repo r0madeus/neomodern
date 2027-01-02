@@ -489,6 +489,19 @@ async fn download_for_target_at(
     let (artifact, sums, signature_asset) =
         pick_asset_for_prefix(&release.assets, target, allowed_download_prefix)
             .ok_or_else(|| target.missing_asset_message().to_owned())?;
+    let expected_ver = release
+        .tag_name
+        .trim()
+        .trim_start_matches(['v', 'V'])
+        .split('+')
+        .next()
+        .unwrap_or("");
+    if !expected_ver.is_empty() && !artifact.name.contains(expected_ver) {
+        return Err(format!(
+            "Release asset {} does not match advertised version {}",
+            artifact.name, release.tag_name
+        ));
+    }
     let http = client(Duration::from_secs(15 * 60)).map_err(|e| e.to_string())?;
 
     // The checksum list only counts if its Minisign signature verifies against

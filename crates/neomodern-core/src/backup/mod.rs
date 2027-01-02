@@ -108,7 +108,9 @@ pub fn classify(name: &str) -> std::result::Result<EntryKind, String> {
                 let lower = file.to_ascii_lowercase();
                 if !(lower.ends_with(".lrc") || lower.ends_with(".txt") || lower.ends_with(".json"))
                 {
-                    return Err(format!("unsupported lyrics file extension in backup: {name}"));
+                    return Err(format!(
+                        "unsupported lyrics file extension in backup: {name}"
+                    ));
                 }
                 return Ok(EntryKind::Lyrics);
             }

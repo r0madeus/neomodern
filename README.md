@@ -8,7 +8,7 @@ A local-first music player for Windows, Linux and Android, built for people who
 own their music: gapless playback, ReplayGain, a 10-band EQ and no cloud account
 required.
 
-**Status:** Beta (0.25.0). Usable day to day; expect rough edges between releases.  
+**Status:** Beta (0.25.1). Usable day to day; expect rough edges between releases.  
 **Platforms:** Windows · Linux · Android  
 **License:** GPL-3.0-only
 

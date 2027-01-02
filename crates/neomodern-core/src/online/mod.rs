@@ -2227,7 +2227,7 @@ fn download_one_track(
         .ok_or_else(|| {
             OnlineError::Message(format!(
                 "downloaded file missing: {}",
-                printed.unwrap_or_else(|| display_path(&out_tpl))
+                printed.unwrap_or(out_tpl_str)
             ))
         })?;
     if let Err(e) = write_downloaded_tags(&path, track, cover_bytes) {
